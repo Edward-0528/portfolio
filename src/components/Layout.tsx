@@ -83,7 +83,8 @@ export function Layout({ children }: { children: ReactNode }) {
         <span>
           App policies: <Link to="/coreplus" className="underline">Core+</Link> ·{' '}
           <Link to="/cmw/policy" className="underline">Cross My Words</Link> ·{' '}
-          <Link to="/wordtrace/policy" className="underline">WordTrace</Link>
+          <Link to="/wordtrace/policy" className="underline">WordTrace</Link> ·{' '}
+          <a href="/vault/" className="underline">Vault</a>
         </span>
         <fieldset className="flex items-center gap-2 sm:ml-auto">
           <legend className="sr-only">Color theme</legend>
