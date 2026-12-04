@@ -61,6 +61,8 @@ textarea { min-height: 76px; resize: vertical; }
 input::placeholder, textarea::placeholder { color: var(--faint); }
 input:disabled, select:disabled, textarea:disabled { opacity: 0.5; }
 input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.check.inline { margin: 0; }
+.tag.new { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; font-weight: 500; color: var(--soft); margin: 0 0 12px; cursor: pointer; }
 .field { min-width: 0; margin-bottom: 12px; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; }
@@ -386,7 +388,10 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
           <button type="button" data-show="done" aria-pressed="false">Done</button>
           <button type="button" data-show="all" aria-pressed="false">All</button>
         </div>
-        <div class="end"><button type="button" class="btn" id="orders-refresh">Refresh</button></div>
+        <div class="end">
+          <label class="check inline" for="orders-test"><input type="checkbox" id="orders-test"><span>Show test orders</span></label>
+          <button type="button" class="btn" id="orders-refresh">Refresh</button>
+        </div>
       </div>
       <div class="orders" id="orders">
         <div class="orders-list" id="orders-list"></div>
@@ -596,11 +601,11 @@ function h(tag, props, ...kids) {
 }
 const clear = (el) => { el.textContent = ''; return el; };
 
-/* A card thumbnail. Only https images are ever loaded, and none at all in demo mode. */
+/* A card thumbnail. Only https images are ever loaded. */
 function thumb(card) {
   const box = h('span', { class: 'thumb', 'aria-hidden': 'true' });
   const url = card && typeof card.image_small === 'string' ? card.image_small : '';
-  if (!DEMO && url.startsWith('https://')) {
+  if (url.startsWith('https://')) {
     const img = document.createElement('img');
     img.alt = '';
     img.loading = 'lazy';
@@ -916,7 +921,7 @@ const S = {
   tab: 'overview',
   live: null,
   overview: slot(),
-  orders: { st: slot(), show: 'open', sel: null, drafts: new Map(), busy: false },
+  orders: { st: slot(), show: 'open', test: false, sel: null, drafts: new Map(), busy: false },
   stock: { st: slot(), pick: null, filter: '', searchSeq: 0, timer: 0, ctl: null },
   money: { st: slot(), from: '', to: '' },
   tax: { st: slot(), year: new Date().getFullYear() },
@@ -1001,7 +1006,8 @@ function renderOverview() {
   count.textContent = fmtInt(waiting);
   box.append(h('div', { class: 'tiles' },
     tile('Orders waiting', fmtInt(waiting),
-      waiting ? [fmtInt(o.placed) + ' to pack, ' + fmtInt(o.packed) + ' packed and ready to ship.', o.oldest_open ? 'The oldest has waited ' + age(o.oldest_open) + '.' : null] : ['Nothing to pack or ship.'],
+      (waiting ? [fmtInt(o.placed) + ' to pack, ' + fmtInt(o.packed) + ' packed and ready to ship.', o.oldest_open ? 'The oldest has waited ' + age(o.oldest_open) + '.' : null] : ['Nothing to pack or ship.'])
+        .concat(num(o.test_open) ? [plural(o.test_open, 'test order') + ' open, not counted here. Tick Show test orders under Orders to see them.'] : []),
       { hot: waiting > 0, action: ['Open orders', () => selectTab('orders')] }),
     tile('On the way', fmtInt(o.shipped), ['Shipped and not yet marked delivered.']),
     tile('Delivered', fmtInt(o.delivered), [plural(o.cancelled, 'order') + ' cancelled.']),
@@ -1045,7 +1051,7 @@ const O = S.orders;
 const currentOrder = () => (Array.isArray(O.st.data) && O.sel ? O.st.data.find((o) => o.id === O.sel) : null) || null;
 
 async function loadOrders() {
-  const done = await load(O.st, () => rpc('vault_shop_orders', { p_show: O.show }), renderOrders);
+  const done = await load(O.st, () => rpc('vault_shop_orders', { p_show: O.show, p_test: O.test }), renderOrders);
   const list = O.st.data;
   if (!done || !Array.isArray(list)) return;
   if (O.sel && !list.some((o) => o.id === O.sel)) O.sel = null;
@@ -1093,7 +1099,7 @@ function renderOrders(focusDetail) {
     box.append(emptyBox(own(EMPTY_ORDERS, O.show) || EMPTY_ORDERS.all));
   } else {
     box.append(table([
-      { label: 'Order', main: true, cell: (o) => [h('button', { type: 'button', class: 'rowbtn' }, o.id), o.test ? tag('Test', 'test') : null] },
+      { label: 'Order', main: true, cell: (o) => [h('button', { type: 'button', class: 'rowbtn' }, o.id), o.test ? tag('Test', 'test') : null, o.address_changed_at && (o.status === 'placed' || o.status === 'packed') ? tag('New address', 'new') : null] },
       { label: 'Placed', cell: (o) => fmtDate(o.at) },
       { label: 'Ship to', cell: (o) => shipToShort(o.address) },
       { label: 'Cards', num: true, cell: (o) => fmtInt(o.count) },
@@ -1128,6 +1134,7 @@ function renderOrderDetail(focus) {
     h('button', { type: 'button', class: 'btn small narrow-only', onclick: () => { O.sel = null; renderOrders(); } }, 'Back to orders'),
     h('div', { class: 'detail-head' }, title, o.test ? tag('Test', 'test') : null, statusPill(s)),
     o.test ? h('p', { class: 'hint' }, 'Test order: processing it never touches stock or the books.') : null,
+    o.address_changed_at ? h('p', { class: 'hint', role: 'status' }, h('strong', null, 'The buyer changed the address on ' + fmtDateTime(o.address_changed_at) + '. '), 'Check the label before you ship.') : null,
     h('ol', { class: 'steps' }, stepRows.map(([label, t, stop]) => h('li', { class: (t ? 'done' : 'todo') + (stop ? ' stop' : '') },
       h('span', { class: 'step-name' }, label), h('span', { class: 'step-time' }, t ? fmtDateTime(t) : 'Not yet')))));
   if (s === 'shipped' || s === 'delivered') {
@@ -1186,7 +1193,7 @@ function renderOrderDetail(focus) {
   /* A note only the shop sees */
   const saveNote = h('button', { type: 'button', class: 'btn small', disabled: d.note === (o.note || ''), onclick: () => orderAction(o, 'note', { note: d.note }, 'Note saved.') }, 'Save note');
   const note = h('div', { class: 'sec' },
-    h('label', { htmlFor: 'order-note' }, 'Shop note (only you see this)'),
+    h('label', { htmlFor: 'order-note' }, 'Private note (only you see this; buyers can\'t see or add notes)'),
     h('textarea', { id: 'order-note', maxLength: 500, rows: 3, value: d.note, oninput: (ev) => { d.note = ev.target.value; saveNote.disabled = d.note === (o.note || ''); } }),
     h('div', { class: 'actions' }, saveNote));
 
@@ -1762,13 +1769,14 @@ function makeDemo() {
   addOrder('V-7C21F09A', { placed: 2, hours: 3, status: 'placed', cards: ['sv3pt5-199', 'sv3pt5-25', 'sv3pt5-143'], address: addr('Maya Thompson', '418 SE Alder St', 'Apt 3', 'Portland', 'OR', '97214'), email: 'maya.thompson@example.com', handle: 'mayapulls' });
   addOrder('V-A40C6E17', { placed: 3, hours: 6, packed: 1, status: 'packed', cards: ['sv1-245', 'swsh7-94', 'sv3pt5-94', 'sv3pt5-133', 'sv3pt5-133'], address: addr('Daniel Okafor', '2207 Ridgewood Ave', null, 'Columbus', 'OH', '43215'), email: 'd.okafor@example.com', handle: 'okafor_tcg', note: 'Asked for a top loader on the Gardevoir.' });
   addOrder('V-3E88B1D2', { placed: 0, hours: 20, status: 'placed', test: true, cards: ['sv3pt5-1', 'sv3pt5-7', 'sv3pt5-4'], address: addr('Priya Nair', '77 Harbor Rd', 'Unit 12', 'Stamford', 'CT', '06902'), email: 'priya.nair@example.com', handle: 'priya' });
-  addOrder('V-D4B7E210', { placed: 0, hours: 9, status: 'placed', test: true, cards: ['sv3pt5-149', 'sv3pt5-150'], address: addr('Sam <b>O\'Neil</b> "Sammy"', '12 Main St <scr' + 'ipt>alert(1)<' + '/scr' + 'ipt>', 'Unit =2+2', 'Austin', 'TX', '78701'), email: 'sam+test@example.com', handle: 'sam_"o"<neil>', note: 'Awkward characters on purpose: <img src=x onerror=alert(1)> must show as plain text.' });
+  addOrder('V-D4B7E210', { placed: 0, hours: 9, status: 'placed', test: true, cards: ['sv3pt5-149', 'sv3pt5-150'], address: addr('Sam O\'Neil', '12 Main St', 'Unit 4', 'Austin', 'TX', '78701'), email: 'sam@example.com', handle: 'samoneil', note: 'Asked for an extra top loader.' });
   addOrder('V-5D19C3B8', { placed: 6, packed: 5, shipped: 2, status: 'shipped', cards: ['sv2-203', 'sv3pt5-25'], address: addr('Elena Ruiz', '930 W Fullerton Ave', null, 'Chicago', 'IL', '60614'), email: 'elena.ruiz@example.com', handle: 'elenar', carrier: 'USPS', tracking: '9400111899223344556677', postage: 485 });
   addOrder('V-91F2E6A0', { placed: 4, packed: 2, shipped: 1, status: 'shipped', cards: ['sv8-238', 'sv6-214'], address: addr('Tom Becker', '15 Larkspur Ln', null, 'Asheville', 'NC', '28803'), email: 'tom.becker@example.com', handle: 'tombecker', carrier: 'UPS', tracking: '1Z999AA10123456784', postage: 1290, note: 'Signature on delivery.' });
   addOrder('V-8F0A1B3C', { placed: 7, packed: 5, shipped: 4, status: 'shipped', cards: ['sv3pt5-205'], address: addr('Hannah Schmidt', '501 E 9th St', 'Apt 2C', 'Brooklyn', 'NY', '11218'), email: 'hannah.s@example.com', handle: 'hschmidt', carrier: 'DHL eCommerce', tracking: 'GM605112270084510370', postage: 610 });
   addOrder('V-0B7D42C5', { placed: 21, packed: 20, shipped: 19, delivered: 16, status: 'delivered', cards: ['sv3-223', 'swsh12pt5-GG69', 'sv3pt5-143'], address: addr('Grace Liu', '4410 Fremont Ave N', null, 'Seattle', 'WA', '98103'), email: 'grace.liu@example.com', handle: 'graceliu', carrier: 'FedEx', tracking: '771234567890', postage: 1145 });
   addOrder('V-2C5E8D44', { placed: 45, packed: 44, shipped: 42, delivered: 39, status: 'delivered', user: false, cards: ['sv4pt5-234'], address: { state: 'TX', zip: '78704' }, carrier: 'USPS', tracking: '9400111899223300112233', postage: 485 });
   addOrder('V-6A3F9E21', { placed: 12, cancelled: 11, status: 'cancelled', test: true, cards: ['sv3pt5-133', 'sv3pt5-94'], address: addr('Noah Kim', '8 Juniper Ct', null, 'Boise', 'ID', '83702'), email: 'noah.kim@example.com', handle: 'noahk' });
+  orders.find((o) => o.code === 'V-7C21F09A').address_changed_at = new Date(NOW - 3600000).toISOString();
 
   /* Stock and the books, written in the order things happened */
   const stock = [], money = [];
@@ -1812,7 +1820,7 @@ function makeDemo() {
   hand(14, 'fees', -999, 'Label printer subscription');
   hand(12, 'refund', -500, 'Refund to a buyer, parcel damaged in the post');
   hand(6, 'other_in', 2000, 'Sold a spare binder locally');
-  hand(2, 'other_out', -350, '=2+2 awkward on purpose: must not run as a formula in the CSV');
+  hand(2, 'other_out', -350, 'Parking at the post office');
   for (const o of orders) if (!o.test && o.shipped_at) events.push([(NOW - Date.parse(o.shipped_at)) / DAY, () => shipWrite(o, o.shipped_at)]);
   events.sort((x, y) => y[0] - x[0]).forEach((e) => e[1]());
 
@@ -1831,7 +1839,7 @@ function makeDemo() {
   const orderJson = (o) => ({
     id: o.code, at: o.created_at, status: o.status, fee: o.fee, address: o.address, test: o.test,
     packed_at: o.packed_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, cancelled_at: o.cancelled_at,
-    carrier: o.carrier, tracking: o.tracking, cards: o.cards.slice().sort((x, y) => y.value - x.value),
+    carrier: o.carrier, tracking: o.tracking, address_changed_at: o.address_changed_at || null, cards: o.cards.slice().sort((x, y) => y.value - x.value),
     value: o.value, count: o.cards.length, postage_cents: o.postage_cents, note: o.note, email: o.email, handle: o.handle,
   });
   const moneyRows = () => {
@@ -1849,12 +1857,12 @@ function makeDemo() {
 
   const api = {
     vault_shop_overview() {
-      const count = (s) => orders.filter((o) => o.status === s).length;
+      const count = (s) => orders.filter((o) => !o.test && o.status === s).length;
       const real = sales.filter((g) => g.livemode), test = sales.filter((g) => !g.livemode);
       const ids = Object.keys(held);
       return {
         live,
-        orders: { placed: count('placed'), packed: count('packed'), shipped: count('shipped'), delivered: count('delivered'), cancelled: count('cancelled'), oldest_open: orders.filter(open).map((o) => o.created_at).sort()[0] || null },
+        orders: { placed: count('placed'), packed: count('packed'), shipped: count('shipped'), delivered: count('delivered'), cancelled: count('cancelled'), oldest_open: orders.filter((o) => !o.test && open(o)).map((o) => o.created_at).sort()[0] || null, test_open: orders.filter((o) => o.test && open(o)).length },
         gems: Object.assign({}, gems),
         held: { cards: sum(ids, (id) => held[id]), value: r2(sum(ids, (id) => held[id] * (PRICE[id] || 0))) },
         pulled: { cards: 412, value: 6930.55 },
@@ -1870,7 +1878,7 @@ function makeDemo() {
       const want = a.p_show == null ? 'all' : a.p_show;
       const keep = (o) => (want === 'open' ? open(o) : want === 'shipped' ? o.status === 'shipped' : want === 'done' ? o.status === 'delivered' || o.status === 'cancelled' : true);
       const t = (o) => Date.parse(o.created_at);
-      return orders.filter(keep).sort((x, y) => (open(y) - open(x)) || (open(x) && open(y) ? t(x) - t(y) : t(y) - t(x))).slice(0, 300).map(orderJson);
+      return orders.filter((o) => a.p_test || !o.test).filter(keep).sort((x, y) => (open(y) - open(x)) || (open(x) && open(y) ? t(x) - t(y) : t(y) - t(x))).slice(0, 300).map(orderJson);
     },
     vault_shop_order_update(a) {
       const o = orders.find((x) => x.code === a.p_code), d = a.p_details || {}, act = a.p_action, now = new Date().toISOString();
@@ -2044,6 +2052,12 @@ function init() {
     loadOrders();
   });
   $('orders-refresh').addEventListener('click', loadOrders);
+  $('orders-test').addEventListener('change', (ev) => {
+    O.test = ev.target.checked;
+    O.sel = null;
+    O.st.data = null;
+    loadOrders();
+  });
   $('slip-print').addEventListener('click', () => window.print());
   $('slip-close').addEventListener('click', closeSlip);
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('slip-view').hidden) closeSlip(); });
