@@ -73,6 +73,15 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; m
 .inline-form { margin-top: 12px; padding: 14px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--raised); }
 .inline-form .acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .code-gives { display: block; font-size: 12px; color: var(--muted); }
+.acct-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; margin: 0 0 8px; padding: 2px; }
+.acct { appearance: none; -webkit-appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 10px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.acct:hover:not(:disabled) { border-color: var(--accent); }
+.acct.on { border-color: var(--accent); background: var(--accent-soft); }
+.acct:disabled { opacity: 0.55; cursor: default; }
+.acct .sub { font-size: 12px; overflow-wrap: anywhere; }
+.acct-picked { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin: 0 0 12px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--accent-soft); font-size: 13px; overflow-wrap: anywhere; }
+.by-email { margin: 0 0 12px; }
+.by-email summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; font-size: 13px; font-weight: 600; color: var(--soft); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; font-weight: 500; color: var(--soft); margin: 0 0 12px; cursor: pointer; }
 .field { min-width: 0; margin-bottom: 12px; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; }
@@ -532,16 +541,38 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
         <form id="seller-form" class="panel side" novalidate>
           <h2>Make someone a seller</h2>
           <div class="field">
-            <label for="seller-email">Their Vault account email</label>
-            <input id="seller-email" type="email" autocomplete="off" spellcheck="false" maxlength="200">
+            <label for="acct-q">Find a Vault account</label>
+            <input id="acct-q" type="search" autocomplete="off" spellcheck="false" maxlength="100" placeholder="Name, email or handle">
           </div>
+          <div class="field">
+            <label for="acct-filter">Show</label>
+            <select id="acct-filter">
+              <option value="not_seller">Not sellers yet</option>
+              <option value="all">All Vault accounts</option>
+              <option value="new">Joined in the last 30 days</option>
+              <option value="pro">Pro subscribers</option>
+              <option value="code">Used a promo code</option>
+              <option value="seller">Sellers</option>
+              <option value="developer">Developer accounts</option>
+            </select>
+          </div>
+          <p id="acct-count" class="hint" role="status"></p>
+          <div id="acct-list" class="acct-list" aria-label="Vault accounts"></div>
+          <div id="acct-picked" class="acct-picked" hidden></div>
+          <details class="by-email" id="by-email">
+            <summary>Or enter their email</summary>
+            <div class="field">
+              <label for="seller-email">Their Vault account email</label>
+              <input id="seller-email" type="email" autocomplete="off" spellcheck="false" maxlength="200">
+            </div>
+          </details>
           <div class="field">
             <label for="seller-name">Name buyers see</label>
             <input id="seller-name" type="text" autocomplete="off" maxlength="60" placeholder="Cutie Cards">
           </div>
           <p id="seller-msg" class="form-msg" role="alert" hidden></p>
           <button type="submit" class="btn primary" id="seller-submit">Make seller</button>
-          <p class="hint">They need a Vault account first. Then give them a code, and they can see their numbers at edwardgranados.app/vault/seller/ by signing in with the same account.</p>
+          <p class="hint">Pick an account from the list (only accounts that use Vault are shown), or enter an email. Then give them a code, and they can see their numbers at edwardgranados.app/vault/seller/ by signing in with the same account.</p>
         </form>
       </div>
     </section>
@@ -1738,6 +1769,7 @@ function givesText(c) {
   const parts = [];
   if (num(c.discount_pct) > 0) parts.push(pctText(c.discount_pct) + ' off gems');
   if (num(c.gift_gems) > 0) parts.push(fmtGems(c.gift_gems) + ' free');
+  if (c.apple_offer_code) parts.push('Pro offer ' + c.apple_offer_code);
   return (parts.join(' + ') || 'Nothing for the buyer') + ', ' + plural(c.window_days, 'day');
 }
 
@@ -1752,7 +1784,7 @@ function renderSellers() {
   const sellers = Array.isArray(d.sellers) ? d.sellers : [];
   const others = Array.isArray(d.other_codes) ? d.other_codes : [];
   box.append(h('p', { class: 'hint lead', role: 'status' },
-    'A buyer who enters a code gets what it gives for its days, and the seller earns their share of what that buyer pays in those days, before sales tax. ' +
+    'A buyer who enters a code gets what it gives for its days, and the seller earns their share of what that buyer pays in those days: gems before sales tax, and Vault Pro on what Vault receives after Apple’s cut and tax. ' +
     'Commissions wait ' + plural(d.hold_days || 30, 'day') + ' for refunds before you can pay them. Real money only: test payments are shown but never owed.'));
   if (!sellers.length) box.append(emptyBox('No sellers yet. Make one with the form.'));
   for (const s of sellers) box.append(sellerCard(s, sellers));
@@ -1774,7 +1806,8 @@ function sellerCard(s, sellers) {
       h('button', { type: 'button', class: 'btn small primary', disabled: num(e.payable_cents) <= 0, onclick: () => openForm({ type: 'payout', seller: s.user_id }) }, 'Record payout'),
       h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'seller', seller: s.user_id }) }, 'Edit'))));
   card.append(h('dl', { class: 'kv' },
-    [['Payable now', fmtCents(e.payable_cents)], ['Waiting (in the hold)', fmtCents(e.waiting_cents)], ['Paid so far', fmtCents(e.paid_cents)], ['Test payments (not owed)', fmtCents(e.test_cents)]]
+    [['Payable now', fmtCents(e.payable_cents)], ['Waiting (in the hold)', fmtCents(e.waiting_cents)], ['Paid so far', fmtCents(e.paid_cents)],
+     ['Earned from gems', fmtCents(e.gems_cents)], ['Earned from Pro', fmtCents(e.pro_cents)], ['Test payments (not owed)', fmtCents(e.test_cents)]]
       .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))));
   if (e.next_payable_at && num(e.payable_cents) <= 0) card.append(h('p', { class: 'hint' }, 'The next commission can be paid from ' + fmtDate(e.next_payable_at) + '.'));
   if (isOpen('payout', s.user_id)) card.append(payoutForm(s));
@@ -1805,10 +1838,11 @@ function codeTable(codes, sellers, sellerId) {
     { label: 'Seller earns', num: true, cell: (c) => pctText(c.commission_pct) },
     { label: 'Entered', num: true, cell: (c) => fmtInt(c.signups) },
     { label: 'Accounts', num: true, cell: (c) => fmtInt(c.accounts) },
-    { label: 'Buyers', num: true, cell: (c) => fmtInt(c.buyers) },
+    { label: 'Buyers', num: true, cell: (c) => h('div', null, fmtInt(c.buyers), num(c.pro_subscribers) > 0 ? h('span', { class: 'sub' }, fmtInt(c.pro_subscribers) + ' on Pro') : null) },
     { label: 'Sales', num: true, cell: (c) => fmtCents(c.sales_cents) },
     { label: 'Discount given', num: true, cell: (c) => fmtCents(c.discount_cents) },
-    { label: 'Earned', num: true, cell: (c) => h('span', { class: 'strong' }, fmtCents(c.earned_cents)) },
+    { label: 'Earned', num: true, cell: (c) => h('div', null, h('span', { class: 'strong' }, fmtCents(c.earned_cents)),
+        num(c.pro_earned_cents) > 0 ? h('span', { class: 'sub' }, 'Pro ' + fmtCents(c.pro_earned_cents) + ' · gems ' + fmtCents(c.gems_earned_cents)) : null) },
     { label: 'Edit', act: true, cell: (c) => h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'code', seller: sellerId, code: c.code }) }, 'Edit') },
   ], codes, { caption: 'Codes' }));
   for (const c of codes) if (isOpen('code', sellerId, c.code)) wrap.append(codeForm(c, sellerId, sellers));
@@ -1840,6 +1874,13 @@ function codeForm(c, sellerId, sellers) {
       numField('gift', 'Free gems for the buyer', c ? num(c.gift_gems) : 300, '300 gems is a Bronze pack.'),
       numField('days', 'Days it lasts', c ? num(c.window_days) : 30),
       numField('pct', 'Seller earns (%)', c ? +num(c.commission_pct) : 10)),
+    h('div', { class: 'row' },
+      h('div', { class: 'field' }, h('label', { for: id('apple') }, 'Apple offer code for Pro (optional)'),
+        h('input', { id: id('apple'), type: 'text', autocomplete: 'off', spellcheck: false, maxlength: 64, value: (c && c.apple_offer_code) || '', placeholder: 'CUTIE10' }),
+        h('p', { class: 'hint' }, 'Make it first in App Store Connect: Vault Pro subscription → Offer codes → custom code. Buyers get a Redeem button that opens the App Store with it filled in.')),
+      h('div', { class: 'field' }, h('label', { for: id('offer') }, 'What the Pro offer gives, in words'),
+        h('input', { id: id('offer'), type: 'text', autocomplete: 'off', maxlength: 80, value: (c && c.pro_offer) || '', placeholder: '10% off your first month of Pro' }),
+        h('p', { class: 'hint' }, 'Shown next to the Redeem button. Match what you set up in App Store Connect.'))),
     h('label', { class: 'check', for: id('active') }, active, h('span', null, 'Code works (switch off to stop new buyers using it)')),
     msg,
     h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: closeForm }, 'Cancel')));
@@ -1849,7 +1890,11 @@ function codeForm(c, sellerId, sellers) {
     const code = c ? c.code : $(id('code')).value.trim();
     if (!CODE_RE.test(code)) return show('The code is letters and numbers only, 3 to 24 of them.');
     const read = (k) => { const t = $(id(k)).value.trim(); return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN; };
-    const det = { seller_id: pick.value || null, discount_pct: read('discount'), gift_gems: read('gift'), window_days: read('days'), commission_pct: read('pct'), active: active.checked };
+    const apple = $(id('apple')).value.replace(/\s+/g, '').toUpperCase(), offer = $(id('offer')).value.trim();
+    const det = { seller_id: pick.value || null, discount_pct: read('discount'), gift_gems: read('gift'), window_days: read('days'), commission_pct: read('pct'), active: active.checked,
+      apple_offer_code: apple, pro_offer: offer };
+    if (!/^[A-Z0-9]{0,64}$/.test(apple)) return show('The Apple offer code is letters and numbers only, up to 64.');
+    if (apple && !offer) return show('Say what the Pro offer gives, so buyers know before they tap Redeem.');
     if (!(det.discount_pct >= 0 && det.discount_pct <= 50)) return show('The discount is 0 to 50%.');
     if (!(Number.isInteger(det.gift_gems) && det.gift_gems >= 0 && det.gift_gems <= 5000)) return show('Free gems are a whole number from 0 to 5,000.');
     if (!(Number.isInteger(det.window_days) && det.window_days >= 1 && det.window_days <= 365)) return show('Days are a whole number from 1 to 365.');
@@ -1863,7 +1908,9 @@ function codeForm(c, sellerId, sellers) {
           P.open = null;
           await loadSellers();
         } else {
-          show(r && r.reason === 'code' ? 'Check the code.' : r && r.reason === 'seller' ? 'That seller is gone. Refresh and try again.' : r && r.reason === 'range' ? 'Check the numbers.' : 'That could not be saved.');
+          show(r && r.reason === 'code' ? 'Check the code.' : r && r.reason === 'seller' ? 'That seller is gone. Refresh and try again.' : r && r.reason === 'range' ? 'Check the numbers.'
+            : r && r.reason === 'apple' ? 'Check the Apple offer code.' : r && r.reason === 'apple_taken' ? 'Another code already uses that Apple offer code.'
+            : r && r.reason === 'offer' ? 'Keep the Pro offer words to 80 characters.' : 'That could not be saved.');
         }
       } catch (e) {
         if (!(e && e.handled)) show((e && e.message) || 'Something went wrong.');
@@ -1941,19 +1988,94 @@ function sellerForm(s) {
   return form;
 }
 
+/* ---- Picking an account to make a seller: search and filter Vault's accounts ---- */
+const A = { q: '', filter: 'not_seller', list: [], total: 0, loading: false, error: null, sel: null, seq: 0, loaded: false };
+const ACCT_PAGE = 25;
+let acctTimer = 0;
+const acctName = (a) => a.name || (a.handle ? '@' + a.handle : '') || String(a.email || '').split('@')[0] || 'Account';
+async function loadAccounts(more) {
+  const seq = ++A.seq;
+  A.loading = true; A.loaded = true;
+  renderAccounts();
+  try {
+    const r = await rpc('vault_shop_accounts', { p_query: A.q || null, p_filter: A.filter, p_limit: ACCT_PAGE, p_offset: more ? A.list.length : 0 });
+    if (seq !== A.seq) return;
+    const got = Array.isArray(r && r.accounts) ? r.accounts : [];
+    A.list = more ? A.list.concat(got) : got;
+    A.total = num(r && r.total);
+    A.error = null;
+  } catch (e) {
+    if (seq !== A.seq) return;
+    A.error = (e && e.message) || 'The accounts could not be loaded.';
+  }
+  A.loading = false;
+  renderAccounts();
+}
+function renderAccounts() {
+  const box = clear($('acct-list'));
+  $('acct-count').textContent = A.loading && !A.list.length ? 'Loading accounts…'
+    : A.error ? '' : A.total ? 'Showing ' + fmtInt(A.list.length) + ' of ' + fmtInt(A.total) + (A.total === 1 ? ' account' : ' accounts') + '.' : '';
+  if (A.error) box.append(errorBox(A.error, () => loadAccounts()));
+  if (!A.list.length && !A.loading && !A.error) box.append(h('p', { class: 'hint' }, A.q ? 'No Vault accounts match “' + A.q + '”.' : 'No accounts here.'));
+  for (const a of A.list) {
+    const taken = !!a.seller, on = !!A.sel && A.sel.user_id === a.user_id;
+    const bits = ['Joined ' + fmtDate(a.created_at)];
+    if (a.last_sign_in_at) bits.push('last in ' + fmtDate(a.last_sign_in_at));
+    if (a.code) bits.push('used ' + a.code);
+    box.append(h('button', { type: 'button', class: 'acct' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', disabled: taken,
+        'aria-label': acctName(a) + ', ' + (a.email || 'no email') + (taken ? ', already a seller' : ''), onclick: () => pickAccount(a) },
+      h('span', null, h('span', { class: 'strong' }, acctName(a)), a.pro ? tag('Pro', 'new') : null, a.developer ? tag('Dev') : null, taken ? tag('Seller') : null),
+      h('span', { class: 'sub' }, a.email || 'No email'),
+      h('span', { class: 'sub' }, bits.join(' · ') + (taken ? ' · seller as ' + a.seller : ''))));
+  }
+  if (A.loading && A.list.length) box.append(h('p', { class: 'hint' }, 'Loading…'));
+  else if (!A.loading && A.list.length < A.total)
+    box.append(h('button', { type: 'button', class: 'btn small', onclick: () => loadAccounts(true) }, 'Show ' + fmtInt(Math.min(ACCT_PAGE, A.total - A.list.length)) + ' more'));
+}
+function renderPicked() {
+  const el = clear($('acct-picked'));
+  el.hidden = !A.sel;
+  if (!A.sel) return;
+  el.append(h('span', null, 'Picked ', h('span', { class: 'strong' }, acctName(A.sel)), A.sel.email ? ' (' + A.sel.email + ')' : ''),
+    h('button', { type: 'button', class: 'btn small', onclick: () => { A.sel = null; renderPicked(); renderAccounts(); } }, 'Clear'));
+}
+function pickAccount(a) {
+  A.sel = A.sel && A.sel.user_id === a.user_id ? null : a;
+  if (A.sel) {
+    $('seller-email').value = '';
+    const nm = a.name || a.handle || '';
+    if (!$('seller-name').value.trim() && nm) $('seller-name').value = nm.slice(0, 60);
+  }
+  formMsg('seller-msg', '');
+  renderPicked();
+  renderAccounts();
+}
+function wireAccounts() {
+  $('acct-q').addEventListener('input', (ev) => {
+    clearTimeout(acctTimer);
+    acctTimer = setTimeout(() => { A.q = ev.target.value.trim(); loadAccounts(); }, 250);
+  });
+  $('acct-filter').addEventListener('change', (ev) => { A.filter = ev.target.value; loadAccounts(); });
+  $('seller-email').addEventListener('input', (ev) => { if (ev.target.value.trim() && A.sel) { A.sel = null; renderPicked(); renderAccounts(); } });
+}
+
 async function submitSeller(ev) {
   ev.preventDefault();
   formMsg('seller-msg', '');
-  const email = $('seller-email').value.trim(), name = $('seller-name').value.trim();
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return formMsg('seller-msg', 'Enter the email they use for Vault.');
+  const email = $('seller-email').value.trim(), name = $('seller-name').value.trim(), picked = A.sel;
+  if (!picked && !email) return formMsg('seller-msg', 'Pick an account from the list, or enter the email they use for Vault.');
+  if (!picked && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return formMsg('seller-msg', 'Check the email.');
   if (name.length < 2 || name.length > 60) return formMsg('seller-msg', 'Enter the name buyers see, 2 to 60 characters.');
   await during($('seller-submit'), async () => {
     try {
-      const r = await rpc('vault_shop_seller_add', { p_email: email, p_name: name });
+      const r = picked ? await rpc('vault_shop_seller_add_user', { p_user: picked.user_id, p_name: name }) : await rpc('vault_shop_seller_add', { p_email: email, p_name: name });
       if (r && r.ok) {
         toast(name + ' is now a seller. Give them a code next.');
         $('seller-email').value = $('seller-name').value = '';
+        A.sel = null;
+        renderPicked();
         P.open = { type: 'code', seller: r.seller && r.seller.user_id, code: null };
+        loadAccounts();
         await loadSellers();
       } else {
         formMsg('seller-msg', r && r.reason === 'no_account' ? 'No Vault account uses that email. They need to make one in the app first.'
@@ -1966,7 +2088,7 @@ async function submitSeller(ev) {
 }
 
 /* ---- Tabs ---- */
-const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: loadSellers };
+const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); } };
 function selectTab(name, focus) {
   if (!TABS.includes(name)) name = 'overview';
   S.tab = name;
@@ -2128,20 +2250,38 @@ function makeDemo() {
     { code: 'VICTORIA', seller_id: null, owner_name: 'Victoria', active: true, created_at: at(80), commission_pct: 20, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 3, accounts: 2, in_window: 0, gifts: 2 },
   ];
   const commissions = [];
-  const earn = (code, days, dollars, isLive, status) => {
-    const c = codes.find((x) => x.code === code), list = dollars * 100, sale = Math.round(list * (1 - c.discount_pct / 100));
-    commissions.push({ code, seller_id: c.seller_id, at: at(days, 3), list_cents: list, sale_cents: sale, pct: c.commission_pct, cents: Math.floor(sale * c.commission_pct / 100),
+  const earn = (code, days, dollars, isLive, status, source) => {
+    const c = codes.find((x) => x.code === code), list = dollars * 100;
+    // Pro: what Vault receives after Apple's 15% and an estimated 8% tax. Gems: the discounted price.
+    const sale = source === 'pro' ? Math.floor(list * (1 - 0.15 - 0.08)) : Math.round(list * (1 - c.discount_pct / 100));
+    commissions.push({ code, seller_id: c.seller_id, source: source || 'gems', sub: source === 'pro' ? 'sub-' + code + '-' + Math.round(dollars * 100 + days) : null,
+      at: at(days, 3), list_cents: source === 'pro' ? sale : list, sale_cents: sale, pct: c.commission_pct, cents: Math.floor(sale * c.commission_pct / 100),
       live: isLive !== false, status: status || 'pending', payable_at: at(days - HOLD, 3), payout: null });
   };
   earn('CUTIE10', 58, 50, true, 'paid'); earn('CUTIE10', 52, 25, true, 'paid'); earn('CUTIESHOW', 50, 10, true, 'paid');
   earn('CUTIE10', 44, 25); earn('CUTIE10', 38, 100); earn('CUTIE10', 35, 10, true, 'void');
   earn('CUTIE10', 12, 25); earn('CUTIE10', 6, 50); earn('CUTIE10', 2, 10, false);
   earn('MAX15', 9, 25); earn('MAX15', 3, 5); earn('MAX15', 1, 10, false);
+  earn('CUTIE10', 40, 4.99, true, 'pending', 'pro'); earn('CUTIE10', 10, 4.99, true, 'pending', 'pro'); earn('CUTIE10', 4, 34.99, true, 'pending', 'pro');
+  earn('MAX15', 5, 4.99, true, 'pending', 'pro');
+  codes[0].apple_offer_code = 'CUTIE10'; codes[0].pro_offer = '10% off your first month of Pro';
+  const ACCOUNTS = [
+    ['demo-seller-1', 'cutie@example.com', 'Cutie Cards', 'cutiecards', 70], ['demo-seller-2', 'max@example.com', 'Max Rips', 'maxrips', 30],
+    ['demo-a1', 'jordan.lee@example.com', 'Jordan Lee', 'jordanpulls', 2, true], ['demo-a2', 'sam.ortiz@example.com', 'Sam Ortiz', null, 5],
+    ['demo-a3', 'pika.priya@example.com', 'Priya Shah', 'pikapriya', 9, true, 'CUTIE10'], ['demo-a4', 'kai@example.com', null, 'kaitcg', 14],
+    ['demo-a5', 'riley.m@example.com', 'Riley Morgan', null, 21, false, 'MAX15'], ['demo-a6', 'taylor.b@example.com', 'Taylor Brooks', 'slabtaylor', 33, true],
+    ['demo-a7', 'drew@example.com', 'Drew Park', null, 47], ['demo-a8', 'casey.n@example.com', 'Casey Nguyen', 'caseyrips', 61, false, 'CUTIE10'],
+    ['demo-a9', 'alex.r@example.com', 'Alex Rivera', null, 75, true], ['demo-a10', 'morgan.k@example.com', null, null, 90],
+    ['demo-dev', 'you@example.com', 'You', 'vault', 120, true],
+  ].map(([user_id, email, name, handle, days, pro, code]) => ({ user_id, email, name, handle, created_at: at(days), last_sign_in_at: at(Math.max(days - 3, 0)), pro: !!pro, developer: user_id === 'demo-dev', code: code || null }));
   const payouts = [{ id: 1, seller_id: 'demo-seller-1', cents: commissions.filter((m) => m.status === 'paid').reduce((n, m) => n + m.cents, 0), method: 'PayPal', note: 'October', at: at(20) }];
   const codeJson = (c) => {
     const ms = commissions.filter((m) => m.code === c.code), real = ms.filter((m) => m.live && m.status !== 'void');
-    return Object.assign({}, c, { buyers: Math.min(real.length, c.accounts), purchases: real.length, sales_cents: sum(real, (m) => m.sale_cents),
-      discount_cents: sum(real, (m) => m.list_cents - m.sale_cents), earned_cents: sum(real, (m) => m.cents), test_purchases: ms.filter((m) => !m.live).length });
+    const pro = real.filter((m) => m.source === 'pro'), gemsOnly = real.filter((m) => m.source !== 'pro');
+    return Object.assign({ apple_offer_code: null, pro_offer: null }, c, { buyers: Math.min(real.length, c.accounts), purchases: real.length, sales_cents: sum(real, (m) => m.sale_cents),
+      discount_cents: sum(gemsOnly, (m) => m.list_cents - m.sale_cents), earned_cents: sum(real, (m) => m.cents), test_purchases: ms.filter((m) => !m.live).length,
+      gems_purchases: gemsOnly.length, gems_earned_cents: sum(gemsOnly, (m) => m.cents), pro_purchases: pro.length,
+      pro_subscribers: new Set(pro.map((m) => m.sub)).size, pro_earned_cents: sum(pro, (m) => m.cents) });
   };
   const earnedOf = (id) => {
     const ms = commissions.filter((m) => m.seller_id === id), nowIso = new Date().toISOString();
@@ -2150,6 +2290,8 @@ function makeDemo() {
       waiting_cents: sum(waiting, (m) => m.cents), payable_cents: sum(ms.filter((m) => m.live && m.status === 'pending' && m.payable_at <= nowIso), (m) => m.cents),
       paid_cents: sum(ms.filter((m) => m.live && m.status === 'paid'), (m) => m.cents), void_cents: sum(ms.filter((m) => m.live && m.status === 'void'), (m) => m.cents),
       test_cents: sum(ms.filter((m) => !m.live && m.status !== 'void'), (m) => m.cents), next_payable_at: waiting.map((m) => m.payable_at).sort()[0] || null,
+      gems_cents: sum(ms.filter((m) => m.live && m.status !== 'void' && m.source !== 'pro'), (m) => m.cents),
+      pro_cents: sum(ms.filter((m) => m.live && m.status !== 'void' && m.source === 'pro'), (m) => m.cents),
     };
   };
   const sellerJson = (x) => Object.assign({}, x, {
@@ -2196,6 +2338,25 @@ function makeDemo() {
       return { sellers: sellers.slice().sort((a, b) => (b.active - a.active) || (a.created_at < b.created_at ? 1 : -1)).map(sellerJson),
         other_codes: codes.filter((c) => !c.seller_id).map(codeJson), hold_days: HOLD };
     },
+    vault_shop_accounts(a) {
+      const q = String(a.p_query || '').trim().toLowerCase(), f = a.p_filter || 'all', lim = Math.min(Math.max(Number(a.p_limit) || 50, 1), 200), off = Math.max(Number(a.p_offset) || 0, 0);
+      const sellerOf = (u) => { const x = sellers.find((y) => y.user_id === u.user_id || y.email === u.email); return x ? x.name : null; };
+      const month = new Date(Date.now() - 30 * 86400000).toISOString();
+      const all = ACCOUNTS.map((u) => Object.assign({}, u, { seller: sellerOf(u) }))
+        .filter((u) => !q || [u.email, u.name, u.handle].some((v) => v && v.toLowerCase().includes(q)))
+        .filter((u) => f === 'not_seller' ? !u.seller : f === 'seller' ? !!u.seller : f === 'pro' ? u.pro : f === 'new' ? u.created_at > month : f === 'code' ? !!u.code : f === 'developer' ? u.developer : true)
+        .sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
+      return { total: all.length, accounts: all.slice(off, off + lim) };
+    },
+    vault_shop_seller_add_user(a) {
+      const u = ACCOUNTS.find((x) => x.user_id === a.p_user), name = String(a.p_name || '').trim();
+      if (name.length < 2 || name.length > 60) return { ok: false, reason: 'name' };
+      if (!u) return { ok: false, reason: 'no_account' };
+      if (sellers.some((x) => x.user_id === u.user_id || x.email === u.email)) return { ok: false, reason: 'already' };
+      const x = { user_id: u.user_id, name, email: u.email, active: true, payout_note: null, created_at: new Date().toISOString() };
+      sellers.push(x);
+      return { ok: true, seller: sellerJson(x) };
+    },
     vault_shop_seller_add(a) {
       const name = String(a.p_name || '').trim(), email = String(a.p_email || '').trim().toLowerCase();
       if (name.length < 2 || name.length > 60) return { ok: false, reason: 'name' };
@@ -2221,6 +2382,9 @@ function makeDemo() {
       if (d.seller_id && !owner) return { ok: false, reason: 'seller' };
       const inRange = (v, lo, hi) => v == null || (Number(v) >= lo && Number(v) <= hi);
       if (!inRange(d.commission_pct, 0, 50) || !inRange(d.discount_pct, 0, 50) || !inRange(d.gift_gems, 0, 5000) || !inRange(d.window_days, 1, 365)) return { ok: false, reason: 'range' };
+      const apple = String(d.apple_offer_code || '').replace(/\s+/g, '').toUpperCase();
+      if (apple && !/^[A-Z0-9]{1,64}$/.test(apple)) return { ok: false, reason: 'apple' };
+      if (apple && codes.some((x) => x.apple_offer_code === apple && x.code !== k)) return { ok: false, reason: 'apple_taken' };
       let c = codes.find((x) => x.code === k), isNew = false;
       if (!c) {
         isNew = true;
@@ -2230,6 +2394,8 @@ function makeDemo() {
       if ('seller_id' in d) { c.seller_id = owner ? owner.user_id : null; if (owner) c.owner_name = owner.name; }
       for (const f of ['commission_pct', 'discount_pct', 'gift_gems', 'window_days']) if (d[f] != null) c[f] = Number(d[f]);
       if (d.active != null) c.active = !!d.active;
+      if ('apple_offer_code' in d) c.apple_offer_code = apple || null;
+      if ('pro_offer' in d) c.pro_offer = String(d.pro_offer || '').trim().slice(0, 80) || null;
       return { ok: true, new: isNew, code: codeJson(c) };
     },
     vault_shop_seller_payout(a) {
@@ -2481,6 +2647,7 @@ function init() {
 
   /* Sellers */
   $('seller-form').addEventListener('submit', submitSeller);
+  wireAccounts();
 
   /* The sticky panels sit under the header, however tall it is */
   const top = $('top');
