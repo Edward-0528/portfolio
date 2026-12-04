@@ -63,6 +63,16 @@ input:disabled, select:disabled, textarea:disabled { opacity: 0.5; }
 input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
 .check.inline { margin: 0; }
 .tag.new { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.seller { margin-bottom: 16px; }
+.seller-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
+.seller-head .who { flex: 1; min-width: 180px; }
+.seller-head .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.seller .kv { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.seller .kv div { display: flex; flex-direction: column; gap: 2px; }
+.seller .kv dd { text-align: left; font-size: 16px; color: var(--text); font-weight: 600; }
+.inline-form { margin-top: 12px; padding: 14px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--raised); }
+.inline-form .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.code-gives { display: block; font-size: 12px; color: var(--muted); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; font-weight: 500; color: var(--soft); margin: 0 0 12px; cursor: pointer; }
 .field { min-width: 0; margin-bottom: 12px; }
 .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; }
@@ -362,6 +372,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <button type="button" class="tab" role="tab" id="tab-stock" aria-controls="panel-stock" aria-selected="false" tabindex="-1">Stock</button>
       <button type="button" class="tab" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1">Money</button>
       <button type="button" class="tab" role="tab" id="tab-taxes" aria-controls="panel-taxes" aria-selected="false" tabindex="-1">Taxes</button>
+      <button type="button" class="tab" role="tab" id="tab-sellers" aria-controls="panel-sellers" aria-selected="false" tabindex="-1">Sellers</button>
     </div>
   </div>
 
@@ -514,6 +525,26 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <div id="tax-body"></div>
       <p class="note">These are figures to hand to a tax professional. Which sales are taxable, and where, depends on each state's rules.</p>
     </section>
+
+    <section id="panel-sellers" class="tabpanel" role="tabpanel" aria-labelledby="tab-sellers" hidden>
+      <div class="split">
+        <div id="sellers-body"></div>
+        <form id="seller-form" class="panel side" novalidate>
+          <h2>Make someone a seller</h2>
+          <div class="field">
+            <label for="seller-email">Their Vault account email</label>
+            <input id="seller-email" type="email" autocomplete="off" spellcheck="false" maxlength="200">
+          </div>
+          <div class="field">
+            <label for="seller-name">Name buyers see</label>
+            <input id="seller-name" type="text" autocomplete="off" maxlength="60" placeholder="Cutie Cards">
+          </div>
+          <p id="seller-msg" class="form-msg" role="alert" hidden></p>
+          <button type="submit" class="btn primary" id="seller-submit">Make seller</button>
+          <p class="hint">They need a Vault account first. Then give them a code, and they can see their numbers at edwardgranados.app/vault/seller/ by signing in with the same account.</p>
+        </form>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -552,10 +583,10 @@ const TRACK_URL = {
   fedex: 'https://www.fedex.com/fedextrack/?trknbr=',
 };
 const CARRIERS = ['USPS', 'UPS', 'FedEx'];
-const KINDS = ['gems', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'other_out', 'other_in'];
+const KINDS = ['gems', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'commission', 'other_out', 'other_in'];
 const KIND_LABEL = {
   gems: 'Gem sales', stripe_fee: 'Stripe fees (estimate)', postage: 'Postage', inventory: 'Cards bought', supplies: 'Supplies',
-  fees: 'Fees', refund: 'Refunds', tax: 'Tax paid', other_out: 'Other money out', other_in: 'Other money in',
+  fees: 'Fees', refund: 'Refunds', tax: 'Tax paid', commission: 'Seller commissions', other_out: 'Other money out', other_in: 'Other money in',
 };
 const STATUS_LABEL = { placed: 'Placed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
 const REASON_LABEL = { bought: 'Bought', shipped: 'Shipped', returned: 'Returned', adjust: 'Adjustment', lost: 'Lost or damaged' };
@@ -564,7 +595,9 @@ const STOCK_REASONS = {
   adjust_down: { reason: 'adjust', sign: -1 }, lost: { reason: 'lost', sign: -1 },
 };
 const EMPTY_ORDERS = { open: 'No orders waiting.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
-const TABS = ['overview', 'orders', 'stock', 'money', 'taxes'];
+const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers'];
+const PAYOUT_METHODS = ['PayPal', 'Venmo', 'Zelle', 'Bank transfer', 'Check', 'Other'];
+const CODE_RE = /^[A-Za-z0-9]{3,24}$/;
 /* Looks a word from the server up in one of the fixed lists above, and nothing else. */
 const own = (map, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined);
 
@@ -925,6 +958,8 @@ const S = {
   stock: { st: slot(), pick: null, filter: '', searchSeq: 0, timer: 0, ctl: null },
   money: { st: slot(), from: '', to: '' },
   tax: { st: slot(), year: new Date().getFullYear() },
+  // open: the one small form showing in the list: { type: 'code' | 'payout' | 'seller', seller, code }.
+  sellers: { st: slot(), open: null },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -946,7 +981,9 @@ async function load(st, call, render) {
   return true;
 }
 function resetData() {
-  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st, S.sellers.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  S.sellers.open = null;
+  $('seller-email').value = $('seller-name').value = '';
   S.live = null;
   S.orders.sel = null;
   S.orders.drafts.clear();
@@ -958,7 +995,7 @@ function resetData() {
   for (const id of ['stock-qty', 'stock-cost', 'stock-note', 'entry-amount', 'entry-note']) $(id).value = '';
   $('mode-pill').hidden = true;
   $('orders-count').hidden = true;
-  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax();
+  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax(); renderSellers();
 }
 
 /* ---- Overview ---- */
@@ -1025,7 +1062,9 @@ function renderOverview() {
     tile('Cards customers are holding', fmtInt(held.cards),
       ['Worth ' + fmtDollars(held.value) + '. Pulled and kept: they can still ship them or sell them back.'],
       { rows: [['Cards pulled, all time', fmtInt(pulled.cards)], ['Their value', fmtDollars(pulled.value)]] }),
-    tile('Stock on hand', fmtInt(stock.units), [plural(stock.cards, 'different card') + ' in the stock list.'], { action: ['Open stock', () => selectTab('stock')] })));
+    tile('Stock on hand', fmtInt(stock.units), [plural(stock.cards, 'different card') + ' in the stock list.'], { action: ['Open stock', () => selectTab('stock')] }),
+    tile('Owed to sellers', fmtCents((d.sellers || {}).owed_cents), [plural((d.sellers || {}).count, 'active seller') + '. Commissions past the hold, ready to pay.'],
+      { hot: num((d.sellers || {}).owed_cents) > 0, action: ['Open sellers', () => selectTab('sellers')] })));
 }
 async function toggleLive() {
   if (S.live == null) return;
@@ -1686,8 +1725,248 @@ function exportTax() {
   toast('Exported the ' + d.year + ' tax figures.');
 }
 
+
+/* ---- Sellers and promo codes ---- */
+const P = S.sellers;
+const loadSellers = () => load(P.st, () => rpc('vault_shop_sellers', {}), renderSellers);
+const pctText = (v) => String(+num(v).toFixed(2)) + '%';
+const isOpen = (type, seller, code) => !!P.open && P.open.type === type && P.open.seller === seller && (code === undefined || P.open.code === code);
+function openForm(o) { P.open = o; renderSellers(); const f = document.querySelector('#sellers-body .inline-form input:not([disabled]), #sellers-body .inline-form select'); if (f) f.focus(); }
+function closeForm() { P.open = null; renderSellers(); }
+/* What a code gives the buyer, in a line. */
+function givesText(c) {
+  const parts = [];
+  if (num(c.discount_pct) > 0) parts.push(pctText(c.discount_pct) + ' off gems');
+  if (num(c.gift_gems) > 0) parts.push(fmtGems(c.gift_gems) + ' free');
+  return (parts.join(' + ') || 'Nothing for the buyer') + ', ' + plural(c.window_days, 'day');
+}
+
+function renderSellers() {
+  const st = P.st, d = st.data, box = clear($('sellers-body'));
+  busy('sellers', st.loading);
+  if (st.error) box.append(errorBox(st.error, loadSellers));
+  if (!d) {
+    if (st.loading) box.append(loadingBox('Loading sellers'));
+    return;
+  }
+  const sellers = Array.isArray(d.sellers) ? d.sellers : [];
+  const others = Array.isArray(d.other_codes) ? d.other_codes : [];
+  box.append(h('p', { class: 'hint lead', role: 'status' },
+    'A buyer who enters a code gets what it gives for its days, and the seller earns their share of what that buyer pays in those days, before sales tax. ' +
+    'Commissions wait ' + plural(d.hold_days || 30, 'day') + ' for refunds before you can pay them. Real money only: test payments are shown but never owed.'));
+  if (!sellers.length) box.append(emptyBox('No sellers yet. Make one with the form.'));
+  for (const s of sellers) box.append(sellerCard(s, sellers));
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Codes without a seller'), h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'code', seller: null, code: null }) }, 'New code')));
+  if (isOpen('code', null, null)) box.append(codeForm(null, null, sellers));
+  if (!others.length) box.append(emptyBox('None.'));
+  else box.append(codeTable(others, sellers, null));
+}
+
+function sellerCard(s, sellers) {
+  const e = s.earned || {};
+  const card = h('section', { class: 'panel seller', 'aria-label': 'Seller ' + (s.name || '') });
+  card.append(h('div', { class: 'seller-head' },
+    h('div', { class: 'who' },
+      h('h2', null, s.name || 'Seller', s.active ? null : tag('Off', 'bad')),
+      h('span', { class: 'sub' }, s.email || 'No email'),
+      h('span', { class: 'sub' }, s.payout_note ? 'Pay by: ' + s.payout_note : 'No payout details yet.')),
+    h('div', { class: 'acts' },
+      h('button', { type: 'button', class: 'btn small primary', disabled: num(e.payable_cents) <= 0, onclick: () => openForm({ type: 'payout', seller: s.user_id }) }, 'Record payout'),
+      h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'seller', seller: s.user_id }) }, 'Edit'))));
+  card.append(h('dl', { class: 'kv' },
+    [['Payable now', fmtCents(e.payable_cents)], ['Waiting (in the hold)', fmtCents(e.waiting_cents)], ['Paid so far', fmtCents(e.paid_cents)], ['Test payments (not owed)', fmtCents(e.test_cents)]]
+      .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))));
+  if (e.next_payable_at && num(e.payable_cents) <= 0) card.append(h('p', { class: 'hint' }, 'The next commission can be paid from ' + fmtDate(e.next_payable_at) + '.'));
+  if (isOpen('payout', s.user_id)) card.append(payoutForm(s));
+  if (isOpen('seller', s.user_id)) card.append(sellerForm(s));
+
+  const codes = Array.isArray(s.codes) ? s.codes : [];
+  card.append(h('div', { class: 'head' }, h('h3', null, 'Codes'), h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'code', seller: s.user_id, code: null }) }, 'New code')));
+  if (isOpen('code', s.user_id, null)) card.append(codeForm(null, s.user_id, sellers));
+  if (!codes.length) card.append(emptyBox('No codes yet. Give them one with New code.'));
+  else card.append(codeTable(codes, sellers, s.user_id));
+
+  const payouts = Array.isArray(s.payouts) ? s.payouts : [];
+  if (payouts.length) {
+    card.append(h('h3', null, 'Payouts'));
+    card.append(table([
+      { label: 'Paid', cell: (p) => fmtDate(p.at) },
+      { label: 'How', main: true, cell: (p) => h('div', null, h('span', { class: 'strong' }, p.method || 'Not given'), p.note ? h('span', { class: 'sub' }, p.note) : null) },
+      { label: 'Amount', num: true, cell: (p) => fmtCents(p.cents) },
+    ], payouts.slice(0, 12), { caption: 'Payouts to ' + (s.name || 'this seller') }));
+  }
+  return card;
+}
+
+function codeTable(codes, sellers, sellerId) {
+  const wrap = h('div');
+  wrap.append(table([
+    { label: 'Code', main: true, cell: (c) => h('div', null, h('span', { class: 'strong mono' }, c.code), c.active ? null : tag('Off', 'bad'), h('span', { class: 'code-gives' }, givesText(c))) },
+    { label: 'Seller earns', num: true, cell: (c) => pctText(c.commission_pct) },
+    { label: 'Entered', num: true, cell: (c) => fmtInt(c.signups) },
+    { label: 'Accounts', num: true, cell: (c) => fmtInt(c.accounts) },
+    { label: 'Buyers', num: true, cell: (c) => fmtInt(c.buyers) },
+    { label: 'Sales', num: true, cell: (c) => fmtCents(c.sales_cents) },
+    { label: 'Discount given', num: true, cell: (c) => fmtCents(c.discount_cents) },
+    { label: 'Earned', num: true, cell: (c) => h('span', { class: 'strong' }, fmtCents(c.earned_cents)) },
+    { label: 'Edit', act: true, cell: (c) => h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'code', seller: sellerId, code: c.code }) }, 'Edit') },
+  ], codes, { caption: 'Codes' }));
+  for (const c of codes) if (isOpen('code', sellerId, c.code)) wrap.append(codeForm(c, sellerId, sellers));
+  return wrap;
+}
+
+/* Make a code or change one. Codes can't be renamed: buyers are linked to them. */
+function codeForm(c, sellerId, sellers) {
+  const id = (k) => 'cf-' + k;
+  const pick = h('select', { id: id('seller') },
+    h('option', { value: '' }, 'No seller'),
+    sellers.map((s) => h('option', { value: s.user_id }, s.name + (s.active ? '' : ' (off)'))));
+  pick.value = (c ? c.seller_id : sellerId) || '';
+  const numField = (k, label, value, hint) => h('div', { class: 'field' }, h('label', { for: id(k) }, label),
+    h('input', { id: id(k), type: 'text', inputmode: 'decimal', autocomplete: 'off', maxlength: 6, value: String(value) }), hint ? h('p', { class: 'hint' }, hint) : null);
+  const active = h('input', { type: 'checkbox', id: id('active') });
+  active.checked = c ? !!c.active : true;
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn primary' }, c ? 'Save code' : 'Make code');
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': c ? 'Change code ' + c.code : 'New code' },
+    h('h3', null, c ? 'Change ' + c.code : 'New code'),
+    h('div', { class: 'row' },
+      h('div', { class: 'field' }, h('label', { for: id('code') }, 'Code'),
+        h('input', { id: id('code'), type: 'text', autocomplete: 'off', spellcheck: false, maxlength: 24, value: c ? c.code : '', disabled: !!c, placeholder: 'CUTIE10' }),
+        h('p', { class: 'hint' }, c ? 'Codes can’t be renamed.' : 'Letters and numbers, 3 to 24. Buyers can type it in any case.')),
+      h('div', { class: 'field' }, h('label', { for: id('seller') }, 'Seller'), pick)),
+    h('div', { class: 'row' },
+      numField('discount', 'Buyer discount on gems (%)', c ? +num(c.discount_pct) : 10),
+      numField('gift', 'Free gems for the buyer', c ? num(c.gift_gems) : 300, '300 gems is a Bronze pack.'),
+      numField('days', 'Days it lasts', c ? num(c.window_days) : 30),
+      numField('pct', 'Seller earns (%)', c ? +num(c.commission_pct) : 10)),
+    h('label', { class: 'check', for: id('active') }, active, h('span', null, 'Code works (switch off to stop new buyers using it)')),
+    msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: closeForm }, 'Cancel')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const show = (t) => { msg.textContent = t; msg.hidden = !t; };
+    const code = c ? c.code : $(id('code')).value.trim();
+    if (!CODE_RE.test(code)) return show('The code is letters and numbers only, 3 to 24 of them.');
+    const read = (k) => { const t = $(id(k)).value.trim(); return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN; };
+    const det = { seller_id: pick.value || null, discount_pct: read('discount'), gift_gems: read('gift'), window_days: read('days'), commission_pct: read('pct'), active: active.checked };
+    if (!(det.discount_pct >= 0 && det.discount_pct <= 50)) return show('The discount is 0 to 50%.');
+    if (!(Number.isInteger(det.gift_gems) && det.gift_gems >= 0 && det.gift_gems <= 5000)) return show('Free gems are a whole number from 0 to 5,000.');
+    if (!(Number.isInteger(det.window_days) && det.window_days >= 1 && det.window_days <= 365)) return show('Days are a whole number from 1 to 365.');
+    if (!(det.commission_pct >= 0 && det.commission_pct <= 50)) return show('The seller’s share is 0 to 50%.');
+    show('');
+    await during(save, async () => {
+      try {
+        const r = await rpc('vault_shop_code_save', { p_code: code, p_details: det });
+        if (r && r.ok) {
+          toast(r.new ? 'Code ' + code.toUpperCase() + ' made.' : 'Code ' + code.toUpperCase() + ' saved.');
+          P.open = null;
+          await loadSellers();
+        } else {
+          show(r && r.reason === 'code' ? 'Check the code.' : r && r.reason === 'seller' ? 'That seller is gone. Refresh and try again.' : r && r.reason === 'range' ? 'Check the numbers.' : 'That could not be saved.');
+        }
+      } catch (e) {
+        if (!(e && e.handled)) show((e && e.message) || 'Something went wrong.');
+      }
+    });
+  });
+  return form;
+}
+
+function payoutForm(s) {
+  const e = s.earned || {};
+  const method = h('select', { id: 'po-method' }, PAYOUT_METHODS.map((m) => h('option', { value: m }, m)));
+  const guess = PAYOUT_METHODS.find((m) => (s.payout_note || '').toLowerCase().includes(m.toLowerCase()));
+  if (guess) method.value = guess;
+  const note = h('input', { id: 'po-note', type: 'text', autocomplete: 'off', maxlength: 300, placeholder: 'Transaction ID or a note' });
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn primary' }, 'Record ' + fmtCents(e.payable_cents) + ' paid');
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': 'Record payout' },
+    h('h3', null, 'Record a payout'),
+    h('p', { class: 'hint lead' }, 'Send ' + fmtCents(e.payable_cents) + ' to ' + (s.name || 'them') + (s.payout_note ? ' (' + s.payout_note + ')' : '') + ' first, then record it here. It marks those commissions paid and writes the amount in the books as Seller commissions.'),
+    h('div', { class: 'row' }, h('div', { class: 'field' }, h('label', { for: 'po-method' }, 'Paid by'), method), h('div', { class: 'field' }, h('label', { for: 'po-note' }, 'Note (optional)'), note)),
+    msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: closeForm }, 'Cancel')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const ok = await confirmBox({ title: 'Record ' + fmtCents(e.payable_cents) + ' paid to ' + (s.name || 'this seller') + '?', body: 'Only record it once the money has been sent. This can’t be undone here.', ok: 'Record payout' });
+    if (!ok) return;
+    await during(save, async () => {
+      try {
+        const r = await rpc('vault_shop_seller_payout', { p_seller: s.user_id, p_method: method.value, p_note: note.value.trim() || null });
+        if (r && r.ok) {
+          toast('Recorded ' + fmtCents(r.payout && r.payout.cents) + ' paid to ' + (s.name || 'the seller') + '.');
+          P.open = null;
+          await loadSellers();
+        } else {
+          msg.textContent = r && r.reason === 'nothing' ? 'Nothing is payable right now.' : 'That could not be recorded.';
+          msg.hidden = false;
+        }
+      } catch (err) {
+        if (!(err && err.handled)) { msg.textContent = (err && err.message) || 'Something went wrong.'; msg.hidden = false; }
+      }
+    });
+  });
+  return form;
+}
+
+function sellerForm(s) {
+  const name = h('input', { id: 'sf-name', type: 'text', autocomplete: 'off', maxlength: 60, value: s.name || '' });
+  const pay = h('input', { id: 'sf-pay', type: 'text', autocomplete: 'off', maxlength: 300, value: s.payout_note || '', placeholder: 'PayPal: name@example.com' });
+  const active = h('input', { type: 'checkbox', id: 'sf-active' });
+  active.checked = !!s.active;
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn primary' }, 'Save');
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': 'Edit seller' },
+    h('h3', null, 'Edit seller'),
+    h('div', { class: 'field' }, h('label', { for: 'sf-name' }, 'Name buyers see'), name),
+    h('div', { class: 'field' }, h('label', { for: 'sf-pay' }, 'How to pay them (only you see this)'), pay),
+    h('label', { class: 'check', for: 'sf-active' }, active, h('span', null, 'Seller is on. Switched off, their codes still give buyers the discount but earn nothing new.')),
+    msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: closeForm }, 'Cancel')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const nm = name.value.trim();
+    if (nm.length < 2 || nm.length > 60) { msg.textContent = 'The name is 2 to 60 characters.'; msg.hidden = false; return; }
+    await during(save, async () => {
+      try {
+        const r = await rpc('vault_shop_seller_update', { p_seller: s.user_id, p_details: { name: nm, payout_note: pay.value.trim(), active: active.checked } });
+        if (r && r.ok) { toast('Saved.'); P.open = null; await loadSellers(); }
+        else { msg.textContent = 'That could not be saved.'; msg.hidden = false; }
+      } catch (err) {
+        if (!(err && err.handled)) { msg.textContent = (err && err.message) || 'Something went wrong.'; msg.hidden = false; }
+      }
+    });
+  });
+  return form;
+}
+
+async function submitSeller(ev) {
+  ev.preventDefault();
+  formMsg('seller-msg', '');
+  const email = $('seller-email').value.trim(), name = $('seller-name').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return formMsg('seller-msg', 'Enter the email they use for Vault.');
+  if (name.length < 2 || name.length > 60) return formMsg('seller-msg', 'Enter the name buyers see, 2 to 60 characters.');
+  await during($('seller-submit'), async () => {
+    try {
+      const r = await rpc('vault_shop_seller_add', { p_email: email, p_name: name });
+      if (r && r.ok) {
+        toast(name + ' is now a seller. Give them a code next.');
+        $('seller-email').value = $('seller-name').value = '';
+        P.open = { type: 'code', seller: r.seller && r.seller.user_id, code: null };
+        await loadSellers();
+      } else {
+        formMsg('seller-msg', r && r.reason === 'no_account' ? 'No Vault account uses that email. They need to make one in the app first.'
+          : r && r.reason === 'already' ? 'That account is already a seller.' : r && r.reason === 'name' ? 'Check the name.' : 'That could not be saved.');
+      }
+    } catch (e) {
+      if (!(e && e.handled)) formMsg('seller-msg', (e && e.message) || 'Something went wrong.');
+    }
+  });
+}
+
 /* ---- Tabs ---- */
-const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax };
+const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: loadSellers };
 function selectTab(name, focus) {
   if (!TABS.includes(name)) name = 'overview';
   S.tab = name;
@@ -1836,6 +2115,48 @@ function makeDemo() {
   sale(171, 50, 'CA', 0); sale(215, 10, 'GA', 0); sale(64, 25, 'ON', 0, true, 'CA');
   sale(1, 5, 'CA', 0, false); sale(2, 10, 'CA', 0, false); sale(4, 25, 'CA', 0, false); sale(11, 5, 'CA', 0, false);
 
+  /* Sellers and their codes. Commissions are made up to match: a share of some of the sales above. */
+  const HOLD = 30;
+  const sellers = [
+    { user_id: 'demo-seller-1', name: 'Cutie Cards', email: 'cutie@example.com', active: true, payout_note: 'PayPal: cutie@example.com', created_at: at(60) },
+    { user_id: 'demo-seller-2', name: 'Max Rips TCG', email: 'max@example.com', active: true, payout_note: null, created_at: at(12) },
+  ];
+  const codes = [
+    { code: 'CUTIE10', seller_id: 'demo-seller-1', owner_name: 'Cutie Cards', active: true, created_at: at(60), commission_pct: 10, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 41, accounts: 33, in_window: 9, gifts: 33 },
+    { code: 'CUTIESHOW', seller_id: 'demo-seller-1', owner_name: 'Cutie Cards', active: false, created_at: at(55), commission_pct: 15, discount_pct: 15, gift_gems: 500, window_days: 7, signups: 12, accounts: 6, in_window: 0, gifts: 6 },
+    { code: 'MAX15', seller_id: 'demo-seller-2', owner_name: 'Max Rips TCG', active: true, created_at: at(12), commission_pct: 15, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 8, accounts: 5, in_window: 5, gifts: 5 },
+    { code: 'VICTORIA', seller_id: null, owner_name: 'Victoria', active: true, created_at: at(80), commission_pct: 20, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 3, accounts: 2, in_window: 0, gifts: 2 },
+  ];
+  const commissions = [];
+  const earn = (code, days, dollars, isLive, status) => {
+    const c = codes.find((x) => x.code === code), list = dollars * 100, sale = Math.round(list * (1 - c.discount_pct / 100));
+    commissions.push({ code, seller_id: c.seller_id, at: at(days, 3), list_cents: list, sale_cents: sale, pct: c.commission_pct, cents: Math.floor(sale * c.commission_pct / 100),
+      live: isLive !== false, status: status || 'pending', payable_at: at(days - HOLD, 3), payout: null });
+  };
+  earn('CUTIE10', 58, 50, true, 'paid'); earn('CUTIE10', 52, 25, true, 'paid'); earn('CUTIESHOW', 50, 10, true, 'paid');
+  earn('CUTIE10', 44, 25); earn('CUTIE10', 38, 100); earn('CUTIE10', 35, 10, true, 'void');
+  earn('CUTIE10', 12, 25); earn('CUTIE10', 6, 50); earn('CUTIE10', 2, 10, false);
+  earn('MAX15', 9, 25); earn('MAX15', 3, 5); earn('MAX15', 1, 10, false);
+  const payouts = [{ id: 1, seller_id: 'demo-seller-1', cents: commissions.filter((m) => m.status === 'paid').reduce((n, m) => n + m.cents, 0), method: 'PayPal', note: 'October', at: at(20) }];
+  const codeJson = (c) => {
+    const ms = commissions.filter((m) => m.code === c.code), real = ms.filter((m) => m.live && m.status !== 'void');
+    return Object.assign({}, c, { buyers: Math.min(real.length, c.accounts), purchases: real.length, sales_cents: sum(real, (m) => m.sale_cents),
+      discount_cents: sum(real, (m) => m.list_cents - m.sale_cents), earned_cents: sum(real, (m) => m.cents), test_purchases: ms.filter((m) => !m.live).length });
+  };
+  const earnedOf = (id) => {
+    const ms = commissions.filter((m) => m.seller_id === id), nowIso = new Date().toISOString();
+    const waiting = ms.filter((m) => m.live && m.status === 'pending' && m.payable_at > nowIso);
+    return {
+      waiting_cents: sum(waiting, (m) => m.cents), payable_cents: sum(ms.filter((m) => m.live && m.status === 'pending' && m.payable_at <= nowIso), (m) => m.cents),
+      paid_cents: sum(ms.filter((m) => m.live && m.status === 'paid'), (m) => m.cents), void_cents: sum(ms.filter((m) => m.live && m.status === 'void'), (m) => m.cents),
+      test_cents: sum(ms.filter((m) => !m.live && m.status !== 'void'), (m) => m.cents), next_payable_at: waiting.map((m) => m.payable_at).sort()[0] || null,
+    };
+  };
+  const sellerJson = (x) => Object.assign({}, x, {
+    codes: codes.filter((c) => c.seller_id === x.user_id).map(codeJson), earned: earnedOf(x.user_id),
+    payouts: payouts.filter((p) => p.seller_id === x.user_id).sort((a, b) => (a.at < b.at ? 1 : -1)),
+  });
+
   const orderJson = (o) => ({
     id: o.code, at: o.created_at, status: o.status, fee: o.fee, address: o.address, test: o.test,
     packed_at: o.packed_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, cancelled_at: o.cancelled_at,
@@ -1868,7 +2189,60 @@ function makeDemo() {
         pulled: { cards: 412, value: 6930.55 },
         sales: { count: real.length, cents: sum(real, (g) => g.amount_total), test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
         stock: { units: sum(stock, (m) => m.qty), cards: new Set(stock.map((m) => m.card_id)).size },
+        sellers: { count: sellers.filter((x) => x.active).length, owed_cents: sum(sellers, (x) => earnedOf(x.user_id).payable_cents) },
       };
+    },
+    vault_shop_sellers() {
+      return { sellers: sellers.slice().sort((a, b) => (b.active - a.active) || (a.created_at < b.created_at ? 1 : -1)).map(sellerJson),
+        other_codes: codes.filter((c) => !c.seller_id).map(codeJson), hold_days: HOLD };
+    },
+    vault_shop_seller_add(a) {
+      const name = String(a.p_name || '').trim(), email = String(a.p_email || '').trim().toLowerCase();
+      if (name.length < 2 || name.length > 60) return { ok: false, reason: 'name' };
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, reason: 'no_account' };
+      if (sellers.some((x) => x.email === email)) return { ok: false, reason: 'already' };
+      const x = { user_id: 'demo-seller-' + (sellers.length + 1), name, email, active: true, payout_note: null, created_at: new Date().toISOString() };
+      sellers.push(x);
+      return { ok: true, seller: sellerJson(x) };
+    },
+    vault_shop_seller_update(a) {
+      const x = sellers.find((y) => y.user_id === a.p_seller), d = a.p_details || {};
+      if (!x) return { ok: false, reason: 'missing' };
+      if ('name' in d) { const n = String(d.name || '').trim(); if (n.length < 2 || n.length > 60) return { ok: false, reason: 'name' }; x.name = n; }
+      if ('active' in d) x.active = !!d.active;
+      if ('payout_note' in d) x.payout_note = String(d.payout_note || '').trim().slice(0, 300) || null;
+      for (const c of codes) if (c.seller_id === x.user_id) c.owner_name = x.name;
+      return { ok: true, seller: sellerJson(x) };
+    },
+    vault_shop_code_save(a) {
+      const k = String(a.p_code || '').trim().toUpperCase(), d = a.p_details || {};
+      if (!/^[A-Z0-9]{3,24}$/.test(k)) return { ok: false, reason: 'code' };
+      const owner = d.seller_id ? sellers.find((x) => x.user_id === d.seller_id) : null;
+      if (d.seller_id && !owner) return { ok: false, reason: 'seller' };
+      const inRange = (v, lo, hi) => v == null || (Number(v) >= lo && Number(v) <= hi);
+      if (!inRange(d.commission_pct, 0, 50) || !inRange(d.discount_pct, 0, 50) || !inRange(d.gift_gems, 0, 5000) || !inRange(d.window_days, 1, 365)) return { ok: false, reason: 'range' };
+      let c = codes.find((x) => x.code === k), isNew = false;
+      if (!c) {
+        isNew = true;
+        c = { code: k, seller_id: null, owner_name: k, active: true, created_at: new Date().toISOString(), commission_pct: 10, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 0, accounts: 0, in_window: 0, gifts: 0 };
+        codes.push(c);
+      }
+      if ('seller_id' in d) { c.seller_id = owner ? owner.user_id : null; if (owner) c.owner_name = owner.name; }
+      for (const f of ['commission_pct', 'discount_pct', 'gift_gems', 'window_days']) if (d[f] != null) c[f] = Number(d[f]);
+      if (d.active != null) c.active = !!d.active;
+      return { ok: true, new: isNew, code: codeJson(c) };
+    },
+    vault_shop_seller_payout(a) {
+      const x = sellers.find((y) => y.user_id === a.p_seller), nowIso = new Date().toISOString();
+      if (!x) return { ok: false, reason: 'missing' };
+      const due = commissions.filter((m) => m.seller_id === x.user_id && m.live && m.status === 'pending' && m.payable_at <= nowIso);
+      const total = sum(due, (m) => m.cents);
+      if (total <= 0) return { ok: false, reason: 'nothing' };
+      const id = payouts.length + 1;
+      payouts.push({ id, seller_id: x.user_id, cents: total, method: String(a.p_method || '').slice(0, 60) || null, note: String(a.p_note || '').trim().slice(0, 300) || null, at: nowIso });
+      for (const m of due) { m.status = 'paid'; m.payout = id; }
+      money.push({ id: ++moneySeq, on_date: ymd(new Date()), kind: 'commission', cents: -total, note: 'Commission to ' + x.name, ref: 'payout:' + id, auto: true });
+      return { ok: true, payout: { id, cents: total }, seller: sellerJson(x) };
     },
     vault_shop_set_live(a) {
       live = !!a.p_live;
@@ -2104,6 +2478,9 @@ function init() {
   years.value = String(T.year);
   years.addEventListener('change', () => { T.year = parseInt(years.value, 10); T.st.data = null; loadTax(); });
   $('tax-export').addEventListener('click', exportTax);
+
+  /* Sellers */
+  $('seller-form').addEventListener('submit', submitSeller);
 
   /* The sticky panels sit under the header, however tall it is */
   const top = $('top');
