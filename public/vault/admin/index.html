@@ -1,0 +1,2139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#12151B">
+<title>Vault shop admin</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0E1014; --raised: #12151B; --surface: #171A21; --high: #1C2029; --art: #252B37;
+  --line: #262B35; --line2: #343B4A;
+  --text: #F2F4F7; --soft: #C9CFD9; --muted: #9AA3B2; --faint: #7C8597;
+  --accent: #4FE3C1; --accent-soft: #1E2A2A; --on-accent: #06231C;
+  --down: #FF8A65; --down-soft: #2A1F1C; --down-line: #5A3A30;
+  --warn: #F2C66D; --warn-soft: #2A2518; --warn-line: #5C4D26;
+  --r: 12px; --r-sm: 8px; --top-h: 100px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--soft); font: 14px/1.45 var(--font); }
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 20px; color: var(--text); letter-spacing: -0.01em; }
+h2 { font-size: 15px; color: var(--text); }
+h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.muted { color: var(--muted); }
+.strong { color: var(--text); font-weight: 600; }
+.nowrap { white-space: nowrap; }
+.sub { display: block; color: var(--muted); font-size: 12px; }
+.mono { font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos { color: var(--accent); }
+.neg { color: var(--soft); }
+.hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.hint.lead { margin: 0 0 10px; }
+
+/* Buttons and inputs */
+.btn { appearance: none; -webkit-appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--r-sm); border: 1px solid var(--line2); background: var(--high); color: var(--text); font: inherit; font-weight: 600; line-height: 1.2; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--faint); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover:not(:disabled) { background: #6BEACD; border-color: #6BEACD; }
+.btn.danger { background: transparent; border-color: var(--down-line); color: var(--down); }
+.btn.danger-solid { background: var(--down); border-color: var(--down); color: #2A120A; }
+.btn.quiet { background: transparent; border-color: transparent; color: var(--accent); padding: 0 8px; }
+.btn.small { min-height: 32px; padding: 0 10px; font-size: 13px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+input, select, textarea { width: 100%; min-height: 40px; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid var(--line2); background: var(--bg); color: var(--text); font: inherit; }
+textarea { min-height: 76px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+input:disabled, select:disabled, textarea:disabled { opacity: 0.5; }
+input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 13px; font-weight: 500; color: var(--soft); margin: 0 0 12px; cursor: pointer; }
+.field { min-width: 0; margin-bottom: 12px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 12px; }
+.form-msg { color: var(--down); font-size: 13px; margin: 0 0 12px; }
+@media (pointer: coarse), (max-width: 720px) {
+  .btn, .btn.small { min-height: 44px; }
+  input, select, textarea { min-height: 44px; font-size: 16px; }
+  input[type="checkbox"] { width: 22px; height: 22px; }
+}
+
+/* Sign-in and refusal */
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.auth-card { width: 100%; max-width: 380px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+.auth-card h1 { margin: 20px 0 16px; }
+.auth-card .btn { width: 100%; margin-top: 4px; }
+.auth-card p.muted { margin-bottom: 14px; overflow-wrap: anywhere; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mark { width: 32px; height: 32px; flex: none; border-radius: 9px; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 16px; }
+.brand-text { min-width: 0; line-height: 1.25; }
+.brand-name { display: block; color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand-sub { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Top bar and tabs */
+.top { position: sticky; top: 0; z-index: 20; background: var(--raised); border-bottom: 1px solid var(--line); }
+.demo-banner { background: var(--warn); color: #241B05; font-weight: 700; font-size: 13px; text-align: center; padding: 5px 12px; }
+.top-in { max-width: 1280px; margin: 0 auto; padding: 10px 16px 6px; display: flex; align-items: center; gap: 12px; }
+.top-in .brand { flex: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.live { color: var(--accent); border-color: #2C5A50; background: var(--accent-soft); }
+.pill.test { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+.tabs { max-width: 1280px; margin: 0 auto; padding: 0 8px; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { appearance: none; -webkit-appearance: none; flex: none; min-height: 44px; padding: 0 12px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--soft); }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.tab:focus-visible { outline-offset: -3px; }
+.count { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+@media (max-width: 480px) {
+  .wide-only { display: none; }
+  .top-in { gap: 8px; }
+  .tabs { padding: 0 6px; gap: 0; }
+  .tab { flex: 1 1 auto; padding: 0 6px; font-size: 13px; }
+  .count { margin-left: 4px; }
+}
+
+main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 72px; }
+.tabpanel[data-busy]::before { content: ""; position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); animation: pulse 0.7s ease-in-out infinite alternate; }
+@keyframes pulse { from { opacity: 0.15; } to { opacity: 1; } }
+.bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 14px; }
+.bar .grow { flex: 1; min-width: 160px; }
+.bar .end { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.bar .field { margin-bottom: 0; }
+.head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 22px 0 10px; }
+.head:first-child { margin-top: 0; }
+#money-months > .head { margin-top: 22px; }
+#money-split { margin-top: 22px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+.panel > h2 { margin-bottom: 12px; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+.seg button { appearance: none; -webkit-appearance: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--art); color: var(--text); }
+@media (pointer: coarse), (max-width: 720px) { .seg button { min-height: 40px; } }
+
+/* States */
+.state { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line2); border-radius: var(--r); }
+.state:empty { display: none; }
+.state.bad { color: var(--down); border-color: var(--down-line); background: var(--down-soft); margin-bottom: 14px; }
+.spin { width: 16px; height: 16px; border: 2px solid var(--line2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.tile.hot { border-color: #2C5A50; }
+.tile-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.tile-value { font-size: 26px; line-height: 1.2; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.tile-sub { font-size: 13px; color: var(--muted); }
+.tile .btn { margin-top: 8px; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; width: 100%; margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; color: var(--soft); font-variant-numeric: tabular-nums; }
+.mode { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.mode.test { border-color: var(--warn-line); background: var(--warn-soft); }
+.mode-text { flex: 1; min-width: 0; }
+.mode-text p { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 54px; height: 32px; border-radius: 999px; border: 1px solid var(--line2); background: var(--art); cursor: pointer; padding: 0; }
+.switch::before { content: ""; position: absolute; inset: -7px -4px; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--muted); transition: transform 0.15s; }
+.switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(22px); background: var(--on-accent); }
+.switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.switch-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; min-width: 54px; padding: 4px 0; }
+.switch-wrap span { font-size: 11px; font-weight: 700; color: var(--muted); }
+
+/* Tables */
+.table-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding: 9px 12px; background: var(--raised); border-bottom: 1px solid var(--line); white-space: nowrap; }
+th.num { text-align: right; }
+td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child td { border-bottom: 0; }
+tfoot td { border-top: 1px solid var(--line2); border-bottom: 0; color: var(--text); font-weight: 700; background: var(--raised); }
+td.act { text-align: right; white-space: nowrap; width: 1%; }
+tr.short td { background: var(--down-soft); }
+.tag { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 1px 6px; border-radius: 5px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+.tag.test { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
+.tag.bad { color: var(--down); border-color: var(--down-line); }
+.status { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--line2); color: var(--soft); white-space: nowrap; }
+.status.s-placed { color: var(--text); background: var(--art); }
+.status.s-packed { color: var(--accent); border-color: #2C5A50; }
+.status.s-shipped { color: var(--accent); border-color: #2C5A50; background: var(--accent-soft); }
+.status.s-delivered { color: var(--muted); }
+.status.s-cancelled { color: var(--down); border-color: var(--down-line); }
+.cardcell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cardcell > div { min-width: 0; }
+.thumb { flex: none; width: 34px; height: 47px; border-radius: 4px; overflow: hidden; background: linear-gradient(150deg, var(--art), var(--line)); border: 1px solid var(--line2); display: block; }
+.thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 720px) {
+  .rt thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .rt, .rt tbody, .rt tfoot, .rt tr, .rt td { display: block; width: auto; }
+  .rt tr { display: flex; flex-direction: column; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .rt tbody tr:last-child { border-bottom: 0; }
+  .rt tfoot tr { border-top: 1px solid var(--line2); border-bottom: 0; background: var(--raised); }
+  .rt td, .rt tfoot td { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 3px 0; border: 0; background: none; text-align: right; white-space: normal; }
+  .rt td::before { content: attr(data-label); flex: none; color: var(--muted); font-size: 12px; font-weight: 500; text-align: left; }
+  .rt td.main { display: block; order: -1; text-align: left; padding-bottom: 6px; }
+  .rt td.main::before, .rt td.act::before { content: none; }
+  .rt td.blank { display: none; }
+  .rt td.act { justify-content: flex-end; padding-top: 8px; }
+  .rt tr.short { background: var(--down-soft); }
+  /* Stock on a phone: the card, then its four numbers side by side */
+  .stock-table tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px 8px; align-items: start; }
+  .stock-table td.main { grid-column: 1 / 4; grid-row: 1; padding-bottom: 4px; }
+  .stock-table td.act { grid-column: 4; grid-row: 1; padding-top: 0; }
+  .stock-table td[data-label] { flex-direction: column; align-items: flex-start; gap: 0; text-align: left; }
+}
+
+/* Orders */
+.orders { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: 16px; align-items: start; }
+.orders-table tbody tr { cursor: pointer; }
+.orders-table tbody tr:hover { background: var(--high); }
+.orders-table tbody tr.sel { background: var(--high); box-shadow: inset 3px 0 0 var(--accent); }
+.rowbtn { appearance: none; -webkit-appearance: none; background: none; border: 0; padding: 4px 0; color: var(--text); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.order-detail { padding: 0; position: sticky; top: calc(var(--top-h) + 16px); max-height: calc(100vh - var(--top-h) - 32px); overflow: auto; }
+.order-detail > .state { border: 0; }
+.narrow-only { display: none; }
+.sec { padding: 14px 16px; border-top: 1px solid var(--line); }
+.sec.first { border-top: 0; }
+.detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.detail-title { font-size: 18px; margin-right: auto; font-variant-numeric: tabular-nums; }
+.detail-title:focus { outline: none; }
+.detail-head .tag { margin-left: 0; }
+.steps { list-style: none; margin: 12px 0 0; padding: 0; }
+.steps li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0 4px 18px; position: relative; font-size: 13px; }
+.steps li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line2); }
+.steps li.done::before { background: var(--accent); border-color: var(--accent); }
+.steps li.done.stop::before { background: var(--down); border-color: var(--down); }
+.steps li.done .step-name { color: var(--text); font-weight: 600; }
+.steps li.todo { color: var(--faint); }
+.step-time { text-align: right; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 10px 0 0; font-size: 13px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shipform { margin-top: 14px; padding: 14px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--raised); }
+.shipform .form-msg { margin-top: 10px; }
+.shipform .actions { margin-top: 12px; }
+.address { color: var(--text); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; margin-bottom: 10px; }
+.cards { list-style: none; margin: 0; padding: 0; }
+.cards li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cards li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.totals { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0 0; font-size: 13px; }
+.totals dt { color: var(--muted); }
+.totals dd { margin: 0; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+@media (max-width: 1180px) {
+  .orders { grid-template-columns: minmax(0, 1fr); }
+  .orders.has-sel .orders-list, .orders:not(.has-sel) .order-detail, #panel-orders.has-sel > .bar { display: none; }
+  .order-detail { position: static; max-height: none; }
+  .narrow-only { display: inline-flex; margin-bottom: 12px; }
+}
+
+/* Stock and money layouts */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.split > .side { position: sticky; top: calc(var(--top-h) + 16px); scroll-margin-top: calc(var(--top-h) + 12px); }
+@media (max-width: 1100px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .split > .side { position: static; }
+  .split.side-first > .side { order: -1; }
+}
+.results { margin-top: 6px; border: 1px solid var(--line2); border-radius: var(--r-sm); background: var(--bg); max-height: 320px; overflow: auto; }
+.results button { appearance: none; -webkit-appearance: none; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--soft); font: inherit; text-align: left; cursor: pointer; }
+.results button:last-child { border-bottom: 0; }
+.results button:hover, .results button:focus-visible { background: var(--high); }
+.results-note { padding: 12px; color: var(--muted); font-size: 13px; }
+.picked { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid #2C5A50; background: var(--accent-soft); border-radius: var(--r-sm); }
+.picked > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.totals3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 4px; }
+@media (max-width: 560px) { .totals3 { grid-template-columns: minmax(0, 1fr); gap: 8px; } .totals3 .tile { flex-direction: row; align-items: baseline; justify-content: space-between; } .totals3 .tile-value { font-size: 20px; } }
+.note { margin-top: 16px; padding: 12px 14px; border-left: 3px solid var(--line2); background: var(--surface); border-radius: 0 var(--r-sm) var(--r-sm) 0; color: var(--muted); font-size: 13px; }
+
+/* Confirm dialog and messages */
+dialog { width: calc(100vw - 32px); max-width: 440px; padding: 20px; background: var(--surface); color: var(--soft); border: 1px solid var(--line2); border-radius: 14px; }
+dialog::backdrop { background: rgba(4, 5, 8, 0.7); }
+dialog h2 { font-size: 17px; margin-bottom: 8px; }
+.dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+#toasts { position: fixed; z-index: 60; left: 0; right: 0; bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 16px; pointer-events: none; }
+.toast { max-width: 520px; padding: 10px 14px; border-radius: 10px; background: var(--high); border: 1px solid var(--line2); color: var(--text); font-weight: 600; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); overflow-wrap: anywhere; }
+.toast.bad { border-color: var(--down-line); color: var(--down); }
+
+/* Packing slip: a white sheet on screen, the only thing on paper */
+#slip-view { position: fixed; inset: 0; z-index: 50; overflow: auto; padding: 16px; background: rgba(6, 7, 10, 0.94); }
+.slip-tools { max-width: 760px; margin: 0 auto 12px; display: flex; justify-content: flex-end; gap: 8px; }
+.slip-sheet { max-width: 760px; margin: 0 auto; padding: 36px; background: #fff; color: #111; border-radius: 4px; font-size: 13px; line-height: 1.45; }
+.slip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid #111; }
+.slip-shop { font-weight: 700; font-size: 15px; }
+.slip-title { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+.slip-code { text-align: right; }
+.slip-label { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #555; }
+.slip-label.gap { margin-top: 10px; }
+.slip-big { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.slip-test { display: inline-block; margin-top: 4px; padding: 1px 6px; border: 1.5px solid #111; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; }
+.slip-meta { display: flex; justify-content: space-between; gap: 24px; padding: 16px 0; }
+.slip-to { font-size: 15px; overflow-wrap: anywhere; }
+.slip-table { width: 100%; border-collapse: collapse; }
+.slip-table th { background: none; color: #333; border-bottom: 1.5px solid #111; padding: 6px 8px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.slip-table td { border-bottom: 1px solid #bbb; padding: 7px 8px; color: #111; overflow-wrap: anywhere; }
+.slip-table tbody tr:last-child td { border-bottom: 1px solid #bbb; }
+.slip-table .boxcol { width: 54px; }
+.box { display: block; width: 15px; height: 15px; border: 1.5px solid #111; border-radius: 2px; }
+.slip-foot { margin-top: 14px; font-weight: 700; }
+@media (max-width: 560px) { .slip-sheet { padding: 20px 16px; } .slip-meta { flex-direction: column; gap: 12px; } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media print {
+  html.slip-open { color-scheme: light; background: #fff; }
+  html.slip-open body { background: #fff; min-height: 0; }
+  html.slip-open body > :not(#slip-view) { display: none !important; }
+  html.slip-open #slip-view { position: static; padding: 0; overflow: visible; background: #fff; }
+  html.slip-open .slip-tools { display: none; }
+  html.slip-open .slip-sheet { max-width: none; margin: 0; padding: 0; border-radius: 0; }
+  .slip-table tr { break-inside: avoid; }
+  .slip-table thead { display: table-header-group; }
+  @page { margin: 14mm; }
+}
+</style>
+</head>
+<body>
+
+<section id="view-signin" class="auth" hidden>
+  <form id="signin-form" class="auth-card" novalidate>
+    <div class="brand">
+      <span class="mark" aria-hidden="true">V</span>
+      <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Shop admin</span></span>
+    </div>
+    <h1>Sign in</h1>
+    <p id="signin-msg" class="form-msg" role="alert" hidden></p>
+    <div class="field">
+      <label for="signin-email">Email</label>
+      <input id="signin-email" name="email" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    </div>
+    <div class="field">
+      <label for="signin-password">Password</label>
+      <input id="signin-password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="btn primary" id="signin-btn">Sign in</button>
+    <p class="hint">For the shop owner. Use the account you use in the app.</p>
+  </form>
+</section>
+
+<section id="view-denied" class="auth" hidden>
+  <div class="auth-card">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">V</span>
+      <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Shop admin</span></span>
+    </div>
+    <h1>This account can't open the shop.</h1>
+    <p id="denied-email" class="muted"></p>
+    <button type="button" class="btn" id="denied-signout">Sign out</button>
+  </div>
+</section>
+
+<div id="view-app" hidden>
+  <div class="top" id="top">
+    <div id="demo-banner" class="demo-banner" role="status" hidden>Demo data. Nothing here is real and nothing is saved.</div>
+    <header class="top-in">
+      <div class="brand">
+        <span class="mark" aria-hidden="true">V</span>
+        <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub" id="who"></span></span>
+      </div>
+      <span id="mode-pill" class="pill" hidden><span id="mode-pill-text"></span><span class="wide-only" id="mode-pill-more"></span></span>
+      <button type="button" class="btn small" id="signout">Sign out</button>
+    </header>
+    <div class="tabs" role="tablist" aria-label="Shop sections">
+      <button type="button" class="tab" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+      <button type="button" class="tab" role="tab" id="tab-orders" aria-controls="panel-orders" aria-selected="false" tabindex="-1">Orders<span class="count" id="orders-count" hidden></span></button>
+      <button type="button" class="tab" role="tab" id="tab-stock" aria-controls="panel-stock" aria-selected="false" tabindex="-1">Stock</button>
+      <button type="button" class="tab" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1">Money</button>
+      <button type="button" class="tab" role="tab" id="tab-taxes" aria-controls="panel-taxes" aria-selected="false" tabindex="-1">Taxes</button>
+    </div>
+  </div>
+
+  <main>
+    <section id="panel-overview" class="tabpanel" role="tabpanel" aria-labelledby="tab-overview">
+      <div id="mode-panel" class="panel mode" hidden>
+        <div class="mode-text">
+          <h2 id="mode-title"></h2>
+          <p id="mode-text"></p>
+        </div>
+        <div class="switch-wrap">
+          <button type="button" class="switch" id="live-switch" role="switch" aria-checked="false" aria-label="Shop is live"></button>
+          <span id="live-switch-text" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div id="overview-body"></div>
+    </section>
+
+    <section id="panel-orders" class="tabpanel" role="tabpanel" aria-labelledby="tab-orders" hidden>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="Which orders to show" id="orders-show">
+          <button type="button" data-show="open" aria-pressed="true">Open</button>
+          <button type="button" data-show="shipped" aria-pressed="false">Shipped</button>
+          <button type="button" data-show="done" aria-pressed="false">Done</button>
+          <button type="button" data-show="all" aria-pressed="false">All</button>
+        </div>
+        <div class="end"><button type="button" class="btn" id="orders-refresh">Refresh</button></div>
+      </div>
+      <div class="orders" id="orders">
+        <div class="orders-list" id="orders-list"></div>
+        <aside class="panel order-detail" id="order-detail" aria-label="Order details"></aside>
+      </div>
+    </section>
+
+    <section id="panel-stock" class="tabpanel" role="tabpanel" aria-labelledby="tab-stock" hidden>
+      <div class="bar">
+        <div class="field grow">
+          <label for="stock-filter">Find in stock</label>
+          <input id="stock-filter" type="search" autocomplete="off" placeholder="Name, set or number">
+        </div>
+        <div class="end">
+          <button type="button" class="btn" id="stock-jump">Add stock</button>
+          <button type="button" class="btn" id="stock-refresh">Refresh</button>
+        </div>
+      </div>
+      <div class="split">
+        <div>
+          <div id="stock-items"></div>
+        </div>
+        <form id="stock-form" class="panel side" novalidate>
+          <h2>Add stock</h2>
+          <div class="field" id="stock-search-field">
+            <label for="stock-search">Card</label>
+            <input id="stock-search" type="search" autocomplete="off" placeholder="Search by name, set or number">
+            <div id="stock-results" class="results" hidden></div>
+          </div>
+          <div class="field" id="stock-picked-field" hidden>
+            <label>Card</label>
+            <div class="picked" id="stock-picked"></div>
+          </div>
+          <div class="field">
+            <label for="stock-reason">Reason</label>
+            <select id="stock-reason">
+              <option value="bought">Bought</option>
+              <option value="returned">Returned to stock</option>
+              <option value="adjust_up">Adjustment: add copies</option>
+              <option value="adjust_down">Adjustment: remove copies</option>
+              <option value="lost">Lost or damaged</option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="stock-qty" id="stock-qty-label">Copies</label>
+              <input id="stock-qty" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
+            </div>
+            <div class="field">
+              <label for="stock-cost">Cost per copy (USD)</label>
+              <input id="stock-cost" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+          </div>
+          <div class="field">
+            <label for="stock-note">Note (optional)</label>
+            <input id="stock-note" type="text" autocomplete="off" maxlength="300">
+          </div>
+          <label class="check" for="stock-paid"><input type="checkbox" id="stock-paid" checked><span>Already paid: also write the cost in the books as money out</span></label>
+          <p id="stock-msg" class="form-msg" role="alert" hidden></p>
+          <button type="submit" class="btn primary" id="stock-submit">Add stock</button>
+        </form>
+      </div>
+      <div class="head"><h2>Recent stock changes</h2></div>
+      <div id="stock-moves"></div>
+    </section>
+
+    <section id="panel-money" class="tabpanel" role="tabpanel" aria-labelledby="tab-money" hidden>
+      <form id="money-range" class="bar" novalidate>
+        <div class="field"><label for="money-from">From</label><input id="money-from" type="date"></div>
+        <div class="field"><label for="money-to">To</label><input id="money-to" type="date"></div>
+        <button type="submit" class="btn" id="money-show">Show</button>
+        <button type="button" class="btn quiet" id="money-year">This year</button>
+        <div class="end"><button type="button" class="btn" id="money-export" disabled>Export CSV</button></div>
+      </form>
+      <div id="money-top"></div>
+      <div id="money-months"></div>
+      <div class="split side-first" id="money-split" hidden>
+        <div>
+          <div class="head"><h2>Entries</h2><span class="muted" id="money-entries-note"></span></div>
+          <div id="money-entries"></div>
+        </div>
+        <form id="money-form" class="panel side" novalidate>
+          <h2>Add entry</h2>
+          <div class="row">
+            <div class="field"><label for="entry-date">Date</label><input id="entry-date" type="date" required></div>
+            <div class="field">
+              <label for="entry-kind">Kind</label>
+              <select id="entry-kind">
+                <option value="postage">Postage</option>
+                <option value="inventory">Cards bought</option>
+                <option value="supplies" selected>Supplies</option>
+                <option value="fees">Fees</option>
+                <option value="refund">Refund</option>
+                <option value="tax">Tax paid</option>
+                <option value="other_out">Other money out</option>
+                <option value="other_in">Other money in</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="entry-amount">Amount (USD)</label>
+            <input id="entry-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            <p class="hint" id="entry-dir"></p>
+          </div>
+          <div class="field">
+            <label for="entry-note">Note (optional)</label>
+            <input id="entry-note" type="text" autocomplete="off" maxlength="300">
+          </div>
+          <p id="entry-msg" class="form-msg" role="alert" hidden></p>
+          <button type="submit" class="btn primary" id="entry-submit">Add entry</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="panel-taxes" class="tabpanel" role="tabpanel" aria-labelledby="tab-taxes" hidden>
+      <div class="bar">
+        <div class="field"><label for="tax-year">Year</label><select id="tax-year"></select></div>
+        <div class="end"><button type="button" class="btn" id="tax-export" disabled>Export CSV</button></div>
+      </div>
+      <div id="tax-body"></div>
+      <p class="note">These are figures to hand to a tax professional. Which sales are taxable, and where, depends on each state's rules.</p>
+    </section>
+  </main>
+</div>
+
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-body"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="confirm-no">Cancel</button>
+    <button type="button" class="btn primary" id="confirm-yes">OK</button>
+  </div>
+</dialog>
+
+<div id="slip-view" role="dialog" aria-modal="true" aria-label="Packing slip" hidden>
+  <div class="slip-tools">
+    <button type="button" class="btn primary" id="slip-print">Print</button>
+    <button type="button" class="btn" id="slip-close">Close</button>
+  </div>
+  <div class="slip-sheet" id="slip-sheet"></div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---- Settings. The key below is the app's publishable key; every shop function checks the account on the server. ---- */
+const SB_URL = 'https://fsuixjjgtyvcwdkbpgta.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzdWl4ampndHl2Y3dka2JwZ3RhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI4NjI4MTYsImV4cCI6MjA2ODQzODgxNn0.p4cSn2luu08wwGLnY9KWgvQJng7ZOEVXyIAAiSLKuTY';
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const STORE_KEY = 'vault-shop-session';
+
+const TRACK_URL = {
+  usps: 'https://tools.usps.com/go/TrackConfirmAction?tLabels=',
+  ups: 'https://www.ups.com/track?tracknum=',
+  fedex: 'https://www.fedex.com/fedextrack/?trknbr=',
+};
+const CARRIERS = ['USPS', 'UPS', 'FedEx'];
+const KINDS = ['gems', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'other_out', 'other_in'];
+const KIND_LABEL = {
+  gems: 'Gem sales', stripe_fee: 'Stripe fees (estimate)', postage: 'Postage', inventory: 'Cards bought', supplies: 'Supplies',
+  fees: 'Fees', refund: 'Refunds', tax: 'Tax paid', other_out: 'Other money out', other_in: 'Other money in',
+};
+const STATUS_LABEL = { placed: 'Placed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+const REASON_LABEL = { bought: 'Bought', shipped: 'Shipped', returned: 'Returned', adjust: 'Adjustment', lost: 'Lost or damaged' };
+const STOCK_REASONS = {
+  bought: { reason: 'bought', sign: 1 }, returned: { reason: 'returned', sign: 1 }, adjust_up: { reason: 'adjust', sign: 1 },
+  adjust_down: { reason: 'adjust', sign: -1 }, lost: { reason: 'lost', sign: -1 },
+};
+const EMPTY_ORDERS = { open: 'No orders waiting.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
+const TABS = ['overview', 'orders', 'stock', 'money', 'taxes'];
+/* Looks a word from the server up in one of the fixed lists above, and nothing else. */
+const own = (map, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined);
+
+/* ---- DOM. Everything shown comes through textContent or text nodes: nothing from the server is ever parsed as HTML. ---- */
+const $ = (id) => document.getElementById(id);
+const NEVER = new Set(['innerHTML', 'outerHTML', 'srcdoc', 'src', 'href', 'action', 'formAction', 'style']);
+
+function add(el, kids) {
+  for (const kid of kids) {
+    if (kid == null || kid === false) continue;
+    if (Array.isArray(kid)) add(el, kid);
+    else el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  let value;
+  if (props) {
+    for (const k of Object.keys(props)) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (NEVER.has(k)) throw new Error('h: ' + k + ' is not set here');
+      if (k === 'class') el.className = v;
+      else if (k === 'value') value = v;
+      else if (k.slice(0, 2) === 'on' && typeof v === 'function') el.addEventListener(k.slice(2), v);
+      else if (k in el) el[k] = v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+  }
+  add(el, kids);
+  if (value !== undefined) el.value = value;
+  return el;
+}
+const clear = (el) => { el.textContent = ''; return el; };
+
+/* A card thumbnail. Only https images are ever loaded, and none at all in demo mode. */
+function thumb(card) {
+  const box = h('span', { class: 'thumb', 'aria-hidden': 'true' });
+  const url = card && typeof card.image_small === 'string' ? card.image_small : '';
+  if (!DEMO && url.startsWith('https://')) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => img.remove());
+    img.src = url;
+    box.append(img);
+  }
+  return box;
+}
+function cardLine(card, extra) {
+  const c = card || {};
+  const where = [c.set_name, c.number ? '#' + c.number : ''].filter(Boolean).join(' · ');
+  return h('div', null, h('span', { class: 'strong' }, c.name || 'Unknown card'), extra || null, where ? h('span', { class: 'sub' }, where) : null);
+}
+const cardCell = (card, extra) => h('div', { class: 'cardcell' }, thumb(card), cardLine(card, extra));
+const tag = (text, cls) => h('span', { class: 'tag ' + cls }, text);
+const statusPill = (s) => h('span', { class: 'status' + (own(STATUS_LABEL, s) ? ' s-' + s : '') }, own(STATUS_LABEL, s) || String(s || ''));
+
+/* The tracking page for a parcel, from a fixed address per carrier. Other carriers get plain text. */
+function trackingNode(carrier, tracking) {
+  if (!tracking) return 'None';
+  const base = own(TRACK_URL, String(carrier || '').trim().toLowerCase());
+  if (!base) return h('span', { class: 'mono' }, tracking);
+  const a = document.createElement('a');
+  a.href = base + encodeURIComponent(tracking);
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.className = 'mono';
+  a.textContent = tracking;
+  return a;
+}
+
+/* ---- Words and numbers ---- */
+const usd = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
+const dateTimeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const dateFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const monthFmt = new Intl.DateTimeFormat(undefined, { month: 'short', year: 'numeric' });
+const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const fmtCents = (c) => usd.format(num(c) / 100);
+const fmtDollars = (d) => usd.format(num(d));
+const fmtInt = (n) => num(n).toLocaleString();
+const fmtGems = (n) => fmtInt(n) + ' gems';
+const plural = (n, word, many) => fmtInt(n) + ' ' + (num(n) === 1 ? word : many || word + 's');
+const pad2 = (n) => String(n).padStart(2, '0');
+const ymd = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+function fmtDateTime(iso) { const d = new Date(iso); return iso && !isNaN(d) ? dateTimeFmt.format(d) : ''; }
+function fmtDate(iso) { const d = new Date(iso); return iso && !isNaN(d) ? dateFmt.format(d) : ''; }
+/* A plain date ('2026-12-03') is that day wherever the reader is, so it is not read as a moment in time. */
+function fmtDay(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''));
+  return m ? dateFmt.format(new Date(+m[1], +m[2] - 1, +m[3])) : String(s || '');
+}
+function fmtMonth(s) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(s || ''));
+  return m ? monthFmt.format(new Date(+m[1], +m[2] - 1, 1)) : String(s || '');
+}
+function age(iso) {
+  const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (!(mins >= 1)) return 'under a minute';
+  if (mins < 60) return plural(mins, 'minute');
+  const hours = Math.floor(mins / 60);
+  if (hours < 48) return plural(hours, 'hour');
+  return plural(Math.floor(hours / 24), 'day');
+}
+/* Dollars as typed ('4.85', '$1,204.50') to whole cents, or null when it is not an amount. */
+function parseMoney(s) {
+  const t = String(s == null ? '' : s).replace(/[$\s]/g, '');
+  const m = /^(\d{1,3}(?:,\d{3})+|\d{1,9})(?:\.(\d{1,2}))?$/.exec(t);
+  if (!m) return null;
+  return parseInt(m[1].replace(/,/g, ''), 10) * 100 + (m[2] ? parseInt((m[2] + '0').slice(0, 2), 10) : 0);
+}
+const centsText = (c) => (num(c) / 100).toFixed(2);
+
+/* ---- Small pieces of interface ---- */
+function toast(msg, bad) {
+  const t = h('div', { class: 'toast' + (bad ? ' bad' : ''), role: bad ? 'alert' : 'status' }, msg);
+  $('toasts').append(t);
+  setTimeout(() => t.remove(), bad ? 6000 : 3500);
+}
+const loadingBox = (text) => h('div', { class: 'state', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), text || 'Loading');
+const emptyBox = (text) => h('div', { class: 'state' }, text);
+const errorBox = (msg, retry) => h('div', { class: 'state bad', role: 'alert' }, h('p', null, msg), h('button', { type: 'button', class: 'btn', onclick: retry }, 'Retry'));
+function formMsg(id, text) { const el = $(id); el.textContent = text || ''; el.hidden = !text; }
+function busy(tab, on) {
+  const p = $('panel-' + tab);
+  p.toggleAttribute('data-busy', !!on);
+  p.setAttribute('aria-busy', on ? 'true' : 'false');
+}
+async function during(btn, fn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { return await fn(); } finally { btn.disabled = false; }
+}
+function confirmBox(o) {
+  const dlg = $('confirm');
+  if (typeof dlg.showModal !== 'function') return Promise.resolve(window.confirm(o.title + (o.body ? '\n\n' + o.body : '')));
+  $('confirm-title').textContent = o.title;
+  $('confirm-body').textContent = o.body || '';
+  const yes = $('confirm-yes'), no = $('confirm-no');
+  yes.textContent = o.ok || 'OK';
+  yes.className = 'btn ' + (o.danger ? 'danger-solid' : 'primary');
+  no.textContent = o.cancel || 'Cancel';
+  return new Promise((resolve) => {
+    dlg.returnValue = '';
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes'), { once: true });
+    dlg.showModal();
+    no.focus();
+  });
+}
+async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch (_) { /* fall through to the older way */ }
+  try {
+    const ta = h('textarea', { class: 'sr', readOnly: true });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch (_) { return false; }
+}
+
+/* A table that turns into a stack of labelled cards on a phone. Column labels are fixed text from this file. */
+function table(cols, rows, opts) {
+  opts = opts || {};
+  const cellOf = (c, v, isFoot) => {
+    const td = h('td', { class: [c.num ? 'num' : '', c.main ? 'main' : '', c.act ? 'act' : ''].filter(Boolean).join(' ') || null }, v);
+    if (!c.main && !c.act) td.setAttribute('data-label', c.label);
+    if (v == null || v === '' || (isFoot && c.act)) td.classList.add('blank');
+    return td;
+  };
+  const t = h('table', { class: 'rt' + (opts.cls ? ' ' + opts.cls : '') },
+    opts.caption ? h('caption', { class: 'sr' }, opts.caption) : null,
+    h('thead', null, h('tr', null, cols.map((c) => h('th', { scope: 'col', class: c.num ? 'num' : null }, c.act ? h('span', { class: 'sr' }, c.label) : c.label)))));
+  const body = h('tbody');
+  for (const r of rows) {
+    const tr = h('tr', { class: opts.rowClass ? opts.rowClass(r) : null }, cols.map((c) => cellOf(c, c.cell(r))));
+    if (opts.onRow) opts.onRow(tr, r);
+    body.append(tr);
+  }
+  t.append(body);
+  if (opts.foot) t.append(h('tfoot', null, h('tr', null, cols.map((c) => cellOf(c, c.foot ? c.foot() : '', true)))));
+  return h('div', { class: 'table-wrap' }, t);
+}
+
+/* ---- CSV. Text that a spreadsheet could read as a formula gets a leading apostrophe; amounts we wrote ourselves do not. ---- */
+const amount = (cents) => ({ raw: centsText(cents) });
+function csvCell(v) {
+  if (v && typeof v === 'object' && typeof v.raw === 'string') return v.raw;
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+  let s = v == null ? '' : String(v);
+  if (/^\s*[=+\-@]/.test(s) || /^[\t\r]/.test(s)) s = "'" + s;
+  return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+const toCsv = (rows) => '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* ---- The server ---- */
+class AppError extends Error {
+  constructor(message, more) { super(message); Object.assign(this, more || {}); }
+}
+let session = null;       // { access_token, refresh_token, expires_at, email }: never the password
+let refreshTimer = 0;
+let refreshing = null;
+let demoCall = null;
+
+const store = {
+  get() {
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+      return s && typeof s.access_token === 'string' && typeof s.refresh_token === 'string' ? s : null;
+    } catch (_) { return null; }
+  },
+  set(s) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (_) { /* the session then lasts until the tab closes */ } },
+  clear() { try { localStorage.removeItem(STORE_KEY); } catch (_) { /* nothing was stored */ } },
+};
+
+async function post(path, body, token, signal) {
+  if (DEMO) throw new AppError('Demo mode does not use the network.');
+  const headers = { apikey: SB_KEY, 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  let res;
+  try {
+    res = await fetch(SB_URL + path, { method: 'POST', headers, body: JSON.stringify(body == null ? {} : body), signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw e;
+    throw new AppError("Can't reach the server. Check the connection and try again.", { network: true });
+  }
+  let data = null;
+  try { const text = await res.text(); if (text) data = JSON.parse(text); } catch (_) { data = null; }
+  return { ok: res.ok, status: res.status, data };
+}
+function authMessage(r, fallback) {
+  const d = (r && r.data) || {};
+  const m = d.msg || d.error_description || d.message || '';
+  if (r.status === 429) return 'Too many tries. Wait a minute and try again.';
+  if (d.error_code === 'invalid_credentials' || /invalid login credentials/i.test(m)) return 'Wrong email or password.';
+  return m ? String(m) : fallback;
+}
+function setSession(data, email) {
+  session = {
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+    expires_at: Date.now() + Math.max(60, num(data.expires_in) || 3600) * 1000,
+    email: (data.user && data.user.email) || email || (session && session.email) || '',
+  };
+  store.set(session);
+  scheduleRefresh();
+}
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  if (!session) return;
+  refreshTimer = setTimeout(() => {
+    refreshSession().then((ok) => { if (!ok) endSession('Your session ended. Sign in again.'); })
+      .catch(() => { refreshTimer = setTimeout(scheduleRefresh, 30000); });
+  }, Math.max(1000, session.expires_at - Date.now() - 90000));
+}
+/* True when there is a fresh session, false when the server refused the refresh token. Throws when it can't be reached. */
+function refreshSession() {
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    if (!session) return false;
+    const saved = store.get();   // another tab may already have refreshed
+    if (saved && saved.access_token !== session.access_token && num(saved.expires_at) - Date.now() > 120000) {
+      session = saved;
+      scheduleRefresh();
+      return true;
+    }
+    const r = await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: session.refresh_token });
+    if (r.ok && r.data && r.data.access_token && r.data.refresh_token) { setSession(r.data); return true; }
+    if (r.status >= 500 || r.status === 429) throw new AppError('The server is busy. Try again in a moment.');
+    return false;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+async function mustRefresh() {
+  const ok = await refreshSession();
+  if (!ok) {
+    endSession('Your session ended. Sign in again.');
+    throw new AppError('Signed out', { handled: true });
+  }
+}
+/* Calls one database function. Errors arrive as { message }. */
+async function rpc(fn, args, signal) {
+  if (DEMO) return demoCall(fn, args || {});
+  if (!session) throw new AppError('Signed out', { handled: true });
+  if (session.expires_at - Date.now() < 30000) await mustRefresh();
+  const send = () => post('/rest/v1/rpc/' + fn, args || {}, session.access_token, signal);
+  let r = await send();
+  if (r.status === 401) {
+    await mustRefresh();
+    r = await send();
+  }
+  if (r.ok) return r.data;
+  const message = r.data && typeof r.data.message === 'string' ? r.data.message : '';
+  if (message === 'not available') {
+    showDenied();
+    throw new AppError('not available', { handled: true });
+  }
+  if (r.status === 401 || message === 'not signed in') {
+    endSession('Your session ended. Sign in again.');
+    throw new AppError('Signed out', { handled: true });
+  }
+  throw new AppError(message ? 'The server said: ' + message : 'That did not work (error ' + r.status + '). Try again.');
+}
+
+/* ---- Which screen ---- */
+function show(view) {
+  for (const v of ['signin', 'denied', 'app']) $('view-' + v).hidden = v !== view;
+}
+function showDenied() {
+  closeSlip();
+  $('denied-email').textContent = session && session.email ? 'Signed in as ' + session.email : '';
+  show('denied');
+}
+function endSession(message) {
+  clearTimeout(refreshTimer);
+  session = null;
+  store.clear();
+  resetData();
+  closeSlip();
+  if ($('confirm').open) $('confirm').close();
+  $('signin-password').value = '';
+  formMsg('signin-msg', message || '');
+  show('signin');
+}
+async function signOut(btn) {
+  if (DEMO) { toast('Demo mode has no account to sign out of.'); return; }
+  await during(btn, async () => {
+    const token = session && session.access_token;
+    // This browser's session only: the app on the owner's phone stays signed in.
+    try { if (token) await post('/auth/v1/logout?scope=local', {}, token); } catch (_) { /* signing out here regardless */ }
+    endSession('');
+  });
+}
+
+/* ---- What the page knows ---- */
+const slot = () => ({ data: null, loading: false, error: null, seq: 0 });
+const S = {
+  tab: 'overview',
+  live: null,
+  overview: slot(),
+  orders: { st: slot(), show: 'open', sel: null, drafts: new Map(), busy: false },
+  stock: { st: slot(), pick: null, filter: '', searchSeq: 0, timer: 0, ctl: null },
+  money: { st: slot(), from: '', to: '' },
+  tax: { st: slot(), year: new Date().getFullYear() },
+};
+const wide = window.matchMedia('(min-width: 1181px)');
+
+async function load(st, call, render) {
+  const seq = ++st.seq;
+  st.loading = true;
+  st.error = null;
+  render();
+  try {
+    const data = await call();
+    if (seq !== st.seq) return false;
+    st.data = data;
+  } catch (e) {
+    if (seq !== st.seq) return false;
+    if (!(e && e.handled)) st.error = (e && e.message) || 'Something went wrong.';
+  }
+  st.loading = false;
+  render();
+  return true;
+}
+function resetData() {
+  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  S.live = null;
+  S.orders.sel = null;
+  S.orders.drafts.clear();
+  S.orders.busy = false;
+  S.money.from = S.money.to = '';
+  $('money-from').value = $('money-to').value = '';
+  $('stock-filter').value = S.stock.filter = '';
+  pickCard(null);
+  for (const id of ['stock-qty', 'stock-cost', 'stock-note', 'entry-amount', 'entry-note']) $(id).value = '';
+  $('mode-pill').hidden = true;
+  $('orders-count').hidden = true;
+  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax();
+}
+
+/* ---- Overview ---- */
+const loadOverview = () => load(S.overview, () => rpc('vault_shop_overview', {}), renderOverview);
+
+function setLive(live) {
+  S.live = live;
+  const pill = $('mode-pill');
+  pill.hidden = false;
+  pill.className = 'pill ' + (live ? 'live' : 'test');
+  $('mode-pill-text').textContent = live ? 'Live' : 'Test';
+  $('mode-pill-more').textContent = live ? '' : ' mode';
+  $('live-switch').setAttribute('aria-checked', live ? 'true' : 'false');
+  $('live-switch-text').textContent = live ? 'Live' : 'Test';
+  $('mode-panel').classList.toggle('test', !live);
+  $('mode-title').textContent = live ? 'The shop is live' : 'The shop is in test mode';
+  $('mode-text').textContent = live
+    ? 'New orders are real. Shipping one takes its cards out of stock and writes the postage in the books.'
+    : 'New orders are test orders. You can take them through every step to rehearse, but they never touch stock or the books.';
+}
+function tile(label, value, lines, more) {
+  more = more || {};
+  return h('div', { class: 'tile' + (more.hot ? ' hot' : '') },
+    h('div', { class: 'tile-label' }, label),
+    h('div', { class: 'tile-value' }, value),
+    (lines || []).filter(Boolean).map((l) => h('div', { class: 'tile-sub' }, l)),
+    more.rows ? h('dl', { class: 'kv' }, more.rows.map(([k, v]) => [h('dt', null, k), h('dd', null, v)])) : null,
+    more.action ? h('button', { type: 'button', class: 'btn small', onclick: more.action[1] }, more.action[0]) : null);
+}
+function renderOverview() {
+  const st = S.overview, box = clear($('overview-body'));
+  busy('overview', st.loading);
+  if (st.error) box.append(errorBox(st.error, loadOverview));
+  const d = st.data;
+  $('mode-panel').hidden = !d;
+  if (!d) {
+    if (st.loading) box.append(loadingBox('Loading the overview'));
+    return;
+  }
+  setLive(!!d.live);
+  const o = d.orders || {}, g = d.gems || {}, held = d.held || {}, pulled = d.pulled || {}, sales = d.sales || {}, stock = d.stock || {};
+  const waiting = num(o.placed) + num(o.packed);
+  const count = $('orders-count');
+  count.hidden = waiting === 0;
+  count.textContent = fmtInt(waiting);
+  box.append(h('div', { class: 'tiles' },
+    tile('Orders waiting', fmtInt(waiting),
+      waiting ? [fmtInt(o.placed) + ' to pack, ' + fmtInt(o.packed) + ' packed and ready to ship.', o.oldest_open ? 'The oldest has waited ' + age(o.oldest_open) + '.' : null] : ['Nothing to pack or ship.'],
+      { hot: waiting > 0, action: ['Open orders', () => selectTab('orders')] }),
+    tile('On the way', fmtInt(o.shipped), ['Shipped and not yet marked delivered.']),
+    tile('Delivered', fmtInt(o.delivered), [plural(o.cancelled, 'order') + ' cancelled.']),
+    tile('Gem sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.']),
+    tile('Gem sales, test payments', fmtCents(sales.test_cents), [plural(sales.test_count, 'test payment') + '. Not real money.']),
+    tile('Gems customers can still spend', fmtDollars(num(g.outstanding) / 100),
+      [fmtGems(g.outstanding) + ' in customer accounts. 100 gems is $1.'],
+      { rows: [
+        ['Bought with money, all time', fmtGems(g.bought)],
+        ['Given free, all time', fmtGems(g.free)],
+        ['Earned by selling cards back', fmtGems(g.sold_back)],
+        ['Spent on packs', fmtGems(g.packs)],
+        ['Spent on shipping', fmtGems(g.shipping)],
+      ] }),
+    tile('Cards customers are holding', fmtInt(held.cards),
+      ['Worth ' + fmtDollars(held.value) + '. Pulled and kept: they can still ship them or sell them back.'],
+      { rows: [['Cards pulled, all time', fmtInt(pulled.cards)], ['Their value', fmtDollars(pulled.value)]] }),
+    tile('Stock on hand', fmtInt(stock.units), [plural(stock.cards, 'different card') + ' in the stock list.'], { action: ['Open stock', () => selectTab('stock')] })));
+}
+async function toggleLive() {
+  if (S.live == null) return;
+  const next = !S.live;
+  const ok = await confirmBox(next
+    ? { title: 'Switch the shop to live?', body: 'From now on new orders are real: shipping one takes its cards out of stock and writes the postage in the books. Orders already placed stay as they are.', ok: 'Go live' }
+    : { title: 'Switch back to test mode?', body: 'From now on new orders are test orders: they can be processed to rehearse, but never touch stock or the books. Orders already placed stay as they are.', ok: 'Switch to test' });
+  if (!ok) return;
+  await during($('live-switch'), async () => {
+    try {
+      const r = await rpc('vault_shop_set_live', { p_live: next });
+      setLive(!!(r && r.live));
+      if (S.overview.data) S.overview.data.live = S.live;
+      toast(S.live ? 'The shop is live.' : 'The shop is in test mode.');
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
+/* ---- Orders ---- */
+const O = S.orders;
+const currentOrder = () => (Array.isArray(O.st.data) && O.sel ? O.st.data.find((o) => o.id === O.sel) : null) || null;
+
+async function loadOrders() {
+  const done = await load(O.st, () => rpc('vault_shop_orders', { p_show: O.show }), renderOrders);
+  const list = O.st.data;
+  if (!done || !Array.isArray(list)) return;
+  if (O.sel && !list.some((o) => o.id === O.sel)) O.sel = null;
+  if (!O.sel && list.length && wide.matches) O.sel = list[0].id;
+  renderOrders();
+}
+function resetShipDraft(d, o) {
+  const known = CARRIERS.find((c) => c.toLowerCase() === String(o.carrier || '').trim().toLowerCase());
+  d.carrier = o.carrier ? (known || 'Other') : 'USPS';
+  d.other = o.carrier && !known && o.carrier !== 'Other' ? o.carrier : '';
+  d.tracking = o.tracking || '';
+  d.postage = o.postage_cents != null ? centsText(o.postage_cents) : '';
+}
+function draft(o) {
+  let d = O.drafts.get(o.id);
+  if (!d) {
+    d = { note: o.note || '', shipOpen: false, shipMsg: '' };
+    resetShipDraft(d, o);
+    O.drafts.set(o.id, d);
+  }
+  return d;
+}
+function addressLines(a) {
+  a = a || {};
+  const last = [[a.city, a.state].filter(Boolean).join(', '), a.zip].filter(Boolean).join(' ');
+  return [a.name, a.line1, a.line2, last].map((x) => (x == null ? '' : String(x).trim())).filter(Boolean);
+}
+function shipToShort(a) {
+  a = a || {};
+  const place = [a.city, a.state].filter(Boolean).join(', ');
+  if (a.name) return h('span', null, h('span', { class: 'strong' }, a.name), place ? h('span', { class: 'sub' }, place) : null);
+  return [a.state, a.zip].filter(Boolean).join(' ') || 'No address';
+}
+function renderOrders(focusDetail) {
+  const st = O.st;
+  busy('orders', st.loading);
+  $('orders-refresh').disabled = st.loading;
+  for (const b of $('orders-show').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.show === O.show ? 'true' : 'false');
+  const box = clear($('orders-list'));
+  if (st.error) box.append(errorBox(st.error, loadOrders));
+  const list = st.data;
+  if (!Array.isArray(list)) {
+    if (st.loading) box.append(loadingBox('Loading orders'));
+  } else if (!list.length) {
+    box.append(emptyBox(own(EMPTY_ORDERS, O.show) || EMPTY_ORDERS.all));
+  } else {
+    box.append(table([
+      { label: 'Order', main: true, cell: (o) => [h('button', { type: 'button', class: 'rowbtn' }, o.id), o.test ? tag('Test', 'test') : null] },
+      { label: 'Placed', cell: (o) => fmtDate(o.at) },
+      { label: 'Ship to', cell: (o) => shipToShort(o.address) },
+      { label: 'Cards', num: true, cell: (o) => fmtInt(o.count) },
+      { label: 'Value', num: true, cell: (o) => fmtDollars(o.value) },
+      { label: 'Status', cell: (o) => statusPill(o.status) },
+    ], list, {
+      cls: 'orders-table', caption: 'Orders',
+      rowClass: (o) => (o.id === O.sel ? 'sel' : null),
+      onRow: (tr, o) => tr.addEventListener('click', () => { O.sel = o.id; renderOrders(true); if (!wide.matches) window.scrollTo(0, 0); }),
+    }));
+    if (list.length >= 300) box.append(h('p', { class: 'hint' }, 'Showing the first 300 orders.'));
+  }
+  renderOrderDetail(focusDetail);
+}
+function renderOrderDetail(focus) {
+  const box = clear($('order-detail'));
+  const o = currentOrder();
+  $('orders').classList.toggle('has-sel', !!o);
+  $('panel-orders').classList.toggle('has-sel', !!o);
+  if (!o) {
+    box.append(emptyBox(Array.isArray(O.st.data) && O.st.data.length ? 'Choose an order to see it.' : 'No order chosen.'));
+    return;
+  }
+  const d = draft(o), s = o.status, cards = Array.isArray(o.cards) ? o.cards : [];
+  const title = h('h2', { class: 'detail-title', tabIndex: -1 }, 'Order ' + o.id);
+
+  /* Status and timestamps */
+  const stepRows = s === 'cancelled'
+    ? [['Placed', o.at], o.packed_at ? ['Packed', o.packed_at] : null, ['Cancelled', o.cancelled_at || o.at, true]].filter(Boolean)
+    : [['Placed', o.at], ['Packed', o.packed_at], ['Shipped', o.shipped_at], ['Delivered', o.delivered_at]];
+  const first = h('div', { class: 'sec first' },
+    h('button', { type: 'button', class: 'btn small narrow-only', onclick: () => { O.sel = null; renderOrders(); } }, 'Back to orders'),
+    h('div', { class: 'detail-head' }, title, o.test ? tag('Test', 'test') : null, statusPill(s)),
+    o.test ? h('p', { class: 'hint' }, 'Test order: processing it never touches stock or the books.') : null,
+    h('ol', { class: 'steps' }, stepRows.map(([label, t, stop]) => h('li', { class: (t ? 'done' : 'todo') + (stop ? ' stop' : '') },
+      h('span', { class: 'step-name' }, label), h('span', { class: 'step-time' }, t ? fmtDateTime(t) : 'Not yet')))));
+  if (s === 'shipped' || s === 'delivered') {
+    first.append(h('dl', { class: 'facts' },
+      h('dt', null, 'Carrier'), h('dd', null, o.carrier || 'Not set'),
+      h('dt', null, 'Tracking'), h('dd', null, trackingNode(o.carrier, o.tracking)),
+      h('dt', null, 'Postage paid'), h('dd', null, o.postage_cents != null ? fmtCents(o.postage_cents) : 'Not entered')));
+  }
+
+  /* Next step */
+  const act = (label, cls, fn) => h('button', { type: 'button', class: 'btn' + (cls ? ' ' + cls : ''), onclick: fn }, label);
+  const openShip = () => { d.shipOpen = !d.shipOpen; d.shipMsg = ''; renderOrderDetail(); const c = $('ship-carrier'); if (c) c.focus(); };
+  const btns = [];
+  if (s === 'placed') btns.push(act('Mark packed', 'primary', () => orderAction(o, 'pack', {}, 'Order ' + o.id + ' marked packed.')));
+  if (s === 'placed' || s === 'packed') btns.push(act('Mark shipped', s === 'packed' ? 'primary' : '', openShip));
+  if (s === 'shipped') {
+    btns.push(act('Mark delivered', 'primary', () => orderAction(o, 'deliver', {}, 'Order ' + o.id + ' marked delivered.')));
+    btns.push(act('Edit shipping details', '', openShip));
+  }
+  if (s !== 'cancelled') btns.push(h('button', { type: 'button', class: 'btn', id: 'slip-open', onclick: () => openSlip(o) }, 'Print packing slip'));
+  if (s === 'packed' || s === 'shipped' || s === 'delivered') btns.push(act('Step back', '', () => stepBack(o)));
+  if (s === 'placed' || s === 'packed') btns.push(act('Cancel order', 'danger', () => cancelOrder(o)));
+  const next = h('div', { class: 'sec' }, h('h3', null, s === 'cancelled' ? 'Cancelled' : 'Next step'),
+    s === 'cancelled'
+      ? h('p', { class: 'muted' }, 'The cards went back to the buyer' + (num(o.fee) > 0 ? ' and the shipping gems were returned.' : '.'))
+      : h('div', { class: 'actions' }, btns));
+  if (d.shipOpen && (s === 'placed' || s === 'packed' || s === 'shipped')) next.append(shipForm(o, d));
+
+  /* Where it goes */
+  const lines = addressLines(o.address), a = o.address || {};
+  const stripped = !a.name && !a.line1;
+  const shipTo = h('div', { class: 'sec' }, h('h3', null, 'Ship to'),
+    h('div', { class: 'address' }, lines.length ? lines.map((l) => h('div', null, l)) : 'No address on this order.'),
+    stripped
+      ? h('p', { class: 'hint' }, 'The account was deleted, so the name and street were removed.')
+      : h('button', { type: 'button', class: 'btn small', onclick: async (ev) => {
+          const ok = await copyText(lines.join('\n'));
+          toast(ok ? 'Address copied.' : 'Could not copy. Select the address and copy it by hand.', !ok);
+        } }, 'Copy address'));
+
+  /* What is in it */
+  const inside = h('div', { class: 'sec' }, h('h3', null, 'Cards'),
+    h('ul', { class: 'cards' }, cards.map((p) => h('li', null, thumb(p.card), cardLine(p.card), h('span', { class: 'num strong' }, fmtDollars(p.value))))),
+    h('dl', { class: 'totals' },
+      h('dt', null, 'Cards'), h('dd', null, fmtInt(o.count != null ? o.count : cards.length)),
+      h('dt', null, 'Card value'), h('dd', null, fmtDollars(o.value)),
+      h('dt', null, 'Shipping the buyer paid'), h('dd', null, num(o.fee) > 0 ? fmtGems(o.fee) + ' (' + fmtDollars(num(o.fee) / 100) + ')' : 'Free'),
+      o.postage_cents != null ? [h('dt', null, 'Postage you paid'), h('dd', null, fmtCents(o.postage_cents))] : null));
+
+  /* Who it is for */
+  const buyer = h('div', { class: 'sec' }, h('h3', null, 'Buyer'),
+    h('dl', { class: 'facts' },
+      h('dt', null, 'Email'), h('dd', null, o.email || 'None (account deleted)'),
+      h('dt', null, 'Handle'), h('dd', null, o.handle ? '@' + o.handle : 'None')));
+
+  /* A note only the shop sees */
+  const saveNote = h('button', { type: 'button', class: 'btn small', disabled: d.note === (o.note || ''), onclick: () => orderAction(o, 'note', { note: d.note }, 'Note saved.') }, 'Save note');
+  const note = h('div', { class: 'sec' },
+    h('label', { htmlFor: 'order-note' }, 'Shop note (only you see this)'),
+    h('textarea', { id: 'order-note', maxLength: 500, rows: 3, value: d.note, oninput: (ev) => { d.note = ev.target.value; saveNote.disabled = d.note === (o.note || ''); } }),
+    h('div', { class: 'actions' }, saveNote));
+
+  box.append(first, next, shipTo, inside, buyer, note);
+  if (focus) {
+    box.scrollTop = 0;
+    title.focus({ preventScroll: wide.matches });
+  }
+}
+function shipForm(o, d) {
+  const edit = o.status === 'shipped';
+  const otherField = h('div', { class: 'field', hidden: d.carrier !== 'Other' },
+    h('label', { htmlFor: 'ship-other' }, 'Carrier name'),
+    h('input', { id: 'ship-other', type: 'text', maxLength: 40, autocomplete: 'off', value: d.other, oninput: (ev) => { d.other = ev.target.value; } }));
+  return h('form', { class: 'shipform', noValidate: true, onsubmit: (ev) => { ev.preventDefault(); submitShip(o, d); } },
+    h('div', { class: 'row' },
+      h('div', { class: 'field' },
+        h('label', { htmlFor: 'ship-carrier' }, 'Carrier'),
+        h('select', { id: 'ship-carrier', value: d.carrier, onchange: (ev) => { d.carrier = ev.target.value; otherField.hidden = d.carrier !== 'Other'; } },
+          CARRIERS.concat('Other').map((c) => h('option', { value: c }, c)))),
+      otherField),
+    h('div', { class: 'field' },
+      h('label', { htmlFor: 'ship-tracking' }, 'Tracking number'),
+      h('input', { id: 'ship-tracking', type: 'text', maxLength: 80, autocomplete: 'off', autocapitalize: 'characters', value: d.tracking, oninput: (ev) => { d.tracking = ev.target.value; } })),
+    h('div', { class: 'field' },
+      h('label', { htmlFor: 'ship-postage' }, 'Postage paid (USD)'),
+      h('input', { id: 'ship-postage', type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0.00', value: d.postage, oninput: (ev) => { d.postage = ev.target.value; } })),
+    h('p', { class: 'hint' }, o.test
+      ? 'Test order: stock and the books are not touched.'
+      : 'Shipping takes these cards out of stock and writes the postage in the books as money out.'),
+    h('p', { class: 'form-msg', id: 'ship-msg', role: 'alert', hidden: !d.shipMsg }, d.shipMsg),
+    h('div', { class: 'actions' },
+      h('button', { type: 'submit', class: 'btn primary' }, edit ? 'Save details' : 'Mark shipped'),
+      h('button', { type: 'button', class: 'btn', onclick: () => { d.shipOpen = false; d.shipMsg = ''; renderOrderDetail(); } }, 'Close')));
+}
+function submitShip(o, d) {
+  const details = { carrier: d.carrier === 'Other' ? (d.other.trim() || 'Other') : d.carrier, tracking: d.tracking.replace(/\s+/g, '') };
+  if (d.postage.trim() !== '') {
+    const cents = parseMoney(d.postage);
+    if (cents == null || cents > 9999999) {
+      d.shipMsg = 'Enter the postage as an amount, like 4.85.';
+      formMsg('ship-msg', d.shipMsg);
+      return;
+    }
+    details.postage_cents = cents;
+  }
+  d.shipMsg = '';
+  orderAction(o, 'ship', details, o.status === 'shipped' ? 'Shipping details saved.' : 'Order ' + o.id + ' marked shipped.');
+}
+async function stepBack(o) {
+  const to = own({ delivered: 'shipped', shipped: 'packed', packed: 'placed' }, o.status);
+  if (!to) return;
+  if (o.status === 'shipped') {
+    const ok = await confirmBox({
+      title: 'Step ' + o.id + ' back to packed?',
+      body: 'The carrier, tracking number and postage are cleared.' + (o.test ? '' : ' The cards go back into stock and the postage comes out of the books.'),
+      ok: 'Step back',
+    });
+    if (!ok) return;
+  }
+  orderAction(o, 'back', {}, 'Order ' + o.id + ' is back to ' + to + '.');
+}
+async function cancelOrder(o) {
+  const ok = await confirmBox({
+    title: 'Cancel order ' + o.id + '?',
+    body: 'The cards go back to the buyer’s kept cards' + (num(o.fee) > 0 ? ' and their ' + fmtGems(o.fee) + ' for shipping are returned' : '') + '. A cancelled order can’t be reopened.',
+    ok: 'Cancel order', cancel: 'Keep order', danger: true,
+  });
+  if (ok) orderAction(o, 'cancel', {}, 'Order ' + o.id + ' cancelled.');
+}
+async function orderAction(o, action, details, doneText) {
+  if (O.busy) return;
+  O.busy = true;
+  for (const el of $('order-detail').querySelectorAll('button, input, select, textarea')) el.disabled = true;
+  let reload = false;
+  try {
+    const r = await rpc('vault_shop_order_update', { p_code: o.id, p_action: action, p_details: details || {} });
+    if (r && r.ok && r.order) {
+      const list = Array.isArray(O.st.data) ? O.st.data : [];
+      const i = list.findIndex((x) => x.id === o.id);
+      if (i >= 0) list[i] = r.order;
+      const d = draft(r.order);
+      if (action === 'note') d.note = r.order.note || '';
+      else { d.shipOpen = false; d.shipMsg = ''; resetShipDraft(d, r.order); }
+      toast(doneText);
+    } else if (r && r.reason === 'carrier') {
+      draft(o).shipMsg = 'Choose a carrier.';
+    } else if (r && r.reason === 'missing') {
+      toast('That order is no longer there. Reloading the list.', true);
+      reload = true;
+    } else {
+      toast('The order changed since this page loaded' + (r && own(STATUS_LABEL, r.status) ? ' (it is now ' + own(STATUS_LABEL, r.status).toLowerCase() + ')' : '') + '. Reloading the list.', true);
+      reload = true;
+    }
+  } catch (e) {
+    if (e && e.handled) { O.busy = false; return; }
+    toast((e && e.message) || 'Something went wrong.', true);
+  }
+  O.busy = false;
+  if (reload) { loadOrders(); return; }
+  renderOrders(true);
+  if (action !== 'note') loadOverview();
+}
+
+/* The packing slip: shown as a white sheet, and the only thing on paper when printed. */
+function openSlip(o) {
+  const cards = Array.isArray(o.cards) ? o.cards : [];
+  const lines = addressLines(o.address);
+  clear($('slip-sheet')).append(
+    h('div', { class: 'slip-head' },
+      h('div', null, h('div', { class: 'slip-shop' }, 'Vault: TCG Scanner'), h('div', { class: 'slip-title' }, 'Packing slip')),
+      h('div', { class: 'slip-code' }, h('div', { class: 'slip-label' }, 'Order'), h('div', { class: 'slip-big' }, o.id), o.test ? h('div', { class: 'slip-test' }, 'TEST ORDER') : null)),
+    h('div', { class: 'slip-meta' },
+      h('div', null, h('div', { class: 'slip-label' }, 'Ship to'), h('div', { class: 'slip-to' }, lines.length ? lines.map((l) => h('div', null, l)) : 'No address on this order')),
+      h('div', null, h('div', { class: 'slip-label' }, 'Placed'), h('div', null, fmtDate(o.at)), h('div', { class: 'slip-label gap' }, 'Cards'), h('div', null, fmtInt(cards.length)))),
+    h('table', { class: 'slip-table' },
+      h('thead', null, h('tr', null, h('th', { scope: 'col', class: 'boxcol' }, 'Packed'), h('th', { scope: 'col' }, 'Card'), h('th', { scope: 'col' }, 'Set'), h('th', { scope: 'col' }, 'No.'))),
+      h('tbody', null, cards.map((p) => { const c = p.card || {}; return h('tr', null, h('td', { class: 'boxcol' }, h('span', { class: 'box' })), h('td', null, c.name || 'Unknown card'), h('td', null, c.set_name || ''), h('td', null, c.number || '')); }))),
+    h('div', { class: 'slip-foot' }, plural(cards.length, 'card') + ' in this parcel.'));
+  document.documentElement.classList.add('slip-open');
+  $('view-app').inert = true;
+  $('slip-view').hidden = false;
+  $('slip-view').scrollTop = 0;
+  $('slip-print').focus();
+}
+function closeSlip() {
+  if ($('slip-view').hidden) return;
+  $('slip-view').hidden = true;
+  $('view-app').inert = false;
+  document.documentElement.classList.remove('slip-open');
+  clear($('slip-sheet'));
+  const back = $('slip-open');
+  if (back) back.focus();
+}
+
+/* ---- Stock ---- */
+const K = S.stock;
+const reasonLabel = (r) => own(REASON_LABEL, r) || String(r || '');
+const loadStock = () => load(K.st, () => rpc('vault_shop_stock', {}), renderStock);
+
+function renderStock() {
+  const st = K.st, d = st.data;
+  busy('stock', st.loading);
+  $('stock-refresh').disabled = st.loading;
+  const itemsBox = clear($('stock-items')), movesBox = clear($('stock-moves'));
+  if (st.error) itemsBox.append(errorBox(st.error, loadStock));
+  if (!d) {
+    if (st.loading) itemsBox.append(loadingBox('Loading stock'));
+    return;
+  }
+  const all = Array.isArray(d.items) ? d.items.slice() : [];
+  const isShort = (it) => num(it.needed) > num(it.on_hand);
+  all.sort((x, y) => (isShort(y) - isShort(x)) || String((x.card || {}).name || '').localeCompare(String((y.card || {}).name || '')));
+  const words = K.filter.toLowerCase().split(/\s+/).filter(Boolean);
+  const items = words.length ? all.filter((it) => { const c = it.card || {}; const hay = [c.name, c.set_name, c.number].join(' ').toLowerCase(); return words.every((w) => hay.includes(w)); }) : all;
+  const shortCount = all.filter(isShort).length;
+  if (!all.length) {
+    itemsBox.append(emptyBox('No stock yet. Add the cards you have with the form.'));
+  } else {
+    itemsBox.append(h('p', { class: 'hint lead', role: 'status' },
+      plural(all.length, 'card') + ' listed, ' + plural(all.reduce((s, it) => s + num(it.on_hand), 0), 'copy', 'copies') + ' on hand' +
+      (shortCount ? ', ' + fmtInt(shortCount) + ' short.' : '.') + (words.length ? ' Showing ' + fmtInt(items.length) + '.' : '')));
+    if (!items.length) itemsBox.append(emptyBox('Nothing in stock matches that.'));
+    else itemsBox.append(table([
+      { label: 'Card', main: true, cell: (it) => cardCell(it.card, isShort(it) ? tag('Short by ' + fmtInt(num(it.needed) - num(it.on_hand)), 'bad') : null) },
+      { label: 'On hand', num: true, cell: (it) => fmtInt(it.on_hand) },
+      { label: 'Avg cost', num: true, cell: (it) => (it.avg_cost == null ? 'No cost' : fmtDollars(it.avg_cost)) },
+      { label: 'Needed', num: true, cell: (it) => fmtInt(it.needed) },
+      { label: 'Held', num: true, cell: (it) => fmtInt(it.held) },
+      { label: 'Add', act: true, cell: (it) => h('button', { type: 'button', class: 'btn small', onclick: () => { pickCard(it.card); jumpToStockForm(); } }, 'Add') },
+    ], items, { cls: 'stock-table', caption: 'Stock', rowClass: (it) => (isShort(it) ? 'short' : null) }));
+    itemsBox.append(h('p', { class: 'hint' }, 'Needed: copies in orders waiting to ship. Held: copies customers have pulled and kept, which they may still ship or sell back.'));
+  }
+  const moves = Array.isArray(d.moves) ? d.moves : [];
+  if (!moves.length) movesBox.append(emptyBox('No stock changes yet.'));
+  else movesBox.append(table([
+    { label: 'When', cell: (m) => fmtDateTime(m.at) },
+    { label: 'Card', main: true, cell: (m) => cardLine(m.card) },
+    { label: 'Copies', num: true, cell: (m) => h('span', { class: num(m.qty) > 0 ? 'pos' : 'neg' }, (num(m.qty) > 0 ? '+' : '') + fmtInt(m.qty)) },
+    { label: 'Cost per copy', num: true, cell: (m) => (m.unit_cost == null ? '' : fmtDollars(m.unit_cost)) },
+    { label: 'Reason', cell: (m) => reasonLabel(m.reason) },
+    { label: 'Details', cell: (m) => [m.ref ? 'Order ' + m.ref : '', m.note || ''].filter(Boolean).join(' · ') },
+    { label: 'Undo', act: true, cell: (m) => (m.reason === 'shipped' ? '' : h('button', { type: 'button', class: 'btn small', onclick: (ev) => undoMove(m, ev.currentTarget) }, 'Undo')) },
+  ], moves, { caption: 'Recent stock changes' }));
+}
+async function undoMove(m, btn) {
+  const name = (m.card && m.card.name) || 'this card';
+  const ok = await confirmBox({
+    title: 'Undo this stock change?',
+    body: (num(m.qty) > 0 ? '+' : '') + fmtInt(m.qty) + ' × ' + name + ' (' + reasonLabel(m.reason) + ') is removed' + (m.reason === 'bought' ? ', along with the purchase written in the books for it.' : '.'),
+    ok: 'Undo', danger: true,
+  });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_shop_stock_undo', { p_id: m.id });
+      toast(r && r.ok ? 'Stock change undone.' : 'That row is already gone.', !(r && r.ok));
+      await loadStock();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+function pickCard(card) {
+  K.pick = card && card.id ? { id: card.id, name: card.name, set_name: card.set_name, number: card.number, image_small: card.image_small } : null;
+  clearTimeout(K.timer);
+  K.searchSeq++;
+  if (K.ctl) K.ctl.abort();
+  $('stock-search').value = '';
+  clear($('stock-results')).hidden = true;
+  $('stock-search-field').hidden = !!K.pick;
+  $('stock-picked-field').hidden = !K.pick;
+  const box = clear($('stock-picked'));
+  if (K.pick) box.append(thumb(K.pick), cardLine(K.pick), h('button', { type: 'button', class: 'btn small', onclick: () => { pickCard(null); $('stock-search').focus(); } }, 'Change'));
+  formMsg('stock-msg', '');
+}
+function jumpToStockForm() {
+  $('stock-form').scrollIntoView({ block: 'start', behavior: 'auto' });
+  (K.pick ? $('stock-qty') : $('stock-search')).focus({ preventScroll: true });
+}
+function syncStockForm() {
+  const r = own(STOCK_REASONS, $('stock-reason').value) || STOCK_REASONS.bought;
+  $('stock-qty-label').textContent = r.sign > 0 ? 'Copies to add' : 'Copies to remove';
+  $('stock-cost').disabled = r.sign < 0;
+  $('stock-paid').disabled = r.reason !== 'bought';
+  $('stock-submit').textContent = r.sign > 0 ? 'Add stock' : 'Remove stock';
+}
+function onStockSearch() {
+  clearTimeout(K.timer);
+  K.searchSeq++;
+  if (K.ctl) K.ctl.abort();
+  const q = $('stock-search').value.trim();
+  const box = $('stock-results');
+  if (q.length < 2) { clear(box).hidden = true; return; }
+  K.timer = setTimeout(() => runStockSearch(q), 300);
+}
+async function runStockSearch(q) {
+  const seq = ++K.searchSeq, box = $('stock-results');
+  K.ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  box.hidden = false;
+  clear(box).append(h('div', { class: 'results-note', role: 'status' }, 'Searching'));
+  try {
+    const rows = await rpc('vault_ptcg_search', { q, lim: 12 }, K.ctl ? K.ctl.signal : undefined);
+    if (seq !== K.searchSeq) return;
+    clear(box);
+    const list = Array.isArray(rows) ? rows.filter((c) => c && c.id) : [];
+    if (!list.length) { box.append(h('div', { class: 'results-note', role: 'status' }, 'No cards match.')); return; }
+    for (const c of list) box.append(h('button', { type: 'button', onclick: () => { pickCard(c); $('stock-qty').focus(); } }, thumb(c), cardLine(c)));
+  } catch (e) {
+    if (seq !== K.searchSeq || (e && (e.name === 'AbortError' || e.handled))) return;
+    clear(box).append(h('div', { class: 'results-note', role: 'alert' }, 'The search did not work. ' + ((e && e.message) || '')));
+  }
+}
+async function submitStock(ev) {
+  ev.preventDefault();
+  formMsg('stock-msg', '');
+  const r = own(STOCK_REASONS, $('stock-reason').value);
+  const qtyText = $('stock-qty').value.trim(), costText = $('stock-cost').value.trim();
+  if (!K.pick) return formMsg('stock-msg', 'Search for the card and choose it first.');
+  if (!r) return formMsg('stock-msg', 'Choose a reason.');
+  const qty = /^\d{1,6}$/.test(qtyText) ? parseInt(qtyText, 10) : 0;
+  if (qty < 1 || qty > 100000) return formMsg('stock-msg', 'Enter how many copies, as a whole number of 1 or more.');
+  let cost = null;
+  if (r.sign > 0 && costText !== '') {
+    const cents = parseMoney(costText);
+    if (cents == null || cents > 100000000) return formMsg('stock-msg', 'Enter the cost per copy as an amount, like 1.25.');
+    cost = cents / 100;
+  }
+  const pick = K.pick;
+  await during($('stock-submit'), async () => {
+    try {
+      const res = await rpc('vault_shop_stock_move', {
+        p_card_id: pick.id, p_qty: r.sign * qty, p_reason: r.reason, p_unit_cost: cost,
+        p_note: $('stock-note').value.trim() || null, p_paid: $('stock-paid').checked,
+      });
+      if (res && res.ok) {
+        toast((r.sign > 0 ? 'Added ' : 'Removed ') + fmtInt(qty) + ' × ' + (pick.name || 'card') + '.');
+        $('stock-qty').value = $('stock-cost').value = $('stock-note').value = '';
+        pickCard(null);
+        await loadStock();
+      } else {
+        const why = { reason: 'Choose a reason.', qty: 'Check the number of copies.', cost: 'Check the cost per copy.', card: 'That card was not found. Search for it again.' };
+        formMsg('stock-msg', own(why, res && res.reason) || 'That could not be saved.');
+      }
+    } catch (e) {
+      if (!(e && e.handled)) formMsg('stock-msg', (e && e.message) || 'Something went wrong.');
+    }
+  });
+}
+
+/* ---- Money ---- */
+const M = S.money;
+async function loadMoney() {
+  await load(M.st, () => rpc('vault_shop_money', { p_from: M.from || null, p_to: M.to || null }), renderMoney);
+  const d = M.st.data;
+  if (d && !M.st.error) {
+    if (!M.from && d.from) $('money-from').value = String(d.from).slice(0, 10);
+    if (!M.to && d.to) $('money-to').value = String(d.to).slice(0, 10);
+  }
+}
+const signed = (cents) => h('span', { class: num(cents) > 0 ? 'pos' : 'neg' }, fmtCents(cents));
+function kindsIn(d) {
+  const seen = new Set(Object.keys(d.totals || {}));
+  for (const m of d.months || []) for (const k of Object.keys(m.kinds || {})) seen.add(k);
+  return KINDS.filter((k) => seen.has(k)).concat([...seen].filter((k) => !KINDS.includes(k)).sort());
+}
+const kindLabel = (k) => own(KIND_LABEL, k) || String(k || '');
+const isManual = (e) => e && e.auto === false && /^\d+$/.test(String(e.id));
+function renderMoney() {
+  const st = M.st, d = st.data;
+  busy('money', st.loading);
+  $('money-show').disabled = st.loading;
+  $('money-export').disabled = !d;
+  $('money-split').hidden = !d;
+  const top = clear($('money-top')), monthsBox = clear($('money-months')), entriesBox = clear($('money-entries'));
+  if (st.error) top.append(errorBox(st.error, loadMoney));
+  if (!d) {
+    if (st.loading) top.append(loadingBox('Loading the books'));
+    return;
+  }
+  const net = num(d.in) - num(d.out);
+  top.append(
+    h('p', { class: 'hint lead', role: 'status' }, fmtDay(d.from) + ' to ' + fmtDay(d.to)),
+    h('div', { class: 'totals3' },
+      h('div', { class: 'tile' }, h('div', { class: 'tile-label' }, 'Money in'), h('div', { class: 'tile-value pos' }, fmtCents(d.in))),
+      h('div', { class: 'tile' }, h('div', { class: 'tile-label' }, 'Money out'), h('div', { class: 'tile-value' }, fmtCents(d.out))),
+      h('div', { class: 'tile' }, h('div', { class: 'tile-label' }, 'Net'), h('div', { class: 'tile-value' + (net > 0 ? ' pos' : '') }, fmtCents(net)))));
+
+  const months = Array.isArray(d.months) ? d.months : [], kinds = kindsIn(d), totals = d.totals || {};
+  monthsBox.append(h('div', { class: 'head' }, h('h2', null, 'By month')));
+  if (!months.length) monthsBox.append(emptyBox('No money in or out between these dates.'));
+  else {
+    const kindCell = (v) => (v == null || num(v) === 0 ? '' : fmtCents(v));
+    monthsBox.append(table([
+      { label: 'Month', main: true, cell: (m) => h('span', { class: 'strong nowrap' }, fmtMonth(m.month)), foot: () => 'Total' },
+      { label: 'In', num: true, cell: (m) => fmtCents(m.in), foot: () => fmtCents(d.in) },
+      { label: 'Out', num: true, cell: (m) => fmtCents(m.out), foot: () => fmtCents(d.out) },
+      { label: 'Net', num: true, cell: (m) => fmtCents(num(m.in) - num(m.out)), foot: () => fmtCents(net) },
+    ].concat(kinds.map((k) => ({ label: kindLabel(k), num: true, cell: (m) => kindCell((m.kinds || {})[k]), foot: () => kindCell(totals[k]) }))),
+      months, { caption: 'Money by month', foot: true }));
+    if (kinds.includes('stripe_fee')) monthsBox.append(h('p', { class: 'hint' }, 'Stripe fees are an estimate at 2.9% + 30¢ a sale, not what Stripe actually charged.'));
+  }
+
+  const entries = Array.isArray(d.entries) ? d.entries : [];
+  $('money-entries-note').textContent = entries.length >= 500 ? 'The newest 500. Shorten the dates for older ones.' : plural(entries.length, 'entry', 'entries');
+  if (!entries.length) entriesBox.append(emptyBox('No entries between these dates.'));
+  else entriesBox.append(table([
+    { label: 'Date', cell: (e) => fmtDay(e.date) },
+    { label: 'Entry', main: true, cell: (e) => h('div', null, h('span', { class: 'strong' }, kindLabel(e.kind)), e.note ? h('span', { class: 'sub' }, e.note) : null) },
+    { label: 'Reference', cell: (e) => (e.ref ? h('span', { class: 'mono' }, e.ref) : '') },
+    { label: 'Amount', num: true, cell: (e) => signed(e.cents) },
+    { label: 'Delete', act: true, cell: (e) => (isManual(e) ? h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => deleteEntry(e, ev.currentTarget) }, 'Delete') : '') },
+  ], entries, { caption: 'Entries' }));
+}
+async function deleteEntry(e, btn) {
+  if (!isManual(e)) return;
+  const ok = await confirmBox({
+    title: 'Delete this entry?',
+    body: fmtDay(e.date) + ', ' + kindLabel(e.kind) + ', ' + fmtCents(e.cents) + (e.note ? ': ' + e.note : '') + '. This can’t be undone.',
+    ok: 'Delete', danger: true,
+  });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_shop_money_delete', { p_id: Number(e.id) });
+      toast(r && r.ok ? 'Entry deleted.' : 'That entry is already gone.', !(r && r.ok));
+      await loadMoney();
+    } catch (err) {
+      if (!(err && err.handled)) toast((err && err.message) || 'Something went wrong.', true);
+    }
+  });
+}
+function syncEntryForm() {
+  $('entry-dir').textContent = $('entry-kind').value === 'other_in' ? 'Written as money in.' : 'Written as money out.';
+}
+async function submitEntry(ev) {
+  ev.preventDefault();
+  formMsg('entry-msg', '');
+  const date = $('entry-date').value, kind = $('entry-kind').value, cents = parseMoney($('entry-amount').value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return formMsg('entry-msg', 'Choose the date.');
+  if (cents == null || cents < 1 || cents > 100000000) return formMsg('entry-msg', 'Enter the amount, like 28.99. Always a positive number.');
+  await during($('entry-submit'), async () => {
+    try {
+      const r = await rpc('vault_shop_money_add', { p_date: date, p_kind: kind, p_cents: cents, p_note: $('entry-note').value.trim() || null });
+      if (r && r.ok) {
+        toast('Entry added.');
+        $('entry-amount').value = $('entry-note').value = '';
+        await loadMoney();
+      } else {
+        formMsg('entry-msg', r && r.reason === 'kind' ? 'Choose a kind.' : r && r.reason === 'amount' ? 'Check the amount.' : 'That could not be saved.');
+      }
+    } catch (e) {
+      if (!(e && e.handled)) formMsg('entry-msg', (e && e.message) || 'Something went wrong.');
+    }
+  });
+}
+function exportMoney() {
+  const d = M.st.data;
+  if (!d) return;
+  const rows = [['Date', 'Kind', 'Amount (USD)', 'Note', 'Reference', 'Written by', 'ID']];
+  for (const e of d.entries || []) rows.push([String(e.date || ''), kindLabel(e.kind), amount(e.cents), e.note || '', e.ref || '', e.auto ? 'Shop' : 'By hand', String(e.id == null ? '' : e.id)]);
+  download('vault-money-' + String(d.from).slice(0, 10) + '-to-' + String(d.to).slice(0, 10) + '.csv', toCsv(rows));
+  toast('Exported ' + plural(rows.length - 1, 'entry', 'entries') + '.');
+}
+
+/* ---- Taxes ---- */
+const T = S.tax;
+const loadTax = () => load(T.st, () => rpc('vault_shop_tax', { p_year: T.year }), renderTax);
+const TAX_EXTRA = { tax_collected: 'Sales tax collected with gem sales', cost_of_cards_shipped: 'Cost of the cards shipped' };
+function taxTotalRows(d) {
+  const t = d.totals || {};
+  const has = (k) => Object.prototype.hasOwnProperty.call(t, k);
+  const keys = KINDS.filter(has).concat(Object.keys(t).filter((k) => !KINDS.includes(k) && own(TAX_EXTRA, k) === undefined).sort());
+  return { books: keys.map((k) => [kindLabel(k), t[k]]), other: Object.keys(TAX_EXTRA).filter(has).map((k) => [TAX_EXTRA[k], t[k]]) };
+}
+function renderTax() {
+  const st = T.st, d = st.data, box = clear($('tax-body'));
+  busy('taxes', st.loading);
+  $('tax-export').disabled = !d;
+  if (st.error) box.append(errorBox(st.error, loadTax));
+  if (!d) {
+    if (st.loading) box.append(loadingBox('Loading the tax figures'));
+    return;
+  }
+  const head = (text, sub) => h('div', { class: 'head' }, h('h2', null, text), sub ? h('span', { class: 'muted' }, sub) : null);
+  const sales = Array.isArray(d.sales_by_state) ? d.sales_by_state : [];
+  const shipped = Array.isArray(d.shipped_by_state) ? d.shipped_by_state : [];
+  const quarters = Array.isArray(d.quarters) ? d.quarters : [];
+  const sum = (rows, key) => rows.reduce((s, r) => s + num(r[key]), 0);
+  box.append(h('p', { class: 'hint lead', role: 'status' }, 'Calendar year ' + d.year + '. Real money and real parcels only: test payments and test orders are left out.'));
+
+  box.append(head('Gem sales by state', 'Where each sale was billed'));
+  if (!sales.length) box.append(emptyBox('No gem sales in ' + d.year + '.'));
+  else box.append(table([
+    { label: 'State or country', main: true, cell: (r) => h('span', { class: 'strong' }, String(r.state || 'Unknown')), foot: () => 'Total' },
+    { label: 'Sales', num: true, cell: (r) => fmtInt(r.count), foot: () => fmtInt(sum(sales, 'count')) },
+    { label: 'Amount', num: true, cell: (r) => fmtCents(r.cents), foot: () => fmtCents(sum(sales, 'cents')) },
+    { label: 'Tax collected', num: true, cell: (r) => fmtCents(r.tax_cents), foot: () => fmtCents(sum(sales, 'tax_cents')) },
+  ], sales, { caption: 'Gem sales by state', foot: true }));
+
+  box.append(head('Parcels shipped by state', 'Where the cards went'));
+  if (!shipped.length) box.append(emptyBox('No parcels shipped in ' + d.year + '.'));
+  else box.append(table([
+    { label: 'State', main: true, cell: (r) => h('span', { class: 'strong' }, String(r.state || 'Unknown')), foot: () => 'Total' },
+    { label: 'Parcels', num: true, cell: (r) => fmtInt(r.orders), foot: () => fmtInt(sum(shipped, 'orders')) },
+    { label: 'Cards', num: true, cell: (r) => fmtInt(r.cards), foot: () => fmtInt(sum(shipped, 'cards')) },
+    { label: 'Card value', num: true, cell: (r) => fmtCents(r.value_cents), foot: () => fmtCents(sum(shipped, 'value_cents')) },
+    { label: 'Shipping paid, gems', num: true, cell: (r) => fmtInt(r.shipping_gems), foot: () => fmtInt(sum(shipped, 'shipping_gems')) },
+  ], shipped, { caption: 'Parcels shipped by state', foot: true }));
+
+  box.append(head('By quarter'));
+  if (!quarters.length) box.append(emptyBox('No figures for ' + d.year + '.'));
+  else box.append(table([
+    { label: 'Quarter', main: true, cell: (r) => h('span', { class: 'strong' }, 'Q' + r.quarter + ' ' + d.year), foot: () => 'Total' },
+    { label: 'Gem sales', num: true, cell: (r) => fmtCents(r.sales_cents), foot: () => fmtCents(sum(quarters, 'sales_cents')) },
+    { label: 'Tax collected', num: true, cell: (r) => fmtCents(r.tax_cents), foot: () => fmtCents(sum(quarters, 'tax_cents')) },
+    { label: 'Value of cards shipped', num: true, cell: (r) => fmtCents(r.shipped_value_cents), foot: () => fmtCents(sum(quarters, 'shipped_value_cents')) },
+  ], quarters, { caption: 'By quarter', foot: true }));
+
+  const totalRows = taxTotalRows(d);
+  const totalCols = [
+    { label: 'Item', main: true, cell: (r) => h('span', { class: 'strong' }, r[0]) },
+    { label: 'Amount', num: true, cell: (r) => fmtCents(r[1]) },
+  ];
+  box.append(head('The books for the year', 'Money in is positive, money out is negative'));
+  if (!totalRows.books.length) box.append(emptyBox('Nothing in the books for ' + d.year + '.'));
+  else box.append(table(totalCols, totalRows.books, { caption: 'The books for the year' }));
+  if ((d.totals || {}).stripe_fee != null) box.append(h('p', { class: 'hint' }, 'Stripe fees are an estimate at 2.9% + 30¢ a sale, not what Stripe actually charged.'));
+  if (totalRows.other.length) {
+    box.append(head('Other figures for the year'));
+    box.append(table(totalCols, totalRows.other, { caption: 'Other figures for the year' }));
+  }
+}
+function exportTax() {
+  const d = T.st.data;
+  if (!d) return;
+  const rows = [['Vault: TCG Scanner tax figures', String(d.year)], ['Real money and real parcels only. Amounts in USD.'], []];
+  rows.push(['Gem sales by state'], ['State or country', 'Sales', 'Amount (USD)', 'Tax collected (USD)']);
+  for (const r of d.sales_by_state || []) rows.push([String(r.state || ''), num(r.count), amount(r.cents), amount(r.tax_cents)]);
+  rows.push([], ['Parcels shipped by state'], ['State', 'Parcels', 'Cards', 'Card value (USD)', 'Shipping paid (gems)']);
+  for (const r of d.shipped_by_state || []) rows.push([String(r.state || ''), num(r.orders), num(r.cards), amount(r.value_cents), num(r.shipping_gems)]);
+  rows.push([], ['By quarter'], ['Quarter', 'Gem sales (USD)', 'Tax collected (USD)', 'Value of cards shipped (USD)']);
+  for (const r of d.quarters || []) rows.push(['Q' + num(r.quarter), amount(r.sales_cents), amount(r.tax_cents), amount(r.shipped_value_cents)]);
+  const totalRows = taxTotalRows(d);
+  rows.push([], ['The books for the year (money in is positive, money out is negative)'], ['Item', 'Amount (USD)']);
+  for (const r of totalRows.books) rows.push([r[0], amount(r[1])]);
+  rows.push([], ['Other figures for the year'], ['Item', 'Amount (USD)']);
+  for (const r of totalRows.other) rows.push([r[0], amount(r[1])]);
+  download('vault-tax-' + d.year + '.csv', toCsv(rows));
+  toast('Exported the ' + d.year + ' tax figures.');
+}
+
+/* ---- Tabs ---- */
+const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax };
+function selectTab(name, focus) {
+  if (!TABS.includes(name)) name = 'overview';
+  S.tab = name;
+  for (const t of TABS) {
+    const on = t === name, btn = $('tab-' + t);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    btn.tabIndex = on ? 0 : -1;
+    $('panel-' + t).hidden = !on;
+    if (on && focus) btn.focus();
+    if (on && btn.scrollIntoView) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  try { history.replaceState(null, '', '#' + name); } catch (_) { /* the address just stays as it was */ }
+  window.scrollTo(0, 0);
+  LOADERS[name]();
+}
+function startApp() {
+  $('who').textContent = DEMO ? 'Demo account' : (session && session.email) || 'Signed in';
+  show('app');
+  const wanted = location.hash.replace('#', '');
+  selectTab(TABS.includes(wanted) ? wanted : 'overview');
+  if (S.tab !== 'overview') loadOverview();   // the header needs to know test or live
+}
+
+/* ---- Demo mode: the same functions, answered from made-up data in this page. Nothing leaves the browser. ---- */
+function makeDemo() {
+  const NOW = Date.now(), HOUR = 3600e3, DAY = 24 * HOUR;
+  const at = (days, hours) => new Date(NOW - days * DAY - (hours || 0) * HOUR).toISOString();
+  const dayOf = (iso) => ymd(new Date(iso));
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const sum = (list, f) => list.reduce((s, x) => s + f(x), 0);
+
+  const CAT = [], PRICE = {};
+  const def = (set, no, name, setName, price) => {
+    CAT.push({ id: set + '-' + no, name, set_name: setName, number: String(no), image_small: 'https://images.pokemontcg.io/' + set + '/' + no + '.png' });
+    PRICE[set + '-' + no] = price;
+  };
+  def('sv3pt5', 199, 'Charizard ex', '151', 112.4);
+  def('sv3pt5', 205, 'Mew ex', '151', 62);
+  def('sv3pt5', 25, 'Pikachu', '151', 0.45);
+  def('sv3pt5', 133, 'Eevee', '151', 0.6);
+  def('sv3pt5', 143, 'Snorlax', '151', 1.2);
+  def('sv3pt5', 94, 'Gengar', '151', 2.1);
+  def('sv3pt5', 149, 'Dragonite', '151', 3.25);
+  def('sv3pt5', 150, 'Mewtwo', '151', 2.8);
+  def('sv3pt5', 1, 'Bulbasaur', '151', 0.35);
+  def('sv3pt5', 4, 'Charmander', '151', 0.55);
+  def('sv3pt5', 7, 'Squirtle', '151', 0.4);
+  def('swsh7', 215, 'Umbreon VMAX', 'Evolving Skies', 1480);
+  def('swsh7', 94, 'Umbreon V', 'Evolving Skies', 9.8);
+  def('sv4pt5', 234, 'Charizard ex', 'Paldean Fates', 165);
+  def('sv8', 238, 'Pikachu ex', 'Surging Sparks', 310);
+  def('sv2', 203, 'Magikarp', 'Paldea Evolved', 142);
+  def('sv3', 223, 'Charizard ex', 'Obsidian Flames', 70.25);
+  def('sv1', 245, 'Gardevoir ex', 'Scarlet & Violet', 48.1);
+  def('swsh12pt5', 'GG69', 'Giratina VSTAR', 'Crown Zenith', 148);
+  def('sv6', 214, 'Greninja ex', 'Twilight Masquerade', 265.5);
+  const card = (id) => CAT.find((c) => c.id === id);
+  const brief = (c) => ({ id: c.id, name: c.name, set_name: c.set_name, number: c.number, image_small: c.image_small });
+
+  let live = true;
+  const gems = { outstanding: 48250, bought: 131400, free: 22000, packs: 96300, sold_back: 4150, shipping: 2500 };
+  const held = { 'sv3pt5-199': 2, 'swsh7-215': 1, 'sv3pt5-25': 14, 'sv3pt5-133': 9, 'sv3pt5-143': 4, 'sv3pt5-205': 1, 'sv8-238': 1, 'sv3pt5-1': 6, 'sv3pt5-7': 5, 'sv3pt5-4': 7, 'sv3pt5-94': 3, 'sv3pt5-149': 2 };
+
+  /* Orders */
+  const orders = [];
+  let pullSeq = 0;
+  const addOrder = (code, o) => {
+    const cards = o.cards.map((id) => ({ id: 'demo-pull-' + (++pullSeq), level: PRICE[id] >= 100 ? 'top' : PRICE[id] >= 10 ? 'mid' : 'base', value: PRICE[id], at: at(o.placed + 1), card: Object.assign({ rarity: null }, card(id)) }));
+    const value = r2(sum(cards, (p) => p.value));
+    const when = (d) => (d == null ? null : at(d));
+    orders.push({
+      code, user: o.user !== false, created_at: at(o.placed, o.hours), status: o.status, test: !!o.test, fee: value >= 50 ? 0 : 500, value, cards,
+      address: o.address, email: o.email || null, handle: o.handle || null,
+      packed_at: when(o.packed), shipped_at: when(o.shipped), delivered_at: when(o.delivered), cancelled_at: when(o.cancelled),
+      carrier: o.carrier || null, tracking: o.tracking || null, postage_cents: o.postage == null ? null : o.postage, note: o.note || null,
+    });
+  };
+  const addr = (name, line1, line2, city, state, zip) => ({ name, line1, line2, city, state, zip });
+  addOrder('V-7C21F09A', { placed: 2, hours: 3, status: 'placed', cards: ['sv3pt5-199', 'sv3pt5-25', 'sv3pt5-143'], address: addr('Maya Thompson', '418 SE Alder St', 'Apt 3', 'Portland', 'OR', '97214'), email: 'maya.thompson@example.com', handle: 'mayapulls' });
+  addOrder('V-A40C6E17', { placed: 3, hours: 6, packed: 1, status: 'packed', cards: ['sv1-245', 'swsh7-94', 'sv3pt5-94', 'sv3pt5-133', 'sv3pt5-133'], address: addr('Daniel Okafor', '2207 Ridgewood Ave', null, 'Columbus', 'OH', '43215'), email: 'd.okafor@example.com', handle: 'okafor_tcg', note: 'Asked for a top loader on the Gardevoir.' });
+  addOrder('V-3E88B1D2', { placed: 0, hours: 20, status: 'placed', test: true, cards: ['sv3pt5-1', 'sv3pt5-7', 'sv3pt5-4'], address: addr('Priya Nair', '77 Harbor Rd', 'Unit 12', 'Stamford', 'CT', '06902'), email: 'priya.nair@example.com', handle: 'priya' });
+  addOrder('V-D4B7E210', { placed: 0, hours: 9, status: 'placed', test: true, cards: ['sv3pt5-149', 'sv3pt5-150'], address: addr('Sam <b>O\'Neil</b> "Sammy"', '12 Main St <scr' + 'ipt>alert(1)<' + '/scr' + 'ipt>', 'Unit =2+2', 'Austin', 'TX', '78701'), email: 'sam+test@example.com', handle: 'sam_"o"<neil>', note: 'Awkward characters on purpose: <img src=x onerror=alert(1)> must show as plain text.' });
+  addOrder('V-5D19C3B8', { placed: 6, packed: 5, shipped: 2, status: 'shipped', cards: ['sv2-203', 'sv3pt5-25'], address: addr('Elena Ruiz', '930 W Fullerton Ave', null, 'Chicago', 'IL', '60614'), email: 'elena.ruiz@example.com', handle: 'elenar', carrier: 'USPS', tracking: '9400111899223344556677', postage: 485 });
+  addOrder('V-91F2E6A0', { placed: 4, packed: 2, shipped: 1, status: 'shipped', cards: ['sv8-238', 'sv6-214'], address: addr('Tom Becker', '15 Larkspur Ln', null, 'Asheville', 'NC', '28803'), email: 'tom.becker@example.com', handle: 'tombecker', carrier: 'UPS', tracking: '1Z999AA10123456784', postage: 1290, note: 'Signature on delivery.' });
+  addOrder('V-8F0A1B3C', { placed: 7, packed: 5, shipped: 4, status: 'shipped', cards: ['sv3pt5-205'], address: addr('Hannah Schmidt', '501 E 9th St', 'Apt 2C', 'Brooklyn', 'NY', '11218'), email: 'hannah.s@example.com', handle: 'hschmidt', carrier: 'DHL eCommerce', tracking: 'GM605112270084510370', postage: 610 });
+  addOrder('V-0B7D42C5', { placed: 21, packed: 20, shipped: 19, delivered: 16, status: 'delivered', cards: ['sv3-223', 'swsh12pt5-GG69', 'sv3pt5-143'], address: addr('Grace Liu', '4410 Fremont Ave N', null, 'Seattle', 'WA', '98103'), email: 'grace.liu@example.com', handle: 'graceliu', carrier: 'FedEx', tracking: '771234567890', postage: 1145 });
+  addOrder('V-2C5E8D44', { placed: 45, packed: 44, shipped: 42, delivered: 39, status: 'delivered', user: false, cards: ['sv4pt5-234'], address: { state: 'TX', zip: '78704' }, carrier: 'USPS', tracking: '9400111899223300112233', postage: 485 });
+  addOrder('V-6A3F9E21', { placed: 12, cancelled: 11, status: 'cancelled', test: true, cards: ['sv3pt5-133', 'sv3pt5-94'], address: addr('Noah Kim', '8 Juniper Ct', null, 'Boise', 'ID', '83702'), email: 'noah.kim@example.com', handle: 'noahk' });
+
+  /* Stock and the books, written in the order things happened */
+  const stock = [], money = [];
+  let stockSeq = 0, moneySeq = 0;
+  const avgCost = (id) => {
+    let q = 0, v = 0;
+    for (const m of stock) if (m.card_id === id && m.qty > 0 && m.unit_cost != null) { q += m.qty; v += m.qty * m.unit_cost; }
+    return q ? r2(v / q) : null;
+  };
+  const stockWrite = (iso, snap, qty, cost, reason, note, paid) => {
+    const row = { id: ++stockSeq, at: iso, card_id: snap.id, card: snap, qty, unit_cost: qty > 0 && cost != null ? cost : null, reason, ref: null, note: note || null };
+    stock.push(row);
+    if (reason === 'bought' && paid !== false && num(cost) > 0) {
+      money.push({ id: ++moneySeq, on_date: dayOf(iso), kind: 'inventory', cents: -Math.round(qty * cost * 100), note: qty + ' × ' + snap.name, ref: 'stock:' + row.id, auto: true });
+    }
+    return row.id;
+  };
+  const shipWrite = (o, iso) => {
+    const by = new Map();
+    for (const p of o.cards) { const e = by.get(p.card.id) || { snap: brief(p.card), n: 0 }; e.n++; by.set(p.card.id, e); }
+    for (const [id, e] of by) stock.push({ id: ++stockSeq, at: iso, card_id: id, card: e.snap, qty: -e.n, unit_cost: avgCost(id), reason: 'shipped', ref: o.code, note: null });
+    if (num(o.postage_cents) > 0) money.push({ id: ++moneySeq, on_date: dayOf(iso), kind: 'postage', cents: -o.postage_cents, note: 'Postage for ' + o.code, ref: o.code, auto: true });
+  };
+  const unship = (code) => {
+    for (let i = stock.length - 1; i >= 0; i--) if (stock[i].ref === code && stock[i].reason === 'shipped') stock.splice(i, 1);
+    for (let i = money.length - 1; i >= 0; i--) if (money[i].ref === code && money[i].auto && money[i].kind === 'postage') money.splice(i, 1);
+  };
+  const events = [];
+  const buy = (days, id, qty, cost) => events.push([days, () => stockWrite(at(days), brief(card(id)), qty, cost, 'bought')]);
+  const hand = (days, kind, cents, note) => events.push([days, () => money.push({ id: ++moneySeq, on_date: dayOf(at(days)), kind, cents, note, ref: null, auto: false })]);
+  buy(60, 'sv3-223', 3, 58); buy(60, 'swsh12pt5-GG69', 2, 120); buy(55, 'sv4pt5-234', 2, 135);
+  buy(30, 'sv2-203', 2, 118); buy(30, 'sv8-238', 1, 255); buy(30, 'sv6-214', 2, 210);
+  buy(28, 'sv3pt5-25', 40, 0.15); buy(28, 'sv3pt5-133', 30, 0.2); buy(28, 'sv3pt5-143', 12, 0.5); buy(28, 'sv3pt5-94', 10, 0.9);
+  buy(28, 'sv3pt5-1', 25, 0.12); buy(28, 'sv3pt5-7', 25, 0.12); buy(28, 'sv3pt5-4', 25, 0.12);
+  buy(25, 'sv1-245', 1, 39); buy(20, 'sv3pt5-205', 2, 51); buy(14, 'sv3pt5-149', 6, 1.4); buy(14, 'sv3pt5-150', 6, 1.25);
+  events.push([10, () => stockWrite(at(10), brief(card('sv3pt5-133')), -1, null, 'lost', 'Water damage')]);
+  events.push([8, () => stockWrite(at(8), brief(card('sv3pt5-25')), 2, null, 'adjust', 'Recount')]);
+  hand(35, 'postage', -870, 'Roll of stamps');
+  hand(27, 'supplies', -2899, 'Bubble mailers, 100 pack');
+  hand(27, 'supplies', -1450, 'Penny sleeves and top loaders');
+  hand(14, 'fees', -999, 'Label printer subscription');
+  hand(12, 'refund', -500, 'Refund to a buyer, parcel damaged in the post');
+  hand(6, 'other_in', 2000, 'Sold a spare binder locally');
+  hand(2, 'other_out', -350, '=2+2 awkward on purpose: must not run as a formula in the CSV');
+  for (const o of orders) if (!o.test && o.shipped_at) events.push([(NOW - Date.parse(o.shipped_at)) / DAY, () => shipWrite(o, o.shipped_at)]);
+  events.sort((x, y) => y[0] - x[0]).forEach((e) => e[1]());
+
+  /* Gem sales */
+  const BUNDLE = { 5: 500, 10: 1020, 25: 2600, 50: 5300, 100: 10800 };
+  const sales = [];
+  const sale = (days, dollars, state, tax, isLive, country) => sales.push({
+    session_id: (isLive === false ? 'cs_test_demo' : 'cs_live_demo') + String(sales.length + 1).padStart(4, '0'), created_at: at(days, 5), dollars, gems: BUNDLE[dollars],
+    amount_total: dollars * 100 + (tax || 0), status: 'paid', livemode: isLive !== false, country: country || 'US', state, tax_cents: tax || 0,
+  });
+  sale(3, 25, 'CA', 0); sale(5, 10, 'OR', 0); sale(9, 50, 'NY', 444); sale(16, 5, 'TX', 0); sale(22, 25, 'WA', 259); sale(33, 25, 'IL', 0);
+  sale(41, 10, 'OH', 0); sale(47, 50, 'NC', 0); sale(58, 100, 'CA', 0); sale(75, 5, 'CT', 0); sale(96, 10, 'FL', 0); sale(130, 25, 'TX', 0);
+  sale(171, 50, 'CA', 0); sale(215, 10, 'GA', 0); sale(64, 25, 'ON', 0, true, 'CA');
+  sale(1, 5, 'CA', 0, false); sale(2, 10, 'CA', 0, false); sale(4, 25, 'CA', 0, false); sale(11, 5, 'CA', 0, false);
+
+  const orderJson = (o) => ({
+    id: o.code, at: o.created_at, status: o.status, fee: o.fee, address: o.address, test: o.test,
+    packed_at: o.packed_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, cancelled_at: o.cancelled_at,
+    carrier: o.carrier, tracking: o.tracking, cards: o.cards.slice().sort((x, y) => y.value - x.value),
+    value: o.value, count: o.cards.length, postage_cents: o.postage_cents, note: o.note, email: o.email, handle: o.handle,
+  });
+  const moneyRows = () => {
+    const rows = [];
+    for (const g of sales) {
+      if (!g.livemode) continue;
+      rows.push({ id: 'sale:' + g.session_id, on_date: dayOf(g.created_at), kind: 'gems', cents: g.amount_total, note: g.gems + ' gems', ref: g.session_id, auto: true });
+      rows.push({ id: 'fee:' + g.session_id, on_date: dayOf(g.created_at), kind: 'stripe_fee', cents: -(Math.round(g.amount_total * 0.029) + 30), note: 'Estimate: 2.9% + 30¢', ref: g.session_id, auto: true });
+    }
+    for (const m of money) rows.push({ id: String(m.id), on_date: m.on_date, kind: m.kind, cents: m.cents, note: m.note, ref: m.ref, auto: m.auto });
+    return rows;
+  };
+  const byKind = (rows) => { const out = {}; for (const r of rows) out[r.kind] = (out[r.kind] || 0) + r.cents; return out; };
+  const open = (o) => o.status === 'placed' || o.status === 'packed';
+
+  const api = {
+    vault_shop_overview() {
+      const count = (s) => orders.filter((o) => o.status === s).length;
+      const real = sales.filter((g) => g.livemode), test = sales.filter((g) => !g.livemode);
+      const ids = Object.keys(held);
+      return {
+        live,
+        orders: { placed: count('placed'), packed: count('packed'), shipped: count('shipped'), delivered: count('delivered'), cancelled: count('cancelled'), oldest_open: orders.filter(open).map((o) => o.created_at).sort()[0] || null },
+        gems: Object.assign({}, gems),
+        held: { cards: sum(ids, (id) => held[id]), value: r2(sum(ids, (id) => held[id] * (PRICE[id] || 0))) },
+        pulled: { cards: 412, value: 6930.55 },
+        sales: { count: real.length, cents: sum(real, (g) => g.amount_total), test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
+        stock: { units: sum(stock, (m) => m.qty), cards: new Set(stock.map((m) => m.card_id)).size },
+      };
+    },
+    vault_shop_set_live(a) {
+      live = !!a.p_live;
+      return { ok: true, live };
+    },
+    vault_shop_orders(a) {
+      const want = a.p_show == null ? 'all' : a.p_show;
+      const keep = (o) => (want === 'open' ? open(o) : want === 'shipped' ? o.status === 'shipped' : want === 'done' ? o.status === 'delivered' || o.status === 'cancelled' : true);
+      const t = (o) => Date.parse(o.created_at);
+      return orders.filter(keep).sort((x, y) => (open(y) - open(x)) || (open(x) && open(y) ? t(x) - t(y) : t(y) - t(x))).slice(0, 300).map(orderJson);
+    },
+    vault_shop_order_update(a) {
+      const o = orders.find((x) => x.code === a.p_code), d = a.p_details || {}, act = a.p_action, now = new Date().toISOString();
+      if (!o) return { ok: false, reason: 'missing' };
+      const carrier = String(d.carrier == null ? '' : d.carrier).trim().slice(0, 40) || null;
+      const tracking = String(d.tracking == null ? '' : d.tracking).replace(/\s/g, '').slice(0, 60) || null;
+      const postage = /^\d{1,7}$/.test(String(d.postage_cents)) ? parseInt(d.postage_cents, 10) : null;
+      if (act === 'pack' && o.status === 'placed') {
+        o.status = 'packed'; o.packed_at = now;
+      } else if (act === 'ship' && (open(o) || o.status === 'shipped')) {
+        if (!carrier) return { ok: false, reason: 'carrier' };
+        unship(o.code);
+        Object.assign(o, { status: 'shipped', packed_at: o.packed_at || now, shipped_at: o.shipped_at || now, carrier, tracking, postage_cents: postage });
+        if (!o.test) shipWrite(o, now);
+      } else if (act === 'deliver' && o.status === 'shipped') {
+        o.status = 'delivered'; o.delivered_at = now;
+      } else if (act === 'back' && o.status === 'delivered') {
+        o.status = 'shipped'; o.delivered_at = null;
+      } else if (act === 'back' && o.status === 'shipped') {
+        unship(o.code);
+        Object.assign(o, { status: 'packed', shipped_at: null, carrier: null, tracking: null, postage_cents: null });
+      } else if (act === 'back' && o.status === 'packed') {
+        o.status = 'placed'; o.packed_at = null;
+      } else if (act === 'cancel' && open(o)) {
+        if (o.user) {
+          for (const p of o.cards) held[p.card.id] = (held[p.card.id] || 0) + 1;
+          gems.outstanding += o.fee;
+        }
+        o.status = 'cancelled'; o.cancelled_at = now;
+      } else if (act === 'note') {
+        o.note = String(d.note == null ? '' : d.note).trim().slice(0, 500) || null;
+      } else {
+        return { ok: false, reason: 'state', status: o.status };
+      }
+      return { ok: true, order: orderJson(o) };
+    },
+    vault_shop_stock() {
+      const rows = new Map();
+      const row = (id, snap) => { if (!rows.has(id)) rows.set(id, { card: snap, on_hand: 0, avg_cost: null, needed: 0, held: 0 }); return rows.get(id); };
+      for (const id of Object.keys(held)) if (held[id] > 0) row(id, brief(card(id))).held = held[id];
+      for (const o of orders) if (open(o) && o.test === !live) for (const p of o.cards) row(p.card.id, brief(p.card)).needed++;
+      for (const m of stock) { const r = row(m.card_id, m.card); r.card = m.card; r.on_hand += m.qty; r.avg_cost = avgCost(m.card_id); }
+      const items = [...rows.values()].sort((x, y) => ((y.needed > y.on_hand) - (x.needed > x.on_hand)) || x.card.name.localeCompare(y.card.name));
+      const moves = stock.slice().sort((x, y) => y.id - x.id).slice(0, 200).map((m) => ({ id: m.id, at: m.at, card: m.card, qty: m.qty, unit_cost: m.unit_cost, reason: m.reason, ref: m.ref, note: m.note }));
+      return { items, moves };
+    },
+    vault_shop_stock_move(a) {
+      const qty = a.p_qty, reason = a.p_reason, cost = a.p_unit_cost == null ? null : Number(a.p_unit_cost);
+      if (!['bought', 'returned', 'adjust', 'lost'].includes(reason)) return { ok: false, reason: 'reason' };
+      if (!Number.isInteger(qty) || qty === 0 || Math.abs(qty) > 100000 || ((reason === 'bought' || reason === 'returned') && qty < 0) || (reason === 'lost' && qty > 0)) return { ok: false, reason: 'qty' };
+      if (cost != null && (!(cost >= 0) || cost > 1000000)) return { ok: false, reason: 'cost' };
+      const known = card(a.p_card_id) || (stock.slice().reverse().find((m) => m.card_id === a.p_card_id) || {}).card;
+      if (!known) return { ok: false, reason: 'card' };
+      const note = String(a.p_note == null ? '' : a.p_note).trim().slice(0, 300) || null;
+      return { ok: true, id: stockWrite(new Date().toISOString(), brief(known), qty, cost, reason, note, a.p_paid) };
+    },
+    vault_shop_stock_undo(a) {
+      const i = stock.findIndex((m) => m.id === a.p_id && m.reason !== 'shipped');
+      if (i < 0) return { ok: false, reason: 'missing' };
+      stock.splice(i, 1);
+      for (let j = money.length - 1; j >= 0; j--) if (money[j].ref === 'stock:' + a.p_id && money[j].auto) money.splice(j, 1);
+      return { ok: true };
+    },
+    vault_ptcg_search(a) {
+      const words = String(a.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+      if (words.join(' ').length < 2) return [];
+      return CAT.filter((c) => { const hay = (c.name + ' ' + c.set_name + ' ' + c.number).toLowerCase(); return words.every((w) => hay.includes(w)); })
+        .slice(0, a.lim || 60).map((c) => Object.assign({ supertype: 'Pokémon', rarity: null, set_id: c.id.split('-')[0], market: PRICE[c.id] }, c));
+    },
+    vault_shop_money(a) {
+      const from = a.p_from || new Date().getFullYear() + '-01-01', to = a.p_to || ymd(new Date());
+      const rows = moneyRows().filter((r) => r.on_date >= from && r.on_date <= to);
+      const inOf = (list) => sum(list, (r) => (r.cents > 0 ? r.cents : 0)), outOf = (list) => sum(list, (r) => (r.cents < 0 ? -r.cents : 0));
+      const months = [...new Set(rows.map((r) => r.on_date.slice(0, 7)))].sort().reverse().map((month) => {
+        const list = rows.filter((r) => r.on_date.slice(0, 7) === month);
+        return { month, in: inOf(list), out: outOf(list), kinds: byKind(list) };
+      });
+      const entries = rows.slice().sort((x, y) => (x.on_date < y.on_date ? 1 : x.on_date > y.on_date ? -1 : x.id < y.id ? 1 : -1)).slice(0, 500)
+        .map((r) => ({ id: r.id, date: r.on_date, kind: r.kind, cents: r.cents, note: r.note, ref: r.ref, auto: r.auto }));
+      return { from, to, in: inOf(rows), out: outOf(rows), totals: byKind(rows), months, entries };
+    },
+    vault_shop_money_add(a) {
+      if (!['postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'other_out', 'other_in'].includes(a.p_kind)) return { ok: false, reason: 'kind' };
+      if (!Number.isInteger(a.p_cents) || a.p_cents <= 0 || a.p_cents > 100000000) return { ok: false, reason: 'amount' };
+      money.push({ id: ++moneySeq, on_date: a.p_date || ymd(new Date()), kind: a.p_kind, cents: a.p_kind === 'other_in' ? a.p_cents : -a.p_cents, note: String(a.p_note == null ? '' : a.p_note).trim().slice(0, 300) || null, ref: null, auto: false });
+      return { ok: true, id: moneySeq };
+    },
+    vault_shop_money_delete(a) {
+      const i = money.findIndex((m) => m.id === a.p_id && !m.auto);
+      if (i >= 0) money.splice(i, 1);
+      return { ok: i >= 0 };
+    },
+    vault_shop_tax(a) {
+      const year = a.p_year || new Date().getFullYear();
+      const yearOf = (iso) => new Date(iso).getUTCFullYear(), quarterOf = (iso) => Math.floor(new Date(iso).getUTCMonth() / 3) + 1;
+      const paid = sales.filter((g) => g.livemode && yearOf(g.created_at) === year);
+      const sent = orders.filter((o) => !o.test && (o.status === 'shipped' || o.status === 'delivered') && yearOf(o.shipped_at) === year);
+      const group = (list, keyOf, make) => { const m = new Map(); for (const x of list) { const k = keyOf(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return [...m].map(([k, v]) => make(k, v)); };
+      const totals = byKind(moneyRows().filter((r) => +r.on_date.slice(0, 4) === year));
+      totals.tax_collected = sum(paid, (g) => g.tax_cents);
+      totals.cost_of_cards_shipped = Math.round(sum(stock.filter((m) => m.reason === 'shipped' && m.unit_cost != null && yearOf(m.at) === year), (m) => -m.qty * m.unit_cost) * 100);
+      return {
+        year,
+        sales_by_state: group(paid, (g) => (g.country === 'US' ? String(g.state || '').toUpperCase() : g.country) || 'Unknown', (state, v) => ({ state, count: v.length, cents: sum(v, (g) => g.amount_total), tax_cents: sum(v, (g) => g.tax_cents) })).sort((x, y) => y.cents - x.cents),
+        shipped_by_state: group(sent, (o) => String((o.address || {}).state || 'Unknown').toUpperCase(), (state, v) => ({ state, orders: v.length, cards: sum(v, (o) => o.cards.length), value_cents: Math.round(sum(v, (o) => o.value) * 100), shipping_gems: sum(v, (o) => o.fee) })).sort((x, y) => y.value_cents - x.value_cents),
+        quarters: [1, 2, 3, 4].map((q) => ({ quarter: q, sales_cents: sum(paid.filter((g) => quarterOf(g.created_at) === q), (g) => g.amount_total), tax_cents: sum(paid.filter((g) => quarterOf(g.created_at) === q), (g) => g.tax_cents), shipped_value_cents: Math.round(sum(sent.filter((o) => quarterOf(o.shipped_at) === q), (o) => o.value) * 100) })),
+        totals,
+      };
+    },
+  };
+  return (fn, args) => new Promise((resolve, reject) => {
+    setTimeout(() => {
+      try {
+        if (!Object.prototype.hasOwnProperty.call(api, fn)) throw new AppError('The demo has no function called ' + fn + '.');
+        resolve(JSON.parse(JSON.stringify(api[fn](args || {}))));
+      } catch (e) { reject(e); }
+    }, 140);
+  });
+}
+
+/* ---- Wiring ---- */
+function init() {
+  /* Sign in and out */
+  $('signin-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const email = $('signin-email').value.trim(), password = $('signin-password').value;
+    if (!email || !password) return formMsg('signin-msg', 'Enter your email and password.');
+    formMsg('signin-msg', '');
+    const btn = $('signin-btn');
+    await during(btn, async () => {
+      btn.textContent = 'Signing in';
+      try {
+        const r = await post('/auth/v1/token?grant_type=password', { email, password });
+        if (!r.ok || !r.data || !r.data.access_token || !r.data.refresh_token) throw new AppError(authMessage(r, 'Sign-in did not work. Try again.'));
+        $('signin-password').value = '';
+        setSession(r.data, email);
+        startApp();
+      } catch (e) {
+        formMsg('signin-msg', (e && e.message) || 'Sign-in did not work. Try again.');
+      }
+      btn.textContent = 'Sign in';
+    });
+  });
+  $('signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
+  $('denied-signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
+
+  /* Tabs */
+  for (const t of TABS) $('tab-' + t).addEventListener('click', () => selectTab(t));
+  document.querySelector('.tabs').addEventListener('keydown', (ev) => {
+    const i = TABS.indexOf(S.tab);
+    const to = ev.key === 'ArrowRight' ? (i + 1) % TABS.length : ev.key === 'ArrowLeft' ? (i + TABS.length - 1) % TABS.length : ev.key === 'Home' ? 0 : ev.key === 'End' ? TABS.length - 1 : -1;
+    if (to < 0) return;
+    ev.preventDefault();
+    selectTab(TABS[to], true);
+  });
+  window.addEventListener('hashchange', () => {
+    const wanted = location.hash.replace('#', '');
+    if (!$('view-app').hidden && TABS.includes(wanted) && wanted !== S.tab) selectTab(wanted);
+  });
+
+  /* Overview */
+  $('live-switch').addEventListener('click', toggleLive);
+
+  /* Orders */
+  $('orders-show').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-show]');
+    if (!b || b.dataset.show === O.show) return;
+    O.show = b.dataset.show;
+    O.sel = null;
+    O.st.data = null;
+    loadOrders();
+  });
+  $('orders-refresh').addEventListener('click', loadOrders);
+  $('slip-print').addEventListener('click', () => window.print());
+  $('slip-close').addEventListener('click', closeSlip);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !$('slip-view').hidden) closeSlip(); });
+
+  /* Confirm dialog */
+  const dlg = $('confirm');
+  $('confirm-yes').addEventListener('click', () => dlg.close('yes'));
+  $('confirm-no').addEventListener('click', () => dlg.close(''));
+  dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(''); });
+  dlg.addEventListener('cancel', () => { dlg.returnValue = ''; });
+
+  /* Stock */
+  $('stock-refresh').addEventListener('click', loadStock);
+  $('stock-jump').addEventListener('click', jumpToStockForm);
+  $('stock-filter').addEventListener('input', (ev) => { K.filter = ev.target.value.trim(); renderStock(); });
+  $('stock-search').addEventListener('input', onStockSearch);
+  $('stock-reason').addEventListener('change', syncStockForm);
+  $('stock-form').addEventListener('submit', submitStock);
+  syncStockForm();
+
+  /* Money */
+  $('money-range').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const from = $('money-from').value, to = $('money-to').value;
+    if (from && to && from > to) { toast('The first date is after the last one.', true); return; }
+    M.from = from;
+    M.to = to;
+    loadMoney();
+  });
+  $('money-year').addEventListener('click', () => {
+    M.from = M.to = '';
+    $('money-from').value = $('money-to').value = '';
+    loadMoney();
+  });
+  $('money-export').addEventListener('click', exportMoney);
+  $('entry-kind').addEventListener('change', syncEntryForm);
+  $('money-form').addEventListener('submit', submitEntry);
+  $('entry-date').value = ymd(new Date());
+  syncEntryForm();
+
+  /* Taxes */
+  const years = $('tax-year');
+  for (let y = T.year; y >= T.year - 5; y--) years.append(h('option', { value: String(y) }, String(y)));
+  years.value = String(T.year);
+  years.addEventListener('change', () => { T.year = parseInt(years.value, 10); T.st.data = null; loadTax(); });
+  $('tax-export').addEventListener('click', exportTax);
+
+  /* The sticky panels sit under the header, however tall it is */
+  const top = $('top');
+  const measure = () => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px');
+  if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(top);
+  window.addEventListener('resize', measure);
+
+  /* Sessions across tabs and after the laptop wakes */
+  window.addEventListener('storage', (ev) => {
+    if (DEMO || ev.key !== STORE_KEY) return;
+    const saved = store.get();
+    if (!saved && session) endSession('You signed out in another tab.');
+    else if (saved && session) { session = saved; scheduleRefresh(); }
+    else if (saved && !$('view-signin').hidden) {   // signed in from another tab
+      session = saved;
+      $('signin-password').value = '';
+      formMsg('signin-msg', '');
+      scheduleRefresh();
+      startApp();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!DEMO && !document.hidden && session && session.expires_at - Date.now() < 120000) scheduleRefresh();
+  });
+
+  if (DEMO) {
+    $('demo-banner').hidden = false;
+    demoCall = makeDemo();
+    startApp();
+    measure();
+    return;
+  }
+  session = store.get();
+  if (session) {
+    scheduleRefresh();
+    startApp();
+  } else {
+    show('signin');
+  }
+  measure();
+}
+
+init();
+})();
+</script>
+</body>
+</html>
