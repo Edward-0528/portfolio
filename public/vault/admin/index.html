@@ -379,7 +379,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
     <header class="top-in">
       <div class="brand">
         <span class="mark" aria-hidden="true">V</span>
-        <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub" id="who"></span></span>
+        <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub" id="who"></span><span class="brand-sub" id="synced"></span></span>
       </div>
       <span id="mode-pill" class="pill" hidden><span id="mode-pill-text"></span><span class="wide-only" id="mode-pill-more"></span></span>
       <button type="button" class="btn small" id="signout">Sign out</button>
@@ -1004,25 +1004,60 @@ const S = {
 const wide = window.matchMedia('(min-width: 1181px)');
 
 async function load(st, call, render) {
+  // A background refresh (QUIET) keeps what is on screen until new data arrives, and keeps it if the refresh fails.
+  const quiet = QUIET && st.data != null;
   const seq = ++st.seq;
-  st.loading = true;
-  st.error = null;
-  render();
+  if (!quiet) {
+    st.loading = true;
+    st.error = null;
+    render();
+  }
   try {
     const data = await call();
     if (seq !== st.seq) return false;
+    // Someone started typing or opened a form while it loaded: keep the screen as it is; the next refresh catches up.
+    if (quiet && !idle()) return false;
     st.data = data;
+    st.error = null;
+    markSynced();
   } catch (e) {
     if (seq !== st.seq) return false;
+    if (quiet) return false;
     if (!(e && e.handled)) st.error = (e && e.message) || 'Something went wrong.';
   }
   st.loading = false;
   render();
   return true;
 }
+
+/* ---- Live: each tab reloads its data in the background, without touching anything you are in the middle of ---- */
+const AUTO_MS = 20000;
+let QUIET = false, lastSync = 0;
+function idle() {
+  if (document.hidden || $('view-app').hidden || !$('slip-view').hidden || $('confirm').open) return false;
+  const a = document.activeElement;
+  if (a && a !== document.body && a.matches('input, textarea, select, [contenteditable]')) return false;
+  if (S.sellers.open || S.orders.busy || document.querySelector('#view-app .inline-form, #view-app .shipform')) return false;
+  return true;
+}
+function markSynced() {
+  lastSync = Date.now();
+  $('synced').textContent = 'Live · updated ' + new Date(lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+}
+function autoRefresh() {
+  if (!S.tab || !idle()) return;
+  QUIET = true;
+  try {
+    LOADERS[S.tab]();
+    if (S.tab !== 'overview' && S.overview.data) loadOverview();   // keeps the waiting-orders count on the Orders tab current
+  } finally {
+    QUIET = false;
+  }
+}
 function resetData() {
   for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st, S.sellers.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
   S.sellers.open = null;
+  $('synced').textContent = '';
   $('seller-email').value = $('seller-name').value = '';
   S.live = null;
   S.orders.sel = null;
@@ -1090,7 +1125,8 @@ function renderOverview() {
       { hot: waiting > 0, action: ['Open orders', () => selectTab('orders')] }),
     tile('On the way', fmtInt(o.shipped), ['Shipped and not yet marked delivered.']),
     tile('Delivered', fmtInt(o.delivered), [plural(o.cancelled, 'order') + ' cancelled.']),
-    tile('Gem sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.']),
+    tile('Gem sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.',
+      sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null]),
     tile('Gem sales, test payments', fmtCents(sales.test_cents), [plural(sales.test_count, 'test payment') + '. Not real money.']),
     tile('Gems customers can still spend', fmtDollars(num(g.outstanding) / 100),
       [fmtGems(g.outstanding) + ' in customer accounts. 100 gems is $1.'],
@@ -2499,7 +2535,7 @@ function makeDemo() {
         gems: Object.assign({}, gems),
         held: { cards: sum(ids, (id) => held[id]), value: r2(sum(ids, (id) => held[id] * (PRICE[id] || 0))) },
         pulled: { cards: 412, value: 6930.55 },
-        sales: { count: real.length, cents: sum(real, (g) => g.amount_total), test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
+        sales: { count: real.length, cents: sum(real, (g) => g.amount_total), kept_cents: sum(real, (g) => (g.status === 'disputed' ? 0 : Math.max(g.amount_total - num(g.refunded_cents), 0))), test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
         stock: { units: sum(stock, (m) => m.qty), cards: new Set(stock.map((m) => m.card_id)).size },
         sellers: { count: sellers.filter((x) => x.active).length, owed_cents: sum(sellers, (x) => earnedOf(x.user_id).payable_cents) },
         payments: {
@@ -2876,7 +2912,9 @@ function init() {
   });
   document.addEventListener('visibilitychange', () => {
     if (!DEMO && !document.hidden && session && session.expires_at - Date.now() < 120000) scheduleRefresh();
+    if (!document.hidden && Date.now() - lastSync > 5000) autoRefresh();   // back on the tab: catch up at once
   });
+  setInterval(autoRefresh, AUTO_MS);
 
   if (DEMO) {
     $('demo-banner').hidden = false;
