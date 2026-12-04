@@ -155,6 +155,15 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 72px; }
 
 /* Tiles */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.disputes { margin-bottom: 14px; border-color: var(--down-line); }
+.disputes h2 { margin: 0 0 6px; font-size: 16px; }
+.disputes-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.disputes-list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.disputes-list li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.disputes-list li > div:last-child { align-items: flex-end; }
+.disputes-list .sub { display: block; }
+.buyer-flag { color: var(--down); }
+.acts .push { margin-left: auto; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .tile.hot { border-color: #2C5A50; }
 .tile-label { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -614,9 +623,9 @@ const TRACK_URL = {
   fedex: 'https://www.fedex.com/fedextrack/?trknbr=',
 };
 const CARRIERS = ['USPS', 'UPS', 'FedEx'];
-const KINDS = ['gems', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'commission', 'other_out', 'other_in'];
+const KINDS = ['gems', 'gems_refund', 'gems_dispute', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'commission', 'other_out', 'other_in'];
 const KIND_LABEL = {
-  gems: 'Gem sales', stripe_fee: 'Stripe fees (estimate)', postage: 'Postage', inventory: 'Cards bought', supplies: 'Supplies',
+  gems: 'Gem sales', gems_refund: 'Gem refunds', gems_dispute: 'Chargebacks', stripe_fee: 'Stripe fees (estimate)', postage: 'Postage', inventory: 'Cards bought', supplies: 'Supplies',
   fees: 'Fees', refund: 'Refunds', tax: 'Tax paid', commission: 'Seller commissions', other_out: 'Other money out', other_in: 'Other money in',
 };
 const STATUS_LABEL = { placed: 'Placed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
@@ -1072,6 +1081,8 @@ function renderOverview() {
   const count = $('orders-count');
   count.hidden = waiting === 0;
   count.textContent = fmtInt(waiting);
+  const pay = d.payments || {}, disputes = Array.isArray(pay.open) ? pay.open : [];
+  if (disputes.length) box.append(disputesBox(disputes));
   box.append(h('div', { class: 'tiles' },
     tile('Orders waiting', fmtInt(waiting),
       (waiting ? [fmtInt(o.placed) + ' to pack, ' + fmtInt(o.packed) + ' packed and ready to ship.', o.oldest_open ? 'The oldest has waited ' + age(o.oldest_open) + '.' : null] : ['Nothing to pack or ship.'])
@@ -1095,7 +1106,48 @@ function renderOverview() {
       { rows: [['Cards pulled, all time', fmtInt(pulled.cards)], ['Their value', fmtDollars(pulled.value)]] }),
     tile('Stock on hand', fmtInt(stock.units), [plural(stock.cards, 'different card') + ' in the stock list.'], { action: ['Open stock', () => selectTab('stock')] }),
     tile('Owed to sellers', fmtCents((d.sellers || {}).owed_cents), [plural((d.sellers || {}).count, 'active seller') + '. Commissions past the hold, ready to pay.'],
-      { hot: num((d.sellers || {}).owed_cents) > 0, action: ['Open sellers', () => selectTab('sellers')] })));
+      { hot: num((d.sellers || {}).owed_cents) > 0, action: ['Open sellers', () => selectTab('sellers')] }),
+    tile('Refunds and chargebacks', fmtCents(num(pay.refunded_cents) + num(pay.lost_cents)),
+      [plural(pay.refunds, 'refunded gem purchase') + ', ' + plural(pay.chargebacks, 'chargeback') + '. Real money only.',
+       num(pay.owed_gems) > 0 ? fmtGems(pay.owed_gems) + ' could not be taken back: the buyers had already spent them.' : 'Gems from refunds and chargebacks are taken back from the buyer automatically.',
+       num(pay.test_refunds) ? plural(pay.test_refunds, 'test payment') + ' refunded or disputed, not counted.' : null],
+      { hot: num(pay.owed_gems) > 0, rows: [
+        ['Refunded to buyers', fmtCents(pay.refunded_cents)],
+        ['Lost to chargebacks', fmtCents(pay.lost_cents)],
+        ['Gems taken back', fmtGems(g.taken_back)],
+        ['Gems buyers still owe', fmtGems(pay.owed_gems)],
+      ] })));
+}
+const DISPUTE_STATUS = {
+  warning_needs_response: 'Inquiry, answer it', warning_under_review: 'Inquiry under review', warning_closed: 'Inquiry closed',
+  needs_response: 'Chargeback, answer it', under_review: 'Chargeback under review', won: 'Won', lost: 'Lost', prevented: 'Prevented',
+};
+const disputeReason = (r) => { const t = String(r || '').replace(/_/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
+function disputeLink(x) {
+  if (!/^[a-z]{2,4}_[A-Za-z0-9]+$/.test(String(x.id || ''))) return null;
+  const a = document.createElement('a');
+  a.href = 'https://dashboard.stripe.com/' + (x.livemode ? '' : 'test/') + 'disputes/' + encodeURIComponent(x.id);
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.className = 'btn small';
+  a.textContent = 'Answer in Stripe';
+  return a;
+}
+/* Disputes still open in Stripe, soonest due first. Stripe decides them; the gems follow automatically. */
+function disputesBox(list) {
+  const soon = Date.now() + 3 * 86400000;
+  return h('section', { class: 'panel disputes', 'aria-label': 'Open disputes' },
+    h('h2', null, plural(list.length, 'open dispute')),
+    h('p', { class: 'hint' }, 'A buyer asked their bank for money back on a gem purchase. Answer in Stripe before the date with what shows the gems were delivered: the receipt, when the gems arrived and what they were spent on. ' +
+      'For a chargeback the gems were already taken back from the buyer if any were left, and come back if you win. An inquiry takes nothing yet.'),
+    h('ul', { class: 'disputes-list' }, list.map((x) => h('li', null,
+      h('div', null,
+        h('span', null, h('span', { class: 'strong' }, fmtCents(x.amount)), x.livemode ? null : tag('Test', 'test')),
+        h('span', { class: 'sub' }, [own(DISPUTE_STATUS, x.status) || 'Open', disputeReason(x.reason)].filter(Boolean).join(' · ')),
+        h('span', { class: 'sub' }, (x.email || 'Account deleted') + (x.at ? ', opened ' + fmtDate(x.at) : ''))),
+      h('div', null,
+        x.due_by ? h('span', { class: 'sub' }, 'Answer by ' + fmtDate(x.due_by), Date.parse(x.due_by) < soon ? tag('Soon', 'bad') : null) : null,
+        disputeLink(x))))));
 }
 async function toggleLive() {
   if (S.live == null) return;
@@ -1169,7 +1221,8 @@ function renderOrders(focusDetail) {
     box.append(emptyBox(own(EMPTY_ORDERS, O.show) || EMPTY_ORDERS.all));
   } else {
     box.append(table([
-      { label: 'Order', main: true, cell: (o) => [h('button', { type: 'button', class: 'rowbtn' }, o.id), o.test ? tag('Test', 'test') : null, o.address_changed_at && (o.status === 'placed' || o.status === 'packed') ? tag('New address', 'new') : null] },
+      { label: 'Order', main: true, cell: (o) => [h('button', { type: 'button', class: 'rowbtn' }, o.id), o.test ? tag('Test', 'test') : null, o.address_changed_at && (o.status === 'placed' || o.status === 'packed') ? tag('New address', 'new') : null,
+        (o.status === 'placed' || o.status === 'packed') && (num(o.buyer_chargebacks) > 0 || num(o.buyer_owes_gems) > 0) ? tag(num(o.buyer_chargebacks) > 0 ? 'Chargeback' : 'Owes gems', 'bad') : null] },
       { label: 'Placed', cell: (o) => fmtDate(o.at) },
       { label: 'Ship to', cell: (o) => shipToShort(o.address) },
       { label: 'Cards', num: true, cell: (o) => fmtInt(o.count) },
@@ -1205,6 +1258,12 @@ function renderOrderDetail(focus) {
     h('div', { class: 'detail-head' }, title, o.test ? tag('Test', 'test') : null, statusPill(s)),
     o.test ? h('p', { class: 'hint' }, 'Test order: processing it never touches stock or the books.') : null,
     o.address_changed_at ? h('p', { class: 'hint', role: 'status' }, h('strong', null, 'The buyer changed the address on ' + fmtDateTime(o.address_changed_at) + '. '), 'Check the label before you ship.') : null,
+    (s === 'placed' || s === 'packed') && (num(o.buyer_chargebacks) > 0 || num(o.buyer_owes_gems) > 0)
+      ? h('p', { class: 'hint buyer-flag', role: 'status' }, h('strong', null, 'Check before you ship. '),
+          [num(o.buyer_chargebacks) > 0 ? 'This buyer has ' + plural(o.buyer_chargebacks, 'chargeback') + ' open on gem purchases.' : null,
+           num(o.buyer_owes_gems) > 0 ? 'They spent ' + fmtGems(o.buyer_owes_gems) + ' from refunded or charged-back purchases that could not be taken back.' : null,
+           'You can cancel the order to return the cards to their account.'].filter(Boolean).join(' '))
+      : null,
     h('ol', { class: 'steps' }, stepRows.map(([label, t, stop]) => h('li', { class: (t ? 'done' : 'todo') + (stop ? ' stop' : '') },
       h('span', { class: 'step-name' }, label), h('span', { class: 'step-time' }, t ? fmtDateTime(t) : 'Not yet')))));
   if (s === 'shipped' || s === 'delivered') {
@@ -1258,7 +1317,10 @@ function renderOrderDetail(focus) {
   const buyer = h('div', { class: 'sec' }, h('h3', null, 'Buyer'),
     h('dl', { class: 'facts' },
       h('dt', null, 'Email'), h('dd', null, o.email || 'None (account deleted)'),
-      h('dt', null, 'Handle'), h('dd', null, o.handle ? '@' + o.handle : 'None')));
+      h('dt', null, 'Handle'), h('dd', null, o.handle ? '@' + o.handle : 'None'),
+      num(o.buyer_refunds) > 0 ? [h('dt', null, 'Refunded gem purchases'), h('dd', null, fmtInt(o.buyer_refunds))] : null,
+      num(o.buyer_chargebacks) > 0 ? [h('dt', null, 'Open chargebacks'), h('dd', { class: 'buyer-flag' }, fmtInt(o.buyer_chargebacks))] : null,
+      num(o.buyer_owes_gems) > 0 ? [h('dt', null, 'Gems they still owe'), h('dd', { class: 'buyer-flag' }, fmtGems(o.buyer_owes_gems))] : null));
 
   /* A note only the shop sees */
   const saveNote = h('button', { type: 'button', class: 'btn small', disabled: d.note === (o.note || ''), onclick: () => orderAction(o, 'note', { note: d.note }, 'Note saved.') }, 'Save note');
@@ -1792,6 +1854,95 @@ function renderSellers() {
   if (isOpen('code', null, null)) box.append(codeForm(null, null, sellers));
   if (!others.length) box.append(emptyBox('None.'));
   else box.append(codeTable(others, sellers, null));
+  const removed = Array.isArray(d.removed_codes) ? d.removed_codes : [];
+  if (removed.length) {
+    box.append(h('div', { class: 'head' }, h('h2', null, 'Removed codes')));
+    box.append(h('p', { class: 'hint' }, 'Codes that buyers had used, kept so their history and any commission still owed stay right. They no longer work. Restore one to use it again: it comes back switched off.'));
+    box.append(table([
+      { label: 'Code', main: true, cell: (c) => h('div', null, h('span', { class: 'strong mono' }, c.code), c.owner_name ? h('span', { class: 'code-gives' }, c.owner_name) : null) },
+      { label: 'Removed', cell: (c) => fmtDate(c.removed_at) },
+      { label: 'Accounts', num: true, cell: (c) => fmtInt(c.accounts) },
+      { label: 'Sales', num: true, cell: (c) => fmtCents(c.sales_cents) },
+      { label: 'Earned', num: true, cell: (c) => fmtCents(c.earned_cents) },
+      { label: 'Restore', act: true, cell: (c) => h('button', { type: 'button', class: 'btn small', onclick: (ev) => restoreCode(c, ev.currentTarget) }, 'Restore') },
+    ], removed, { caption: 'Removed codes' }));
+  }
+}
+
+/* Removing a seller ends their seller page and switches their codes off; their sales, commissions and payouts stay. */
+async function removeSeller(s, btn) {
+  const who = s.name || 'this seller';
+  const ok = await confirmBox({
+    title: 'Remove ' + who + '?',
+    body: 'Their seller page stops working and their codes are switched off and moved to Codes without a seller, so new buyers can’t use them. ' +
+      'Buyers who already entered a code keep what it gave. Their sales and payouts stay in the books. You can make them a seller again later.',
+    ok: 'Remove seller', danger: true,
+  });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      let r = await rpc('vault_shop_seller_remove', { p_seller: s.user_id, p_cancel_owed: false });
+      if (r && !r.ok && r.reason === 'owed') {
+        const again = await confirmBox({
+          title: who + ' is still owed ' + fmtCents(r.owed_cents),
+          body: 'That’s commission not paid out yet, counting what’s still in the hold. Pay what’s payable first with Record payout, or remove them now and cancel all of it: they won’t be paid it, and this can’t be undone.',
+          ok: 'Cancel it and remove', cancel: 'Keep seller', danger: true,
+        });
+        if (!again) return;
+        r = await rpc('vault_shop_seller_remove', { p_seller: s.user_id, p_cancel_owed: true });
+      }
+      if (r && r.ok) {
+        toast(who + ' removed. ' + plural(r.codes_off, 'code') + ' switched off' + (num(r.cancelled_cents) > 0 ? ', ' + fmtCents(r.cancelled_cents) + ' cancelled.' : '.'));
+        P.open = null;
+        await loadSellers();
+      } else {
+        toast(r && r.reason === 'missing' ? 'That seller was already removed.' : 'The seller could not be removed.', true);
+        if (r && r.reason === 'missing') await loadSellers();
+      }
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+async function removeCode(c, btn) {
+  const used = num(c.signups) > 0 || num(c.purchases) > 0 || num(c.test_purchases) > 0;
+  const ok = await confirmBox({
+    title: 'Remove ' + c.code + '?',
+    body: used
+      ? 'Buyers have used this code, so it’s switched off and kept under Removed codes with its history. Buyers who entered it keep what it gave, and commission already earned is still owed.' + (c.apple_offer_code ? ' Its Apple offer code is unlinked; end the offer in App Store Connect too.' : '')
+      : 'Nobody has used this code, so it’s deleted.' + (c.apple_offer_code ? ' End its Apple offer in App Store Connect too.' : ''),
+    ok: 'Remove code', danger: true,
+  });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_shop_code_remove', { p_code: c.code });
+      if (r && r.ok) {
+        toast(r.deleted ? 'Code ' + c.code + ' deleted.' : 'Code ' + c.code + ' removed. It’s under Removed codes.');
+        P.open = null;
+        await loadSellers();
+      } else {
+        toast(r && r.reason === 'missing' ? 'That code is already gone.' : 'The code could not be removed.', true);
+      }
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+async function restoreCode(c, btn) {
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_shop_code_restore', { p_code: c.code });
+      if (r && r.ok) {
+        toast('Code ' + c.code + ' restored, switched off. Edit it to switch it on.');
+        await loadSellers();
+      } else {
+        toast('That code could not be restored. Refresh and try again.', true);
+      }
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
 }
 
 function sellerCard(s, sellers) {
@@ -1804,7 +1955,8 @@ function sellerCard(s, sellers) {
       h('span', { class: 'sub' }, s.payout_note ? 'Pay by: ' + s.payout_note : 'No payout details yet.')),
     h('div', { class: 'acts' },
       h('button', { type: 'button', class: 'btn small primary', disabled: num(e.payable_cents) <= 0, onclick: () => openForm({ type: 'payout', seller: s.user_id }) }, 'Record payout'),
-      h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'seller', seller: s.user_id }) }, 'Edit'))));
+      h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'seller', seller: s.user_id }) }, 'Edit'),
+      h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => removeSeller(s, ev.currentTarget) }, 'Remove'))));
   card.append(h('dl', { class: 'kv' },
     [['Payable now', fmtCents(e.payable_cents)], ['Waiting (in the hold)', fmtCents(e.waiting_cents)], ['Paid so far', fmtCents(e.paid_cents)],
      ['Earned from gems', fmtCents(e.gems_cents)], ['Earned from Pro', fmtCents(e.pro_cents)], ['Test payments (not owed)', fmtCents(e.test_cents)]]
@@ -1883,7 +2035,8 @@ function codeForm(c, sellerId, sellers) {
         h('p', { class: 'hint' }, 'Shown next to the Redeem button. Match what you set up in App Store Connect.'))),
     h('label', { class: 'check', for: id('active') }, active, h('span', null, 'Code works (switch off to stop new buyers using it)')),
     msg,
-    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: closeForm }, 'Cancel')));
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: closeForm }, 'Cancel'),
+      c ? h('button', { type: 'button', class: 'btn danger push', onclick: (ev) => removeCode(c, ev.currentTarget) }, 'Remove code') : null));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const show = (t) => { msg.textContent = t; msg.hidden = !t; };
@@ -1910,7 +2063,8 @@ function codeForm(c, sellerId, sellers) {
         } else {
           show(r && r.reason === 'code' ? 'Check the code.' : r && r.reason === 'seller' ? 'That seller is gone. Refresh and try again.' : r && r.reason === 'range' ? 'Check the numbers.'
             : r && r.reason === 'apple' ? 'Check the Apple offer code.' : r && r.reason === 'apple_taken' ? 'Another code already uses that Apple offer code.'
-            : r && r.reason === 'offer' ? 'Keep the Pro offer words to 80 characters.' : 'That could not be saved.');
+            : r && r.reason === 'offer' ? 'Keep the Pro offer words to 80 characters.'
+            : r && r.reason === 'removed' ? 'That code was removed. Restore it under Removed codes to use it again.' : 'That could not be saved.');
         }
       } catch (e) {
         if (!(e && e.handled)) show((e && e.message) || 'Something went wrong.');
@@ -2149,7 +2303,7 @@ function makeDemo() {
   const brief = (c) => ({ id: c.id, name: c.name, set_name: c.set_name, number: c.number, image_small: c.image_small });
 
   let live = true;
-  const gems = { outstanding: 48250, bought: 131400, free: 22000, packs: 96300, sold_back: 4150, shipping: 2500 };
+  const gems = { outstanding: 48250, bought: 131400, free: 22000, packs: 96300, sold_back: 4150, shipping: 2500, taken_back: 3900 };
   const held = { 'sv3pt5-199': 2, 'swsh7-215': 1, 'sv3pt5-25': 14, 'sv3pt5-133': 9, 'sv3pt5-143': 4, 'sv3pt5-205': 1, 'sv8-238': 1, 'sv3pt5-1': 6, 'sv3pt5-7': 5, 'sv3pt5-4': 7, 'sv3pt5-94': 3, 'sv3pt5-149': 2 };
 
   /* Orders */
@@ -2236,6 +2390,13 @@ function makeDemo() {
   sale(41, 10, 'OH', 0); sale(47, 50, 'NC', 0); sale(58, 100, 'CA', 0); sale(75, 5, 'CT', 0); sale(96, 10, 'FL', 0); sale(130, 25, 'TX', 0);
   sale(171, 50, 'CA', 0); sale(215, 10, 'GA', 0); sale(64, 25, 'ON', 0, true, 'CA');
   sale(1, 5, 'CA', 0, false); sale(2, 10, 'CA', 0, false); sale(4, 25, 'CA', 0, false); sale(11, 5, 'CA', 0, false);
+  /* A full refund, an open chargeback (the buyer had spent most of the gems) and a lost one; one test refund. */
+  Object.assign(sales[3], { status: 'refunded', refunded_cents: 500, refunded_at: at(14), refund_gems: 500, refund_short: 0 });
+  Object.assign(sales[4], { status: 'disputed', dispute_id: 'dp_demo1RxYz', dispute_status: 'needs_response', dispute_reason: 'fraudulent', dispute_amount: 2759,
+    dispute_due_by: at(-5), disputed_at: at(2), dispute_clawed_at: at(2), dispute_fee_cents: 1500, dispute_gems: 800, dispute_short: 1800, email: 'd.okafor@example.com' });
+  Object.assign(sales[5], { status: 'disputed', dispute_id: 'dp_demo2QwEr', dispute_status: 'lost', dispute_reason: 'product_not_received', dispute_amount: 2500,
+    disputed_at: at(26), dispute_clawed_at: at(26), dispute_closed_at: at(8), dispute_fee_cents: 1500, dispute_gems: 2600, dispute_short: 0 });
+  Object.assign(sales[sales.length - 3], { status: 'refunded', refunded_cents: 1000, refunded_at: at(1) });
 
   /* Sellers and their codes. Commissions are made up to match: a share of some of the sales above. */
   const HOLD = 30;
@@ -2248,6 +2409,8 @@ function makeDemo() {
     { code: 'CUTIESHOW', seller_id: 'demo-seller-1', owner_name: 'Cutie Cards', active: false, created_at: at(55), commission_pct: 15, discount_pct: 15, gift_gems: 500, window_days: 7, signups: 12, accounts: 6, in_window: 0, gifts: 6 },
     { code: 'MAX15', seller_id: 'demo-seller-2', owner_name: 'Max Rips TCG', active: true, created_at: at(12), commission_pct: 15, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 8, accounts: 5, in_window: 5, gifts: 5 },
     { code: 'VICTORIA', seller_id: null, owner_name: 'Victoria', active: true, created_at: at(80), commission_pct: 20, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 3, accounts: 2, in_window: 0, gifts: 2 },
+    { code: 'SPRING20', seller_id: null, owner_name: 'Spring promo', active: false, removed_at: at(20), created_at: at(110), commission_pct: 0, discount_pct: 20, gift_gems: 0, window_days: 14, signups: 6, accounts: 4, in_window: 0, gifts: 0 },
+    { code: 'MAXSHOW', seller_id: 'demo-seller-2', owner_name: 'Max Rips TCG', active: true, created_at: at(4), commission_pct: 15, discount_pct: 10, gift_gems: 300, window_days: 7, signups: 0, accounts: 0, in_window: 0, gifts: 0 },
   ];
   const commissions = [];
   const earn = (code, days, dollars, isLive, status, source) => {
@@ -2278,7 +2441,7 @@ function makeDemo() {
   const codeJson = (c) => {
     const ms = commissions.filter((m) => m.code === c.code), real = ms.filter((m) => m.live && m.status !== 'void');
     const pro = real.filter((m) => m.source === 'pro'), gemsOnly = real.filter((m) => m.source !== 'pro');
-    return Object.assign({ apple_offer_code: null, pro_offer: null }, c, { buyers: Math.min(real.length, c.accounts), purchases: real.length, sales_cents: sum(real, (m) => m.sale_cents),
+    return Object.assign({ apple_offer_code: null, pro_offer: null, removed_at: null }, c, { buyers: Math.min(real.length, c.accounts), purchases: real.length, sales_cents: sum(real, (m) => m.sale_cents),
       discount_cents: sum(gemsOnly, (m) => m.list_cents - m.sale_cents), earned_cents: sum(real, (m) => m.cents), test_purchases: ms.filter((m) => !m.live).length,
       gems_purchases: gemsOnly.length, gems_earned_cents: sum(gemsOnly, (m) => m.cents), pro_purchases: pro.length,
       pro_subscribers: new Set(pro.map((m) => m.sub)).size, pro_earned_cents: sum(pro, (m) => m.cents) });
@@ -2295,7 +2458,7 @@ function makeDemo() {
     };
   };
   const sellerJson = (x) => Object.assign({}, x, {
-    codes: codes.filter((c) => c.seller_id === x.user_id).map(codeJson), earned: earnedOf(x.user_id),
+    codes: codes.filter((c) => c.seller_id === x.user_id && !c.removed_at).map(codeJson), earned: earnedOf(x.user_id),
     payouts: payouts.filter((p) => p.seller_id === x.user_id).sort((a, b) => (a.at < b.at ? 1 : -1)),
   });
 
@@ -2304,6 +2467,9 @@ function makeDemo() {
     packed_at: o.packed_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, cancelled_at: o.cancelled_at,
     carrier: o.carrier, tracking: o.tracking, address_changed_at: o.address_changed_at || null, cards: o.cards.slice().sort((x, y) => y.value - x.value),
     value: o.value, count: o.cards.length, postage_cents: o.postage_cents, note: o.note, email: o.email, handle: o.handle,
+    buyer_owes_gems: sum(sales.filter((g) => g.email && g.email === o.email), (g) => num(g.refund_short) + num(g.dispute_short)),
+    buyer_chargebacks: sales.filter((g) => g.email && g.email === o.email && g.status === 'disputed').length,
+    buyer_refunds: sales.filter((g) => g.email && g.email === o.email && num(g.refunded_cents) > 0).length,
   });
   const moneyRows = () => {
     const rows = [];
@@ -2311,6 +2477,10 @@ function makeDemo() {
       if (!g.livemode) continue;
       rows.push({ id: 'sale:' + g.session_id, on_date: dayOf(g.created_at), kind: 'gems', cents: g.amount_total, note: g.gems + ' gems', ref: g.session_id, auto: true });
       rows.push({ id: 'fee:' + g.session_id, on_date: dayOf(g.created_at), kind: 'stripe_fee', cents: -(Math.round(g.amount_total * 0.029) + 30), note: 'Estimate: 2.9% + 30¢', ref: g.session_id, auto: true });
+      if (g.refunded_at) rows.push({ id: 'refund:' + g.session_id, on_date: dayOf(g.refunded_at), kind: 'gems_refund', cents: -g.refunded_cents, note: 'Refunded to the buyer', ref: g.session_id, auto: true });
+      if (g.dispute_clawed_at) rows.push({ id: 'chargeback:' + g.session_id, on_date: dayOf(g.dispute_clawed_at), kind: 'gems_dispute', cents: -(g.dispute_amount || g.amount_total), note: 'Chargeback', ref: g.session_id, auto: true });
+      if (g.dispute_status === 'won' && g.dispute_closed_at) rows.push({ id: 'dispute-won:' + g.session_id, on_date: dayOf(g.dispute_closed_at), kind: 'gems_dispute', cents: g.dispute_amount || g.amount_total, note: 'Chargeback won', ref: g.session_id, auto: true });
+      if (g.dispute_fee_cents) rows.push({ id: 'dispute-fee:' + g.session_id, on_date: dayOf(g.disputed_at), kind: 'stripe_fee', cents: -g.dispute_fee_cents, note: 'Dispute fee', ref: g.session_id, auto: true });
     }
     for (const m of money) rows.push({ id: String(m.id), on_date: m.on_date, kind: m.kind, cents: m.cents, note: m.note, ref: m.ref, auto: m.auto });
     return rows;
@@ -2332,11 +2502,45 @@ function makeDemo() {
         sales: { count: real.length, cents: sum(real, (g) => g.amount_total), test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
         stock: { units: sum(stock, (m) => m.qty), cards: new Set(stock.map((m) => m.card_id)).size },
         sellers: { count: sellers.filter((x) => x.active).length, owed_cents: sum(sellers, (x) => earnedOf(x.user_id).payable_cents) },
+        payments: {
+          refunds: real.filter((g) => num(g.refunded_cents) > 0).length, refunded_cents: sum(real, (g) => num(g.refunded_cents)),
+          chargebacks: real.filter((g) => g.dispute_clawed_at).length, lost_cents: sum(real.filter((g) => g.dispute_status === 'lost'), (g) => g.dispute_amount || g.amount_total),
+          owed_gems: sum(sales, (g) => num(g.refund_short) + num(g.dispute_short)), test_refunds: test.filter((g) => num(g.refunded_cents) > 0 || g.dispute_id).length,
+          open: sales.filter((g) => g.dispute_id && !g.dispute_closed_at).sort((x, y) => (x.dispute_due_by < y.dispute_due_by ? -1 : 1))
+            .map((g) => ({ id: g.dispute_id, status: g.dispute_status, reason: g.dispute_reason, amount: g.dispute_amount || g.amount_total, due_by: g.dispute_due_by || null, at: g.disputed_at, livemode: g.livemode, email: g.email || null })),
+        },
       };
     },
     vault_shop_sellers() {
       return { sellers: sellers.slice().sort((a, b) => (b.active - a.active) || (a.created_at < b.created_at ? 1 : -1)).map(sellerJson),
-        other_codes: codes.filter((c) => !c.seller_id).map(codeJson), hold_days: HOLD };
+        other_codes: codes.filter((c) => !c.seller_id && !c.removed_at).map(codeJson),
+        removed_codes: codes.filter((c) => c.removed_at).sort((a, b) => (a.removed_at < b.removed_at ? 1 : -1)).map(codeJson), hold_days: HOLD };
+    },
+    vault_shop_code_remove(a) {
+      const k = String(a.p_code || '').trim().toUpperCase(), i = codes.findIndex((x) => x.code === k);
+      if (i < 0) return { ok: false, reason: 'missing' };
+      const c = codes[i];
+      if (!c.signups && !commissions.some((m) => m.code === k)) { codes.splice(i, 1); return { ok: true, deleted: true }; }
+      Object.assign(c, { active: false, removed_at: c.removed_at || new Date().toISOString(), apple_offer_code: null });
+      return { ok: true, removed: true };
+    },
+    vault_shop_code_restore(a) {
+      const c = codes.find((x) => x.code === String(a.p_code || '').trim().toUpperCase() && x.removed_at);
+      if (!c) return { ok: false, reason: 'missing' };
+      c.removed_at = null;
+      return { ok: true, code: codeJson(c) };
+    },
+    vault_shop_seller_remove(a) {
+      const i = sellers.findIndex((y) => y.user_id === a.p_seller);
+      if (i < 0) return { ok: false, reason: 'missing' };
+      const x = sellers[i], pending = commissions.filter((m) => m.seller_id === x.user_id && m.status === 'pending');
+      const owed = sum(pending.filter((m) => m.live), (m) => m.cents);
+      if (owed > 0 && !a.p_cancel_owed) return { ok: false, reason: 'owed', owed_cents: owed };
+      for (const m of pending) { m.status = 'void'; m.void_reason = 'seller_removed'; }
+      let n = 0;
+      for (const c of codes) if (c.seller_id === x.user_id) { c.active = false; c.seller_id = null; n++; }
+      sellers.splice(i, 1);
+      return { ok: true, codes_off: n, cancelled_cents: owed };
     },
     vault_shop_accounts(a) {
       const q = String(a.p_query || '').trim().toLowerCase(), f = a.p_filter || 'all', lim = Math.min(Math.max(Number(a.p_limit) || 50, 1), 200), off = Math.max(Number(a.p_offset) || 0, 0);
@@ -2386,6 +2590,7 @@ function makeDemo() {
       if (apple && !/^[A-Z0-9]{1,64}$/.test(apple)) return { ok: false, reason: 'apple' };
       if (apple && codes.some((x) => x.apple_offer_code === apple && x.code !== k)) return { ok: false, reason: 'apple_taken' };
       let c = codes.find((x) => x.code === k), isNew = false;
+      if (c && c.removed_at) return { ok: false, reason: 'removed' };
       if (!c) {
         isNew = true;
         c = { code: k, seller_id: null, owner_name: k, active: true, created_at: new Date().toISOString(), commission_pct: 10, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 0, accounts: 0, in_window: 0, gifts: 0 };
