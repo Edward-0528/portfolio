@@ -604,6 +604,11 @@ const STATUS = {
   void: () => 'Refunded, not earned',
   test: () => 'Test payment, not real money',
 };
+/* What a commission came from. 'gems' is the gem bundles sold before packs were sold in dollars. */
+const SOURCE_LABEL = { packs: 'Packs', pro: 'Vault Pro', gems: 'Gems (old)' };
+const sourceLabel = (s) => (typeof s === 'string' && Object.prototype.hasOwnProperty.call(SOURCE_LABEL, s) ? SOURCE_LABEL[s] : 'Packs');
+/* The server keeps the gem-era key names for pack figures (gems_cents, gems_purchases); newer keys win when sent. */
+const packsOf = (o, key) => num(o && o['packs_' + key] != null ? o['packs_' + key] : o && o['gems_' + key]);
 function statusOf(m) {
   if (m.test) return 'test';
   if (m.status === 'paid') return 'paid';
@@ -629,9 +634,9 @@ function render(d) {
     tile('Waiting', fmtCents(e.waiting_cents), [e.next_payable_at ? 'The next part is ready ' + fmtDate(e.next_payable_at) + '.' : 'Earnings wait ' + plural(d.hold_days || 30, 'day') + ' in case of refunds.']),
     tile('Paid to you so far', fmtCents(e.paid_cents), [plural((d.payouts || []).length, 'payout') + '.']),
     tile('People who used your codes', fmtInt(total('signups')), [plural(total('accounts'), 'has an account', 'have accounts') + ', ' + fmtInt(total('in_window')) + ' still in their discount days.']),
-    tile('Buyers', fmtInt(total('buyers')), [plural(total('gems_purchases'), 'gem purchase') + ', ' + plural(total('pro_subscribers'), 'Pro subscriber') + '.']),
-    tile('Earned by kind', fmtCents(num(e.gems_cents) + num(e.pro_cents)), ['Gems ' + fmtCents(e.gems_cents) + ' · Pro ' + fmtCents(e.pro_cents)]),
-    tile('Saved by your buyers', fmtCents(total('discount_cents')), [plural(total('gifts'), 'free gem gift') + ' given.'])));
+    tile('Buyers', fmtInt(total('buyers')), [plural(codes.reduce((n, c) => n + packsOf(c, 'purchases'), 0), 'pack purchase') + ', ' + plural(total('pro_subscribers'), 'Pro subscriber') + '.']),
+    tile('Earned by kind', fmtCents(packsOf(e, 'cents') + num(e.pro_cents)), ['Packs ' + fmtCents(packsOf(e, 'cents')) + ' · Pro ' + fmtCents(e.pro_cents)]),
+    tile('Saved by your buyers', fmtCents(total('discount_cents')), ['From your codes’ discount on packs.'])));
 
   box.append(h('div', { class: 'head' }, h('h2', null, 'Your codes')));
   if (!codes.length) box.append(emptyBox('You don’t have a code yet. Ask the shop for one.'));
@@ -643,11 +648,11 @@ function render(d) {
 
   const recent = Array.isArray(d.recent) ? d.recent : [];
   box.append(h('div', { class: 'head' }, h('h2', null, 'Purchases by your buyers'), h('span', { class: 'muted' }, 'Buyers aren’t named')));
-  if (!recent.length) box.append(emptyBox('No purchases yet. When someone who used your code buys gems or Vault Pro in their days, it shows here.'));
+  if (!recent.length) box.append(emptyBox('No purchases yet. When someone who used your code buys packs or Vault Pro in their days, it shows here.'));
   else box.append(table([
     { label: 'Date', cell: (m) => fmtDate(m.at) },
     { label: 'Code', cell: (m) => h('span', { class: 'mono' }, m.code) },
-    { label: 'What', cell: (m) => (m.source === 'pro' ? 'Vault Pro' : 'Gems') },
+    { label: 'What', cell: (m) => sourceLabel(m.source) },
     { label: 'Counts as', num: true, cell: (m) => h('span', null, fmtCents(m.sale_cents), m.source === 'pro' ? h('span', { class: 'sub' }, 'after Apple’s cut') : null) },
     { label: 'They saved', num: true, cell: (m) => (m.source === 'pro' ? '' : fmtCents(Math.max(0, num(m.list_cents) - num(m.sale_cents)))) },
     { label: 'Your share', num: true, cell: (m) => h('span', { class: 'strong' }, fmtCents(m.cents), h('span', { class: 'sub' }, pctText(m.pct))) },
@@ -664,14 +669,14 @@ function render(d) {
   ], payouts, 'Payouts'));
 
   box.append(h('div', { class: 'note' },
-    h('p', null, 'How it works: someone enters your code in Vault and gets what it gives for its days. Everything they spend on gems in those days earns you your share, before sales tax. Vault Pro bought or renewed in those days earns your share of what Vault receives after Apple’s cut and tax. Each earning waits ' + plural(d.hold_days || 30, 'day') + ' in case of a refund, then it’s ready to be paid.'),
+    h('p', null, 'How it works: someone enters your code in Vault and gets what it gives for its days. Every pack they buy in those days earns you your share of what they paid, before sales tax (postage doesn’t count). Vault Pro bought or renewed in those days earns your share of what Vault receives after Apple’s cut and tax. Each earning waits ' + plural(d.hold_days || 30, 'day') + ' in case of a refund, then it’s ready to be paid.'),
     h('p', { class: 'hint' }, 'When you share your code, say that you earn from it, for example “#ad” or “I get a cut when you use my code”. US rules require it.')));
 }
 
 function codeCard(c) {
   const gives = [];
-  if (num(c.discount_pct) > 0) gives.push(pctText(c.discount_pct) + ' off gems');
-  if (num(c.gift_gems) > 0) gives.push(fmtInt(c.gift_gems) + ' free gems');
+  // Free gift gems ended with gems, so an old code's gift_gems gives nothing now and isn't shown.
+  if (num(c.discount_pct) > 0) gives.push(pctText(c.discount_pct) + ' off packs');
   if (c.apple_offer_code) gives.push(c.pro_offer || 'a Vault Pro offer');
   const copyBtn = h('button', { type: 'button', class: 'btn small', onclick: async () => toast((await copyText(c.code)) ? 'Copied ' + c.code + '.' : 'Couldn’t copy. Select the code instead.', false) }, 'Copy');
   return h('section', { class: 'panel seller', 'aria-label': 'Code ' + c.code },
@@ -683,7 +688,7 @@ function codeCard(c) {
     h('dl', { class: 'kv' },
       [['Entered', fmtInt(c.signups)], ['With an account', fmtInt(c.accounts)], ['In their days now', fmtInt(c.in_window)], ['Buyers', fmtInt(c.buyers)],
        ['Pro subscribers', fmtInt(c.pro_subscribers || 0)], ['Spent', fmtCents(c.sales_cents)], ['They saved', fmtCents(c.discount_cents)],
-       ['You earned', fmtCents(c.earned_cents)], ['From Pro', fmtCents(c.pro_earned_cents || 0)]]
+       ['You earned', fmtCents(c.earned_cents)], ['From packs', fmtCents(packsOf(c, 'earned_cents'))], ['From Pro', fmtCents(c.pro_earned_cents || 0)]]
         .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))));
 }
 
@@ -721,8 +726,9 @@ function demo() {
   return new Promise((resolve) => setTimeout(() => resolve({
     name: 'Cutie Cards', active: true, hold_days: 30,
     codes: [
-      { code: 'CUTIE10', active: true, commission_pct: 10, discount_pct: 10, gift_gems: 300, window_days: 30, apple_offer_code: 'CUTIE10', pro_offer: '10% off your first month of Pro',
-        signups: 41, accounts: 33, in_window: 9, gifts: 33, buyers: 7, purchases: 9, sales_cents: 24618, discount_cents: 2650, earned_cents: 2460, test_purchases: 1,
+      // gems_* keys: the server's names for pack figures (gem bundles from before count in them too). gift_gems no longer gives anything.
+      { code: 'CUTIE10', active: true, commission_pct: 10, discount_pct: 10, gift_gems: 0, window_days: 30, apple_offer_code: 'CUTIE10', pro_offer: '10% off your first month of Pro',
+        signups: 41, accounts: 33, in_window: 9, gifts: 0, buyers: 7, purchases: 9, sales_cents: 24618, discount_cents: 2650, earned_cents: 2460, test_purchases: 1,
         gems_purchases: 7, gems_earned_cents: 2385, pro_purchases: 2, pro_subscribers: 2, pro_earned_cents: 75 },
       { code: 'CUTIESHOW', active: false, commission_pct: 15, discount_pct: 15, gift_gems: 500, window_days: 7, signups: 12, accounts: 6, in_window: 0, gifts: 6, buyers: 1, purchases: 1, sales_cents: 850, discount_cents: 150, earned_cents: 127, test_purchases: 0,
         gems_purchases: 1, gems_earned_cents: 127, pro_purchases: 0, pro_subscribers: 0, pro_earned_cents: 0 },
@@ -730,15 +736,15 @@ function demo() {
     earned: { waiting_cents: 750, payable_cents: 1125, paid_cents: 802, void_cents: 90, test_cents: 90, gems_cents: 2512, pro_cents: 75, next_payable_at: later(18) },
     signups_by_day: signups,
     recent: [
-      { at: at(2), code: 'CUTIE10', list_cents: 1000, sale_cents: 900, pct: 10, cents: 90, status: 'pending', payable_at: later(28), test: true },
+      { at: at(2), code: 'CUTIE10', source: 'packs', list_cents: 1000, sale_cents: 900, pct: 10, cents: 90, status: 'pending', payable_at: later(28), test: true },
       { at: at(4), code: 'CUTIE10', source: 'pro', list_cents: 384, sale_cents: 384, pct: 10, cents: 38, status: 'pending', payable_at: later(26), test: false },
       { at: at(10), code: 'CUTIE10', source: 'pro', list_cents: 384, sale_cents: 384, pct: 10, cents: 37, status: 'pending', payable_at: later(20), test: false },
-      { at: at(6), code: 'CUTIE10', list_cents: 5000, sale_cents: 4500, pct: 10, cents: 450, status: 'pending', payable_at: later(24), test: false },
-      { at: at(12), code: 'CUTIE10', list_cents: 2500, sale_cents: 2250, pct: 10, cents: 225, status: 'pending', payable_at: later(18), test: false },
-      { at: at(35), code: 'CUTIE10', list_cents: 1000, sale_cents: 900, pct: 10, cents: 90, status: 'void', payable_at: at(5), test: false },
-      { at: at(38), code: 'CUTIE10', list_cents: 10000, sale_cents: 9000, pct: 10, cents: 900, status: 'pending', payable_at: at(8), test: false },
-      { at: at(44), code: 'CUTIE10', list_cents: 2500, sale_cents: 2250, pct: 10, cents: 225, status: 'pending', payable_at: at(14), test: false },
-      { at: at(50), code: 'CUTIESHOW', list_cents: 1000, sale_cents: 850, pct: 15, cents: 127, status: 'paid', payable_at: at(20), test: false },
+      { at: at(6), code: 'CUTIE10', source: 'packs', list_cents: 5000, sale_cents: 4500, pct: 10, cents: 450, status: 'pending', payable_at: later(24), test: false },
+      { at: at(12), code: 'CUTIE10', source: 'packs', list_cents: 2500, sale_cents: 2250, pct: 10, cents: 225, status: 'pending', payable_at: later(18), test: false },
+      { at: at(35), code: 'CUTIE10', source: 'packs', list_cents: 1000, sale_cents: 900, pct: 10, cents: 90, status: 'void', payable_at: at(5), test: false },
+      { at: at(38), code: 'CUTIE10', source: 'packs', list_cents: 10000, sale_cents: 9000, pct: 10, cents: 900, status: 'pending', payable_at: at(8), test: false },
+      { at: at(44), code: 'CUTIE10', source: 'packs', list_cents: 2500, sale_cents: 2250, pct: 10, cents: 225, status: 'pending', payable_at: at(14), test: false },
+      { at: at(50), code: 'CUTIESHOW', source: 'gems', list_cents: 1000, sale_cents: 850, pct: 15, cents: 127, status: 'paid', payable_at: at(20), test: false },
     ],
     payouts: [{ cents: 802, method: 'PayPal', at: at(20) }],
   }), 150));

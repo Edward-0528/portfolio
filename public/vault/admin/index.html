@@ -205,6 +205,7 @@ tr.short td { background: var(--down-soft); }
 .status.s-shipped { color: var(--accent); border-color: #2C5A50; background: var(--accent-soft); }
 .status.s-delivered { color: var(--muted); }
 .status.s-cancelled { color: var(--down); border-color: var(--down-line); }
+.status.s-awaiting_payment { color: var(--warn); border-color: var(--warn-line); background: var(--warn-soft); }
 .cardcell { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .cardcell > div { min-width: 0; }
 .thumb { flex: none; width: 34px; height: 47px; border-radius: 4px; overflow: hidden; background: linear-gradient(150deg, var(--art), var(--line)); border: 1px solid var(--line2); display: block; }
@@ -413,6 +414,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <div class="bar">
         <div class="seg" role="group" aria-label="Which orders to show" id="orders-show">
           <button type="button" data-show="open" aria-pressed="true">Open</button>
+          <button type="button" data-show="unpaid" aria-pressed="false">Unpaid</button>
           <button type="button" data-show="shipped" aria-pressed="false">Shipped</button>
           <button type="button" data-show="done" aria-pressed="false">Done</button>
           <button type="button" data-show="all" aria-pressed="false">All</button>
@@ -513,7 +515,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
                 <option value="inventory">Cards bought</option>
                 <option value="supplies" selected>Supplies</option>
                 <option value="fees">Fees</option>
-                <option value="refund">Refund</option>
+                <option value="refund">Refund outside Stripe</option>
                 <option value="tax">Tax paid</option>
                 <option value="other_out">Other money out</option>
                 <option value="other_in">Other money in</option>
@@ -623,18 +625,31 @@ const TRACK_URL = {
   fedex: 'https://www.fedex.com/fedextrack/?trknbr=',
 };
 const CARRIERS = ['USPS', 'UPS', 'FedEx'];
-const KINDS = ['gems', 'gems_refund', 'gems_dispute', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'commission', 'other_out', 'other_in'];
+/* Kinds in the books. Every Stripe payment is a sale of its kind (packs, shipping, or gems before packs were sold in
+   dollars); 'gems_refund' and 'gems_dispute' keep their old names but cover refunds and chargebacks of every kind. */
+const KINDS = ['packs', 'shipping', 'gems', 'gems_refund', 'gems_dispute', 'stripe_fee', 'postage', 'inventory', 'supplies', 'fees', 'refund', 'tax', 'commission', 'other_out', 'other_in'];
 const KIND_LABEL = {
-  gems: 'Gem sales', gems_refund: 'Gem refunds', gems_dispute: 'Chargebacks', stripe_fee: 'Stripe fees (estimate)', postage: 'Postage', inventory: 'Cards bought', supplies: 'Supplies',
-  fees: 'Fees', refund: 'Refunds', tax: 'Tax paid', commission: 'Seller commissions', other_out: 'Other money out', other_in: 'Other money in',
+  packs: 'Pack sales', shipping: 'Postage paid by buyers', gems: 'Gem sales (old)', gems_refund: 'Refunds in Stripe', gems_dispute: 'Chargebacks',
+  stripe_fee: 'Stripe fees (estimate)', postage: 'Postage', inventory: 'Cards bought', supplies: 'Supplies',
+  fees: 'Fees', refund: 'Refunds outside Stripe', tax: 'Tax paid', commission: 'Seller commissions', other_out: 'Other money out', other_in: 'Other money in',
 };
-const STATUS_LABEL = { placed: 'Placed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+const STATUS_LABEL = { awaiting_payment: 'Waiting for postage', placed: 'Placed', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
+/* Why the shop's rules turned a payment away (it is then refunded automatically), in plain words. */
+const BLOCKED_LABEL = {
+  age: 'the buyer is under 18', state: 'the buyer lives or was billed in a blocked state', join: 'the buyer hadn’t joined the shop',
+  blocked: 'the shop had turned this account away', country: 'the card is from outside the US', prepaid: 'packs paid with a prepaid card',
+  order: 'the order wasn’t waiting for its postage any more', signin: 'the buyer wasn’t signed in',
+};
+const blockedText = (why) => own(BLOCKED_LABEL, why) || (why ? String(why).replace(/_/g, ' ') : 'a shop rule');
+/* Order statuses that still wait on the shop or the buyer. */
+const isOpenStatus = (s) => s === 'awaiting_payment' || s === 'placed' || s === 'packed';
+const DAY_MS = 24 * 3600e3;
 const REASON_LABEL = { bought: 'Bought', shipped: 'Shipped', returned: 'Returned', adjust: 'Adjustment', lost: 'Lost or damaged' };
 const STOCK_REASONS = {
   bought: { reason: 'bought', sign: 1 }, returned: { reason: 'returned', sign: 1 }, adjust_up: { reason: 'adjust', sign: 1 },
   adjust_down: { reason: 'adjust', sign: -1 }, lost: { reason: 'lost', sign: -1 },
 };
-const EMPTY_ORDERS = { open: 'No orders waiting.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
+const EMPTY_ORDERS = { open: 'No orders waiting.', unpaid: 'No orders waiting for the buyer to pay postage.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
 const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers'];
 const PAYOUT_METHODS = ['PayPal', 'Venmo', 'Zelle', 'Bank transfer', 'Check', 'Other'];
 const CODE_RE = /^[A-Za-z0-9]{3,24}$/;
@@ -1112,47 +1127,78 @@ function renderOverview() {
   }
   setLive(!!d.live);
   const o = d.orders || {}, g = d.gems || {}, held = d.held || {}, pulled = d.pulled || {}, sales = d.sales || {}, stock = d.stock || {};
-  const waiting = num(o.placed) + num(o.packed);
+  const packs = d.packs || null, rules = d.rules || null;
+  const waiting = num(o.placed) + num(o.packed), unpaid = num(o.awaiting_payment);
   const count = $('orders-count');
   count.hidden = waiting === 0;
   count.textContent = fmtInt(waiting);
   const pay = d.payments || {}, disputes = Array.isArray(pay.open) ? pay.open : [];
   if (disputes.length) box.append(disputesBox(disputes));
+  // Older servers send gem sales only: then every real payment counts as a gem sale.
+  const split = sales.packs_cents != null || sales.shipping_cents != null;
+  const gemCents = split ? Math.max(num(sales.cents) - num(sales.packs_cents) - num(sales.shipping_cents), 0) : num(sales.cents);
+  const blocked = rules && Array.isArray(rules.blocked_states) ? rules.blocked_states.map((x) => String(x)).filter(Boolean) : [];
   box.append(h('div', { class: 'tiles' },
     tile('Orders waiting', fmtInt(waiting),
       (waiting ? [fmtInt(o.placed) + ' to pack, ' + fmtInt(o.packed) + ' packed and ready to ship.', o.oldest_open ? 'The oldest has waited ' + age(o.oldest_open) + '.' : null] : ['Nothing to pack or ship.'])
         .concat(num(o.test_open) ? [plural(o.test_open, 'test order') + ' open, not counted here. Tick Show test orders under Orders to see them.'] : []),
       { hot: waiting > 0, action: ['Open orders', () => selectTab('orders')] }),
+    o.awaiting_payment != null
+      ? tile('Waiting for postage', fmtInt(unpaid),
+          [unpaid ? 'Orders under $50 of cards whose buyer hasn’t paid the postage by card yet. Nothing to pack until they do.' : 'No orders waiting for the buyer to pay postage.',
+           'An unpaid order is cancelled after a day, and its cards go back to the buyer’s vault.'],
+          { action: unpaid ? ['See them', () => showOrders('unpaid')] : null })
+      : null,
     tile('On the way', fmtInt(o.shipped), ['Shipped and not yet marked delivered.']),
     tile('Delivered', fmtInt(o.delivered), [plural(o.cancelled, 'order') + ' cancelled.']),
-    tile('Gem sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.',
-      sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null]),
-    tile('Gem sales, test payments', fmtCents(sales.test_cents), [plural(sales.test_count, 'test payment') + '. Not real money.']),
-    tile('Gems customers can still spend', fmtDollars(num(g.outstanding) / 100),
-      [fmtGems(g.outstanding) + ' in customer accounts. 100 gems is $1.'],
-      { rows: [
-        ['Bought with money, all time', fmtGems(g.bought)],
-        ['Given free, all time', fmtGems(g.free)],
-        ['Earned by selling cards back', fmtGems(g.sold_back)],
-        ['Spent on packs', fmtGems(g.packs)],
-        ['Spent on shipping', fmtGems(g.shipping)],
-      ] }),
+    split
+      ? tile('Pack sales, real money', fmtCents(sales.packs_cents),
+          ['Packs bought by card in the app.',
+           sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? 'Of ' + fmtCents(sales.cents) + ' in payments, ' + fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null],
+          { rows: gemCents > 0 ? [['Gem sales from before', fmtCents(gemCents)]] : null })
+      : tile('Sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.',
+          sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null]),
+    split
+      ? tile('Postage paid by buyers', fmtCents(sales.shipping_cents), ['The $5 postage buyers pay by card on orders under $50 of cards. Real money only.'])
+      : null,
+    packs
+      ? tile('Packs sold', fmtInt(packs.sold),
+          [plural(packs.unopened, 'pack') + ' paid for and not opened yet (test payments included).',
+           num(packs.test_runs) ? plural(packs.test_runs, 'free test opening') + ' by developer accounts, not counted.' : null])
+      : null,
+    tile('Test payments', fmtCents(sales.test_cents), [plural(sales.test_count, 'test payment') + '. Not real money.']),
+    rules
+      ? tile('Shop rules', fmtInt(rules.members),
+          [(num(rules.members) === 1 ? 'Member has' : 'Members have') + ' joined with a date of birth (18 or older) and the state they live in.',
+           rules.block_prepaid === false ? null : 'Packs paid with a prepaid card are refunded automatically.'],
+          { hot: num(rules.turned_away) > 0, rows: [
+            ['Blocked states', blocked.length ? blocked.join(', ') : 'None'],
+            ['Smallest payment', fmtCents(rules.min_payment_cents)],
+            ['Payments turned away and refunded', fmtInt(rules.turned_away)],
+          ] })
+      : null,
+    num(g.outstanding) > 0
+      ? tile('Old gem balances', fmtGems(g.outstanding),
+          ['Left in accounts from before packs were sold in dollars. Gems can’t be bought or spent any more.'])
+      : null,
     tile('Cards customers are holding', fmtInt(held.cards),
-      ['Worth ' + fmtDollars(held.value) + '. Pulled and kept: they can still ship them or sell them back.'],
+      ['Worth ' + fmtDollars(held.value) + '. Pulled and kept: they can still ship them.'],
       { rows: [['Cards pulled, all time', fmtInt(pulled.cards)], ['Their value', fmtDollars(pulled.value)]] }),
     tile('Stock on hand', fmtInt(stock.units), [plural(stock.cards, 'different card') + ' in the stock list.'], { action: ['Open stock', () => selectTab('stock')] }),
     tile('Owed to sellers', fmtCents((d.sellers || {}).owed_cents), [plural((d.sellers || {}).count, 'active seller') + '. Commissions past the hold, ready to pay.'],
       { hot: num((d.sellers || {}).owed_cents) > 0, action: ['Open sellers', () => selectTab('sellers')] }),
     tile('Refunds and chargebacks', fmtCents(num(pay.refunded_cents) + num(pay.lost_cents)),
-      [plural(pay.refunds, 'refunded gem purchase') + ', ' + plural(pay.chargebacks, 'chargeback') + '. Real money only.',
-       num(pay.owed_gems) > 0 ? fmtGems(pay.owed_gems) + ' could not be taken back: the buyers had already spent them.' : 'Gems from refunds and chargebacks are taken back from the buyer automatically.',
+      [plural(pay.refunds, 'refunded payment') + ', ' + plural(pay.chargebacks, 'chargeback') + '. Real money only.',
+       'A refund in full or a chargeback on packs takes their cards back from the buyer’s vault. Cards already in an order are left for you to decide.',
+       num(pay.owed_gems) > 0 ? fmtGems(pay.owed_gems) + ' from old gem purchases could not be taken back: the buyers had already spent them.' : null,
        num(pay.test_refunds) ? plural(pay.test_refunds, 'test payment') + ' refunded or disputed, not counted.' : null],
-      { hot: num(pay.owed_gems) > 0, rows: [
+      { hot: num(pay.cards_already_sent) > 0 || num(pay.owed_gems) > 0, rows: [
         ['Refunded to buyers', fmtCents(pay.refunded_cents)],
         ['Lost to chargebacks', fmtCents(pay.lost_cents)],
-        ['Gems taken back', fmtGems(g.taken_back)],
-        ['Gems buyers still owe', fmtGems(pay.owed_gems)],
-      ] })));
+        pay.cards_taken_back != null ? ['Cards taken back', fmtInt(pay.cards_taken_back)] : null,
+        pay.cards_already_sent != null ? ['Cards already ordered, not taken back', fmtInt(pay.cards_already_sent)] : null,
+        num(pay.owed_gems) > 0 ? ['Gems buyers still owe', fmtGems(pay.owed_gems)] : null,
+      ].filter(Boolean) })));
 }
 const DISPUTE_STATUS = {
   warning_needs_response: 'Inquiry, answer it', warning_under_review: 'Inquiry under review', warning_closed: 'Inquiry closed',
@@ -1169,13 +1215,13 @@ function disputeLink(x) {
   a.textContent = 'Answer in Stripe';
   return a;
 }
-/* Disputes still open in Stripe, soonest due first. Stripe decides them; the gems follow automatically. */
+/* Disputes still open in Stripe, soonest due first. Stripe decides them; the cards follow automatically. */
 function disputesBox(list) {
   const soon = Date.now() + 3 * 86400000;
   return h('section', { class: 'panel disputes', 'aria-label': 'Open disputes' },
     h('h2', null, plural(list.length, 'open dispute')),
-    h('p', { class: 'hint' }, 'A buyer asked their bank for money back on a gem purchase. Answer in Stripe before the date with what shows the gems were delivered: the receipt, when the gems arrived and what they were spent on. ' +
-      'For a chargeback the gems were already taken back from the buyer if any were left, and come back if you win. An inquiry takes nothing yet.'),
+    h('p', { class: 'hint' }, 'A buyer asked their bank for money back on a payment for packs or postage. Answer in Stripe before the date with what shows they got what they paid for: the receipt, when they opened the packs and the cards they pulled, or the tracking for the parcel. ' +
+      'For a chargeback on packs, their cards still in the buyer’s vault were already taken back, and come back if you win. An inquiry takes nothing yet.'),
     h('ul', { class: 'disputes-list' }, list.map((x) => h('li', null,
       h('div', null,
         h('span', null, h('span', { class: 'strong' }, fmtCents(x.amount)), x.livemode ? null : tag('Test', 'test')),
@@ -1208,8 +1254,20 @@ async function toggleLive() {
 const O = S.orders;
 const currentOrder = () => (Array.isArray(O.st.data) && O.sel ? O.st.data.find((o) => o.id === O.sel) : null) || null;
 
+/* The server has no filter for unpaid orders: they come with All and are picked out here. */
+async function fetchOrders() {
+  const unpaidOnly = O.show === 'unpaid';
+  const list = await rpc('vault_shop_orders', { p_show: unpaidOnly ? 'all' : O.show, p_test: O.test });
+  return unpaidOnly && Array.isArray(list) ? list.filter((o) => o && o.status === 'awaiting_payment') : list;
+}
+function showOrders(show) {
+  O.show = show;
+  O.sel = null;
+  O.st.data = null;
+  selectTab('orders');
+}
 async function loadOrders() {
-  const done = await load(O.st, () => rpc('vault_shop_orders', { p_show: O.show, p_test: O.test }), renderOrders);
+  const done = await load(O.st, fetchOrders, renderOrders);
   const list = O.st.data;
   if (!done || !Array.isArray(list)) return;
   if (O.sel && !list.some((o) => o.id === O.sel)) O.sel = null;
@@ -1258,7 +1316,8 @@ function renderOrders(focusDetail) {
   } else {
     box.append(table([
       { label: 'Order', main: true, cell: (o) => [h('button', { type: 'button', class: 'rowbtn' }, o.id), o.test ? tag('Test', 'test') : null, o.address_changed_at && (o.status === 'placed' || o.status === 'packed') ? tag('New address', 'new') : null,
-        (o.status === 'placed' || o.status === 'packed') && (num(o.buyer_chargebacks) > 0 || num(o.buyer_owes_gems) > 0) ? tag(num(o.buyer_chargebacks) > 0 ? 'Chargeback' : 'Owes gems', 'bad') : null] },
+        num(o.refunded_cards) > 0 && o.status !== 'cancelled' ? tag('Refunded cards', 'bad')
+          : isOpenStatus(o.status) && (num(o.buyer_chargebacks) > 0 || num(o.buyer_owes_gems) > 0) ? tag(num(o.buyer_chargebacks) > 0 ? 'Chargeback' : 'Owes gems', 'bad') : null] },
       { label: 'Placed', cell: (o) => fmtDate(o.at) },
       { label: 'Ship to', cell: (o) => shipToShort(o.address) },
       { label: 'Cards', num: true, cell: (o) => fmtInt(o.count) },
@@ -1288,18 +1347,31 @@ function renderOrderDetail(focus) {
   /* Status and timestamps */
   const stepRows = s === 'cancelled'
     ? [['Placed', o.at], o.packed_at ? ['Packed', o.packed_at] : null, ['Cancelled', o.cancelled_at || o.at, true]].filter(Boolean)
-    : [['Placed', o.at], ['Packed', o.packed_at], ['Shipped', o.shipped_at], ['Delivered', o.delivered_at]];
+    : s === 'awaiting_payment'
+      ? [['Placed', o.at], ['Postage paid', null], ['Packed', null], ['Shipped', null], ['Delivered', null]]
+      : [['Placed', o.at], ['Packed', o.packed_at], ['Shipped', o.shipped_at], ['Delivered', o.delivered_at]];
+  const refunded = num(o.refunded_cards);
+  const flagged = isOpenStatus(s) && (num(o.buyer_chargebacks) > 0 || num(o.buyer_owes_gems) > 0 || refunded > 0);
   const first = h('div', { class: 'sec first' },
     h('button', { type: 'button', class: 'btn small narrow-only', onclick: () => { O.sel = null; renderOrders(); } }, 'Back to orders'),
     h('div', { class: 'detail-head' }, title, o.test ? tag('Test', 'test') : null, statusPill(s)),
     o.test ? h('p', { class: 'hint' }, 'Test order: processing it never touches stock or the books.') : null,
-    o.address_changed_at ? h('p', { class: 'hint', role: 'status' }, h('strong', null, 'The buyer changed the address on ' + fmtDateTime(o.address_changed_at) + '. '), 'Check the label before you ship.') : null,
-    (s === 'placed' || s === 'packed') && (num(o.buyer_chargebacks) > 0 || num(o.buyer_owes_gems) > 0)
-      ? h('p', { class: 'hint buyer-flag', role: 'status' }, h('strong', null, 'Check before you ship. '),
-          [num(o.buyer_chargebacks) > 0 ? 'This buyer has ' + plural(o.buyer_chargebacks, 'chargeback') + ' open on gem purchases.' : null,
-           num(o.buyer_owes_gems) > 0 ? 'They spent ' + fmtGems(o.buyer_owes_gems) + ' from refunded or charged-back purchases that could not be taken back.' : null,
-           'You can cancel the order to return the cards to their account.'].filter(Boolean).join(' '))
+    s === 'awaiting_payment'
+      ? h('p', { class: 'hint', role: 'status' }, h('strong', null, 'The buyer hasn’t paid the ' + fmtCents(o.fee) + ' postage yet. '),
+          'Nothing to pack until they pay by card in the app. ' + (Date.now() - Date.parse(o.at) > DAY_MS
+            ? 'It’s over a day old, so it’s cancelled the next time they open the app, and the cards go back to their vault.'
+            : 'If they don’t pay within a day, it’s cancelled and the cards go back to their vault.'))
       : null,
+    o.address_changed_at ? h('p', { class: 'hint', role: 'status' }, h('strong', null, 'The buyer changed the address on ' + fmtDateTime(o.address_changed_at) + '. '), 'Check the label before you ship.') : null,
+    flagged
+      ? h('p', { class: 'hint buyer-flag', role: 'status' }, h('strong', null, 'Check before you ship. '),
+          [refunded > 0 ? plural(refunded, 'card') + ' in this order came from packs that were refunded or charged back after the order was placed, so the buyer has that money back.' : null,
+           num(o.buyer_chargebacks) > 0 ? 'This buyer has ' + plural(o.buyer_chargebacks, 'chargeback') + ' on their payments.' : null,
+           num(o.buyer_owes_gems) > 0 ? 'They spent ' + fmtGems(o.buyer_owes_gems) + ' from refunded or charged-back gem purchases that could not be taken back.' : null,
+           'Cancelling the order puts its cards back in the buyer’s vault; it doesn’t take them away.'].filter(Boolean).join(' '))
+      : refunded > 0 && s !== 'cancelled'
+        ? h('p', { class: 'hint buyer-flag', role: 'status' }, plural(refunded, 'card') + ' in this order came from packs that were refunded or charged back after the order was placed. They had already been ordered, so they weren’t taken back.')
+        : null,
     h('ol', { class: 'steps' }, stepRows.map(([label, t, stop]) => h('li', { class: (t ? 'done' : 'todo') + (stop ? ' stop' : '') },
       h('span', { class: 'step-name' }, label), h('span', { class: 'step-time' }, t ? fmtDateTime(t) : 'Not yet')))));
   if (s === 'shipped' || s === 'delivered') {
@@ -1319,13 +1391,13 @@ function renderOrderDetail(focus) {
     btns.push(act('Mark delivered', 'primary', () => orderAction(o, 'deliver', {}, 'Order ' + o.id + ' marked delivered.')));
     btns.push(act('Edit shipping details', '', openShip));
   }
-  if (s !== 'cancelled') btns.push(h('button', { type: 'button', class: 'btn', id: 'slip-open', onclick: () => openSlip(o) }, 'Print packing slip'));
+  if (s !== 'cancelled' && s !== 'awaiting_payment') btns.push(h('button', { type: 'button', class: 'btn', id: 'slip-open', onclick: () => openSlip(o) }, 'Print packing slip'));
   if (s === 'packed' || s === 'shipped' || s === 'delivered') btns.push(act('Step back', '', () => stepBack(o)));
-  if (s === 'placed' || s === 'packed') btns.push(act('Cancel order', 'danger', () => cancelOrder(o)));
+  if (isOpenStatus(s)) btns.push(act('Cancel order', 'danger', () => cancelOrder(o)));
   const next = h('div', { class: 'sec' }, h('h3', null, s === 'cancelled' ? 'Cancelled' : 'Next step'),
     s === 'cancelled'
-      ? h('p', { class: 'muted' }, 'The cards went back to the buyer' + (num(o.fee) > 0 ? ' and the shipping gems were returned.' : '.'))
-      : h('div', { class: 'actions' }, btns));
+      ? h('p', { class: 'muted' }, 'The cards went back to the buyer’s vault.' + (num(o.fee) > 0 && !o.test ? ' Cancelling doesn’t refund postage: if they had paid it, refund it in Stripe.' : ''))
+      : [s === 'awaiting_payment' ? h('p', { class: 'muted' }, 'Nothing to do until the buyer pays the postage.') : null, h('div', { class: 'actions' }, btns)]);
   if (d.shipOpen && (s === 'placed' || s === 'packed' || s === 'shipped')) next.append(shipForm(o, d));
 
   /* Where it goes */
@@ -1346,16 +1418,18 @@ function renderOrderDetail(focus) {
     h('dl', { class: 'totals' },
       h('dt', null, 'Cards'), h('dd', null, fmtInt(o.count != null ? o.count : cards.length)),
       h('dt', null, 'Card value'), h('dd', null, fmtDollars(o.value)),
-      h('dt', null, 'Shipping the buyer paid'), h('dd', null, num(o.fee) > 0 ? fmtGems(o.fee) + ' (' + fmtDollars(num(o.fee) / 100) + ')' : 'Free'),
-      o.postage_cents != null ? [h('dt', null, 'Postage you paid'), h('dd', null, fmtCents(o.postage_cents))] : null));
+      h('dt', null, 'Shipping the buyer pays'), h('dd', null, num(o.fee) <= 0 ? 'Free'
+        : fmtCents(o.fee) + (o.test ? ', not charged (test order)' : s === 'awaiting_payment' ? ', not paid yet' : s === 'cancelled' ? '' : ', paid by card')),
+      o.postage_cents != null ? [h('dt', null, 'Postage you paid'), h('dd', null, fmtCents(o.postage_cents))] : null,
+      refunded > 0 ? [h('dt', null, 'Refunded after ordering'), h('dd', { class: 'buyer-flag' }, plural(refunded, 'card'))] : null));
 
   /* Who it is for */
   const buyer = h('div', { class: 'sec' }, h('h3', null, 'Buyer'),
     h('dl', { class: 'facts' },
       h('dt', null, 'Email'), h('dd', null, o.email || 'None (account deleted)'),
       h('dt', null, 'Handle'), h('dd', null, o.handle ? '@' + o.handle : 'None'),
-      num(o.buyer_refunds) > 0 ? [h('dt', null, 'Refunded gem purchases'), h('dd', null, fmtInt(o.buyer_refunds))] : null,
-      num(o.buyer_chargebacks) > 0 ? [h('dt', null, 'Open chargebacks'), h('dd', { class: 'buyer-flag' }, fmtInt(o.buyer_chargebacks))] : null,
+      num(o.buyer_refunds) > 0 ? [h('dt', null, 'Refunded payments'), h('dd', null, fmtInt(o.buyer_refunds))] : null,
+      num(o.buyer_chargebacks) > 0 ? [h('dt', null, 'Chargebacks'), h('dd', { class: 'buyer-flag' }, fmtInt(o.buyer_chargebacks))] : null,
       num(o.buyer_owes_gems) > 0 ? [h('dt', null, 'Gems they still owe'), h('dd', { class: 'buyer-flag' }, fmtGems(o.buyer_owes_gems))] : null));
 
   /* A note only the shop sees */
@@ -1427,7 +1501,10 @@ async function stepBack(o) {
 async function cancelOrder(o) {
   const ok = await confirmBox({
     title: 'Cancel order ' + o.id + '?',
-    body: 'The cards go back to the buyer’s kept cards' + (num(o.fee) > 0 ? ' and their ' + fmtGems(o.fee) + ' for shipping are returned' : '') + '. A cancelled order can’t be reopened.',
+    body: 'The cards go back to the buyer’s vault. ' + (o.status === 'awaiting_payment'
+      ? 'They haven’t paid the postage, so there’s nothing to refund. '
+      : num(o.fee) > 0 && !o.test ? 'This doesn’t refund the ' + fmtCents(o.fee) + ' postage they paid by card: refund it in Stripe if you want to. ' : '') +
+      'A cancelled order can’t be reopened.',
     ok: 'Cancel order', cancel: 'Keep order', danger: true,
   });
   if (ok) orderAction(o, 'cancel', {}, 'Order ' + o.id + ' cancelled.');
@@ -1533,7 +1610,7 @@ function renderStock() {
       { label: 'Held', num: true, cell: (it) => fmtInt(it.held) },
       { label: 'Add', act: true, cell: (it) => h('button', { type: 'button', class: 'btn small', onclick: () => { pickCard(it.card); jumpToStockForm(); } }, 'Add') },
     ], items, { cls: 'stock-table', caption: 'Stock', rowClass: (it) => (isShort(it) ? 'short' : null) }));
-    itemsBox.append(h('p', { class: 'hint' }, 'Needed: copies in orders waiting to ship. Held: copies customers have pulled and kept, which they may still ship or sell back.'));
+    itemsBox.append(h('p', { class: 'hint' }, 'Needed: copies in orders waiting to ship. Held: copies customers have pulled and kept, which they may still ship.'));
   }
   const moves = Array.isArray(d.moves) ? d.moves : [];
   if (!moves.length) movesBox.append(emptyBox('No stock changes yet.'));
@@ -1670,6 +1747,15 @@ function kindsIn(d) {
 }
 const kindLabel = (k) => own(KIND_LABEL, k) || String(k || '');
 const isManual = (e) => e && e.auto === false && /^\d+$/.test(String(e.id));
+/* The server notes a payment the rules turned away as '1 × Gold pack (turned away: prepaid)'. This puts the reason in plain words. */
+const TURNED_AWAY_RE = /\s*\(turned away: ([^)]*)\)\s*$/;
+function entryNote(e) {
+  const note = String((e && e.note) || '');
+  const m = TURNED_AWAY_RE.exec(note);
+  if (!m) return { text: note, away: null };
+  return { text: note.slice(0, m.index), away: 'Turned away: ' + blockedText(m[1].trim()) + '. Refunded automatically.' };
+}
+const entryNoteText = (e) => { const n = entryNote(e); return [n.text, n.away].filter(Boolean).join('. '); };
 function renderMoney() {
   const st = M.st, d = st.data;
   busy('money', st.loading);
@@ -1710,7 +1796,8 @@ function renderMoney() {
   if (!entries.length) entriesBox.append(emptyBox('No entries between these dates.'));
   else entriesBox.append(table([
     { label: 'Date', cell: (e) => fmtDay(e.date) },
-    { label: 'Entry', main: true, cell: (e) => h('div', null, h('span', { class: 'strong' }, kindLabel(e.kind)), e.note ? h('span', { class: 'sub' }, e.note) : null) },
+    { label: 'Entry', main: true, cell: (e) => { const n = entryNote(e); return h('div', null, h('span', { class: 'strong' }, kindLabel(e.kind)), n.away ? tag('Turned away', 'bad') : null,
+        n.text ? h('span', { class: 'sub' }, n.text) : null, n.away ? h('span', { class: 'sub' }, n.away) : null); } },
     { label: 'Reference', cell: (e) => (e.ref ? h('span', { class: 'mono' }, e.ref) : '') },
     { label: 'Amount', num: true, cell: (e) => signed(e.cents) },
     { label: 'Delete', act: true, cell: (e) => (isManual(e) ? h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => deleteEntry(e, ev.currentTarget) }, 'Delete') : '') },
@@ -1762,7 +1849,7 @@ function exportMoney() {
   const d = M.st.data;
   if (!d) return;
   const rows = [['Date', 'Kind', 'Amount (USD)', 'Note', 'Reference', 'Written by', 'ID']];
-  for (const e of d.entries || []) rows.push([String(e.date || ''), kindLabel(e.kind), amount(e.cents), e.note || '', e.ref || '', e.auto ? 'Shop' : 'By hand', String(e.id == null ? '' : e.id)]);
+  for (const e of d.entries || []) rows.push([String(e.date || ''), kindLabel(e.kind), amount(e.cents), entryNoteText(e), e.ref || '', e.auto ? 'Shop' : 'By hand', String(e.id == null ? '' : e.id)]);
   download('vault-money-' + String(d.from).slice(0, 10) + '-to-' + String(d.to).slice(0, 10) + '.csv', toCsv(rows));
   toast('Exported ' + plural(rows.length - 1, 'entry', 'entries') + '.');
 }
@@ -1770,7 +1857,9 @@ function exportMoney() {
 /* ---- Taxes ---- */
 const T = S.tax;
 const loadTax = () => load(T.st, () => rpc('vault_shop_tax', { p_year: T.year }), renderTax);
-const TAX_EXTRA = { tax_collected: 'Sales tax collected with gem sales', cost_of_cards_shipped: 'Cost of the cards shipped' };
+const TAX_EXTRA = { tax_collected: 'Sales tax collected with payments', cost_of_cards_shipped: 'Cost of the cards shipped' };
+/* Postage buyers paid on a shipped order, in cents. Older servers called it shipping_gems (100 gems was $1, so the number is the same). */
+const shipCents = (r) => num(r && r.shipping_cents != null ? r.shipping_cents : r && r.shipping_gems);
 function taxTotalRows(d) {
   const t = d.totals || {};
   const has = (k) => Object.prototype.hasOwnProperty.call(t, k);
@@ -1793,14 +1882,15 @@ function renderTax() {
   const sum = (rows, key) => rows.reduce((s, r) => s + num(r[key]), 0);
   box.append(h('p', { class: 'hint lead', role: 'status' }, 'Calendar year ' + d.year + '. Real money and real parcels only: test payments and test orders are left out.'));
 
-  box.append(head('Gem sales by state', 'Where each sale was billed'));
-  if (!sales.length) box.append(emptyBox('No gem sales in ' + d.year + '.'));
+  box.append(head('Pack sales by state', 'Packs and postage paid by card, where each was billed'));
+  if (!sales.length) box.append(emptyBox('No pack sales in ' + d.year + '.'));
   else box.append(table([
     { label: 'State or country', main: true, cell: (r) => h('span', { class: 'strong' }, String(r.state || 'Unknown')), foot: () => 'Total' },
     { label: 'Sales', num: true, cell: (r) => fmtInt(r.count), foot: () => fmtInt(sum(sales, 'count')) },
     { label: 'Amount', num: true, cell: (r) => fmtCents(r.cents), foot: () => fmtCents(sum(sales, 'cents')) },
     { label: 'Tax collected', num: true, cell: (r) => fmtCents(r.tax_cents), foot: () => fmtCents(sum(sales, 'tax_cents')) },
-  ], sales, { caption: 'Gem sales by state', foot: true }));
+  ], sales, { caption: 'Pack sales by state', foot: true }));
+  if (sales.length) box.append(h('p', { class: 'hint' }, 'Less refunds and chargebacks, so a payment the shop turned away and refunded counts as nothing.'));
 
   box.append(head('Parcels shipped by state', 'Where the cards went'));
   if (!shipped.length) box.append(emptyBox('No parcels shipped in ' + d.year + '.'));
@@ -1809,14 +1899,14 @@ function renderTax() {
     { label: 'Parcels', num: true, cell: (r) => fmtInt(r.orders), foot: () => fmtInt(sum(shipped, 'orders')) },
     { label: 'Cards', num: true, cell: (r) => fmtInt(r.cards), foot: () => fmtInt(sum(shipped, 'cards')) },
     { label: 'Card value', num: true, cell: (r) => fmtCents(r.value_cents), foot: () => fmtCents(sum(shipped, 'value_cents')) },
-    { label: 'Shipping paid, gems', num: true, cell: (r) => fmtInt(r.shipping_gems), foot: () => fmtInt(sum(shipped, 'shipping_gems')) },
+    { label: 'Shipping paid', num: true, cell: (r) => fmtCents(shipCents(r)), foot: () => fmtCents(shipped.reduce((s, r) => s + shipCents(r), 0)) },
   ], shipped, { caption: 'Parcels shipped by state', foot: true }));
 
   box.append(head('By quarter'));
   if (!quarters.length) box.append(emptyBox('No figures for ' + d.year + '.'));
   else box.append(table([
     { label: 'Quarter', main: true, cell: (r) => h('span', { class: 'strong' }, 'Q' + r.quarter + ' ' + d.year), foot: () => 'Total' },
-    { label: 'Gem sales', num: true, cell: (r) => fmtCents(r.sales_cents), foot: () => fmtCents(sum(quarters, 'sales_cents')) },
+    { label: 'Pack sales', num: true, cell: (r) => fmtCents(r.sales_cents), foot: () => fmtCents(sum(quarters, 'sales_cents')) },
     { label: 'Tax collected', num: true, cell: (r) => fmtCents(r.tax_cents), foot: () => fmtCents(sum(quarters, 'tax_cents')) },
     { label: 'Value of cards shipped', num: true, cell: (r) => fmtCents(r.shipped_value_cents), foot: () => fmtCents(sum(quarters, 'shipped_value_cents')) },
   ], quarters, { caption: 'By quarter', foot: true }));
@@ -1839,11 +1929,11 @@ function exportTax() {
   const d = T.st.data;
   if (!d) return;
   const rows = [['Vault: TCG Scanner tax figures', String(d.year)], ['Real money and real parcels only. Amounts in USD.'], []];
-  rows.push(['Gem sales by state'], ['State or country', 'Sales', 'Amount (USD)', 'Tax collected (USD)']);
+  rows.push(['Pack sales by state (packs and postage paid by card, less refunds and chargebacks)'], ['State or country', 'Sales', 'Amount (USD)', 'Tax collected (USD)']);
   for (const r of d.sales_by_state || []) rows.push([String(r.state || ''), num(r.count), amount(r.cents), amount(r.tax_cents)]);
-  rows.push([], ['Parcels shipped by state'], ['State', 'Parcels', 'Cards', 'Card value (USD)', 'Shipping paid (gems)']);
-  for (const r of d.shipped_by_state || []) rows.push([String(r.state || ''), num(r.orders), num(r.cards), amount(r.value_cents), num(r.shipping_gems)]);
-  rows.push([], ['By quarter'], ['Quarter', 'Gem sales (USD)', 'Tax collected (USD)', 'Value of cards shipped (USD)']);
+  rows.push([], ['Parcels shipped by state'], ['State', 'Parcels', 'Cards', 'Card value (USD)', 'Shipping paid (USD)']);
+  for (const r of d.shipped_by_state || []) rows.push([String(r.state || ''), num(r.orders), num(r.cards), amount(r.value_cents), amount(shipCents(r))]);
+  rows.push([], ['By quarter'], ['Quarter', 'Pack sales (USD)', 'Tax collected (USD)', 'Value of cards shipped (USD)']);
   for (const r of d.quarters || []) rows.push(['Q' + num(r.quarter), amount(r.sales_cents), amount(r.tax_cents), amount(r.shipped_value_cents)]);
   const totalRows = taxTotalRows(d);
   rows.push([], ['The books for the year (money in is positive, money out is negative)'], ['Item', 'Amount (USD)']);
@@ -1862,11 +1952,10 @@ const pctText = (v) => String(+num(v).toFixed(2)) + '%';
 const isOpen = (type, seller, code) => !!P.open && P.open.type === type && P.open.seller === seller && (code === undefined || P.open.code === code);
 function openForm(o) { P.open = o; renderSellers(); const f = document.querySelector('#sellers-body .inline-form input:not([disabled]), #sellers-body .inline-form select'); if (f) f.focus(); }
 function closeForm() { P.open = null; renderSellers(); }
-/* What a code gives the buyer, in a line. */
+/* What a code gives the buyer, in a line. (Free gift gems ended with gems: a code's old gift_gems no longer gives anything.) */
 function givesText(c) {
   const parts = [];
-  if (num(c.discount_pct) > 0) parts.push(pctText(c.discount_pct) + ' off gems');
-  if (num(c.gift_gems) > 0) parts.push(fmtGems(c.gift_gems) + ' free');
+  if (num(c.discount_pct) > 0) parts.push(pctText(c.discount_pct) + ' off packs');
   if (c.apple_offer_code) parts.push('Pro offer ' + c.apple_offer_code);
   return (parts.join(' + ') || 'Nothing for the buyer') + ', ' + plural(c.window_days, 'day');
 }
@@ -1882,7 +1971,7 @@ function renderSellers() {
   const sellers = Array.isArray(d.sellers) ? d.sellers : [];
   const others = Array.isArray(d.other_codes) ? d.other_codes : [];
   box.append(h('p', { class: 'hint lead', role: 'status' },
-    'A buyer who enters a code gets what it gives for its days, and the seller earns their share of what that buyer pays in those days: gems before sales tax, and Vault Pro on what Vault receives after Apple’s cut and tax. ' +
+    'A buyer who enters a code gets what it gives for its days, and the seller earns their share of what that buyer pays in those days: packs before sales tax (postage earns nothing), and Vault Pro on what Vault receives after Apple’s cut and tax. ' +
     'Commissions wait ' + plural(d.hold_days || 30, 'day') + ' for refunds before you can pay them. Real money only: test payments are shown but never owed.'));
   if (!sellers.length) box.append(emptyBox('No sellers yet. Make one with the form.'));
   for (const s of sellers) box.append(sellerCard(s, sellers));
@@ -1995,7 +2084,7 @@ function sellerCard(s, sellers) {
       h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => removeSeller(s, ev.currentTarget) }, 'Remove'))));
   card.append(h('dl', { class: 'kv' },
     [['Payable now', fmtCents(e.payable_cents)], ['Waiting (in the hold)', fmtCents(e.waiting_cents)], ['Paid so far', fmtCents(e.paid_cents)],
-     ['Earned from gems', fmtCents(e.gems_cents)], ['Earned from Pro', fmtCents(e.pro_cents)], ['Test payments (not owed)', fmtCents(e.test_cents)]]
+     ['Earned from packs', fmtCents(e.packs_cents != null ? e.packs_cents : e.gems_cents)], ['Earned from Pro', fmtCents(e.pro_cents)], ['Test payments (not owed)', fmtCents(e.test_cents)]]
       .map(([k, v]) => h('div', null, h('dt', null, k), h('dd', null, v)))));
   if (e.next_payable_at && num(e.payable_cents) <= 0) card.append(h('p', { class: 'hint' }, 'The next commission can be paid from ' + fmtDate(e.next_payable_at) + '.'));
   if (isOpen('payout', s.user_id)) card.append(payoutForm(s));
@@ -2030,7 +2119,7 @@ function codeTable(codes, sellers, sellerId) {
     { label: 'Sales', num: true, cell: (c) => fmtCents(c.sales_cents) },
     { label: 'Discount given', num: true, cell: (c) => fmtCents(c.discount_cents) },
     { label: 'Earned', num: true, cell: (c) => h('div', null, h('span', { class: 'strong' }, fmtCents(c.earned_cents)),
-        num(c.pro_earned_cents) > 0 ? h('span', { class: 'sub' }, 'Pro ' + fmtCents(c.pro_earned_cents) + ' · gems ' + fmtCents(c.gems_earned_cents)) : null) },
+        num(c.pro_earned_cents) > 0 ? h('span', { class: 'sub' }, 'Pro ' + fmtCents(c.pro_earned_cents) + ' · packs ' + fmtCents(c.packs_earned_cents != null ? c.packs_earned_cents : c.gems_earned_cents)) : null) },
     { label: 'Edit', act: true, cell: (c) => h('button', { type: 'button', class: 'btn small', onclick: () => openForm({ type: 'code', seller: sellerId, code: c.code }) }, 'Edit') },
   ], codes, { caption: 'Codes' }));
   for (const c of codes) if (isOpen('code', sellerId, c.code)) wrap.append(codeForm(c, sellerId, sellers));
@@ -2058,8 +2147,7 @@ function codeForm(c, sellerId, sellers) {
         h('p', { class: 'hint' }, c ? 'Codes can’t be renamed.' : 'Letters and numbers, 3 to 24. Buyers can type it in any case.')),
       h('div', { class: 'field' }, h('label', { for: id('seller') }, 'Seller'), pick)),
     h('div', { class: 'row' },
-      numField('discount', 'Buyer discount on gems (%)', c ? +num(c.discount_pct) : 10),
-      numField('gift', 'Free gems for the buyer', c ? num(c.gift_gems) : 300, '300 gems is a Bronze pack.'),
+      numField('discount', 'Buyer discount on packs (%)', c ? +num(c.discount_pct) : 10, 'Off every pack they buy in its days, up to 50%. Not off postage.'),
       numField('days', 'Days it lasts', c ? num(c.window_days) : 30),
       numField('pct', 'Seller earns (%)', c ? +num(c.commission_pct) : 10)),
     h('div', { class: 'row' },
@@ -2080,12 +2168,12 @@ function codeForm(c, sellerId, sellers) {
     if (!CODE_RE.test(code)) return show('The code is letters and numbers only, 3 to 24 of them.');
     const read = (k) => { const t = $(id(k)).value.trim(); return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN; };
     const apple = $(id('apple')).value.replace(/\s+/g, '').toUpperCase(), offer = $(id('offer')).value.trim();
-    const det = { seller_id: pick.value || null, discount_pct: read('discount'), gift_gems: read('gift'), window_days: read('days'), commission_pct: read('pct'), active: active.checked,
+    // Free gift gems ended with gems: always 0, so saving an old code switches its gift off too.
+    const det = { seller_id: pick.value || null, discount_pct: read('discount'), gift_gems: 0, window_days: read('days'), commission_pct: read('pct'), active: active.checked,
       apple_offer_code: apple, pro_offer: offer };
     if (!/^[A-Z0-9]{0,64}$/.test(apple)) return show('The Apple offer code is letters and numbers only, up to 64.');
     if (apple && !offer) return show('Say what the Pro offer gives, so buyers know before they tap Redeem.');
     if (!(det.discount_pct >= 0 && det.discount_pct <= 50)) return show('The discount is 0 to 50%.');
-    if (!(Number.isInteger(det.gift_gems) && det.gift_gems >= 0 && det.gift_gems <= 5000)) return show('Free gems are a whole number from 0 to 5,000.');
     if (!(Number.isInteger(det.window_days) && det.window_days >= 1 && det.window_days <= 365)) return show('Days are a whole number from 1 to 365.');
     if (!(det.commission_pct >= 0 && det.commission_pct <= 50)) return show('The seller’s share is 0 to 50%.');
     show('');
@@ -2339,7 +2427,8 @@ function makeDemo() {
   const brief = (c) => ({ id: c.id, name: c.name, set_name: c.set_name, number: c.number, image_small: c.image_small });
 
   let live = true;
-  const gems = { outstanding: 48250, bought: 131400, free: 22000, packs: 96300, sold_back: 4150, shipping: 2500, taken_back: 3900 };
+  // Gem-era figures: the one gem bundle ever bought ($5, a test payment) was refunded and its gems taken back.
+  const gems = { outstanding: 0, bought: 500, free: 0, packs: 0, sold_back: 0, shipping: 0, taken_back: 500 };
   const held = { 'sv3pt5-199': 2, 'swsh7-215': 1, 'sv3pt5-25': 14, 'sv3pt5-133': 9, 'sv3pt5-143': 4, 'sv3pt5-205': 1, 'sv8-238': 1, 'sv3pt5-1': 6, 'sv3pt5-7': 5, 'sv3pt5-4': 7, 'sv3pt5-94': 3, 'sv3pt5-149': 2 };
 
   /* Orders */
@@ -2354,19 +2443,24 @@ function makeDemo() {
       address: o.address, email: o.email || null, handle: o.handle || null,
       packed_at: when(o.packed), shipped_at: when(o.shipped), delivered_at: when(o.delivered), cancelled_at: when(o.cancelled),
       carrier: o.carrier || null, tracking: o.tracking || null, postage_cents: o.postage == null ? null : o.postage, note: o.note || null,
+      refunded_cards: o.refunded || 0,
     });
   };
   const addr = (name, line1, line2, city, state, zip) => ({ name, line1, line2, city, state, zip });
   addOrder('V-7C21F09A', { placed: 2, hours: 3, status: 'placed', cards: ['sv3pt5-199', 'sv3pt5-25', 'sv3pt5-143'], address: addr('Maya Thompson', '418 SE Alder St', 'Apt 3', 'Portland', 'OR', '97214'), email: 'maya.thompson@example.com', handle: 'mayapulls' });
-  addOrder('V-A40C6E17', { placed: 3, hours: 6, packed: 1, status: 'packed', cards: ['sv1-245', 'swsh7-94', 'sv3pt5-94', 'sv3pt5-133', 'sv3pt5-133'], address: addr('Daniel Okafor', '2207 Ridgewood Ave', null, 'Columbus', 'OH', '43215'), email: 'd.okafor@example.com', handle: 'okafor_tcg', note: 'Asked for a top loader on the Gardevoir.' });
+  addOrder('V-A40C6E17', { placed: 3, hours: 6, packed: 1, status: 'packed', refunded: 2, cards: ['sv1-245', 'swsh7-94', 'sv3pt5-94', 'sv3pt5-133', 'sv3pt5-133'], address: addr('Daniel Okafor', '2207 Ridgewood Ave', null, 'Columbus', 'OH', '43215'), email: 'd.okafor@example.com', handle: 'okafor_tcg', note: 'Asked for a top loader on the Gardevoir.' });
+  addOrder('V-1E6D3A90', { placed: 1, hours: 2, status: 'placed', cards: ['sv3pt5-94', 'sv3pt5-149', 'sv3pt5-4'], address: addr('Lucia Fernandez', '62 Ocean View Dr', null, 'San Diego', 'CA', '92109'), email: 'lucia.f@example.com', handle: 'luciapulls' });
+  addOrder('V-4B9E0C77', { placed: 0, hours: 5, status: 'awaiting_payment', cards: ['sv3pt5-143', 'sv3pt5-150', 'sv3pt5-7'], address: addr('Ben Carter', '19 Willow St', null, 'Burlington', 'VT', '05401'), email: 'ben.carter@example.com', handle: 'bencarter' });
+  addOrder('V-F2D07A6B', { placed: 1, hours: 6, status: 'awaiting_payment', cards: ['sv3pt5-1', 'sv3pt5-25'], address: addr('Ava Patel', '300 Pine Ave', 'Apt 7', 'Denver', 'CO', '80203'), email: 'ava.patel@example.com', handle: null });
   addOrder('V-3E88B1D2', { placed: 0, hours: 20, status: 'placed', test: true, cards: ['sv3pt5-1', 'sv3pt5-7', 'sv3pt5-4'], address: addr('Priya Nair', '77 Harbor Rd', 'Unit 12', 'Stamford', 'CT', '06902'), email: 'priya.nair@example.com', handle: 'priya' });
   addOrder('V-D4B7E210', { placed: 0, hours: 9, status: 'placed', test: true, cards: ['sv3pt5-149', 'sv3pt5-150'], address: addr('Sam O\'Neil', '12 Main St', 'Unit 4', 'Austin', 'TX', '78701'), email: 'sam@example.com', handle: 'samoneil', note: 'Asked for an extra top loader.' });
   addOrder('V-5D19C3B8', { placed: 6, packed: 5, shipped: 2, status: 'shipped', cards: ['sv2-203', 'sv3pt5-25'], address: addr('Elena Ruiz', '930 W Fullerton Ave', null, 'Chicago', 'IL', '60614'), email: 'elena.ruiz@example.com', handle: 'elenar', carrier: 'USPS', tracking: '9400111899223344556677', postage: 485 });
   addOrder('V-91F2E6A0', { placed: 4, packed: 2, shipped: 1, status: 'shipped', cards: ['sv8-238', 'sv6-214'], address: addr('Tom Becker', '15 Larkspur Ln', null, 'Asheville', 'NC', '28803'), email: 'tom.becker@example.com', handle: 'tombecker', carrier: 'UPS', tracking: '1Z999AA10123456784', postage: 1290, note: 'Signature on delivery.' });
   addOrder('V-8F0A1B3C', { placed: 7, packed: 5, shipped: 4, status: 'shipped', cards: ['sv3pt5-205'], address: addr('Hannah Schmidt', '501 E 9th St', 'Apt 2C', 'Brooklyn', 'NY', '11218'), email: 'hannah.s@example.com', handle: 'hschmidt', carrier: 'DHL eCommerce', tracking: 'GM605112270084510370', postage: 610 });
-  addOrder('V-0B7D42C5', { placed: 21, packed: 20, shipped: 19, delivered: 16, status: 'delivered', cards: ['sv3-223', 'swsh12pt5-GG69', 'sv3pt5-143'], address: addr('Grace Liu', '4410 Fremont Ave N', null, 'Seattle', 'WA', '98103'), email: 'grace.liu@example.com', handle: 'graceliu', carrier: 'FedEx', tracking: '771234567890', postage: 1145 });
+  addOrder('V-0B7D42C5', { placed: 21, packed: 20, shipped: 19, delivered: 16, status: 'delivered', cards: ['sv3-223', 'swsh12pt5-GG69', 'sv3pt5-143'], address: addr('Grace Liu', '4410 Fremont Ave N', null, 'Portland', 'OR', '97103'), email: 'grace.liu@example.com', handle: 'graceliu', carrier: 'FedEx', tracking: '771234567890', postage: 1145 });
+  addOrder('V-C3A8E512', { placed: 14, packed: 13, shipped: 12, delivered: 9, status: 'delivered', cards: ['swsh7-94', 'sv3pt5-133'], address: addr('Marcus Reed', '88 Elm St', null, 'Atlanta', 'GA', '30303'), email: 'marcus.reed@example.com', handle: 'mreed', carrier: 'USPS', tracking: '9400111899223355667788', postage: 485 });
   addOrder('V-2C5E8D44', { placed: 45, packed: 44, shipped: 42, delivered: 39, status: 'delivered', user: false, cards: ['sv4pt5-234'], address: { state: 'TX', zip: '78704' }, carrier: 'USPS', tracking: '9400111899223300112233', postage: 485 });
-  addOrder('V-6A3F9E21', { placed: 12, cancelled: 11, status: 'cancelled', test: true, cards: ['sv3pt5-133', 'sv3pt5-94'], address: addr('Noah Kim', '8 Juniper Ct', null, 'Boise', 'ID', '83702'), email: 'noah.kim@example.com', handle: 'noahk' });
+  addOrder('V-6A3F9E21', { placed: 12, cancelled: 11, status: 'cancelled', test: true, cards: ['sv3pt5-133', 'sv3pt5-94'], address: addr('Noah Kim', '8 Juniper Ct', null, 'Salem', 'OR', '97301'), email: 'noah.kim@example.com', handle: 'noahk' });
   orders.find((o) => o.code === 'V-7C21F09A').address_changed_at = new Date(NOW - 3600000).toISOString();
 
   /* Stock and the books, written in the order things happened */
@@ -2402,7 +2496,7 @@ function makeDemo() {
   buy(30, 'sv2-203', 2, 118); buy(30, 'sv8-238', 1, 255); buy(30, 'sv6-214', 2, 210);
   buy(28, 'sv3pt5-25', 40, 0.15); buy(28, 'sv3pt5-133', 30, 0.2); buy(28, 'sv3pt5-143', 12, 0.5); buy(28, 'sv3pt5-94', 10, 0.9);
   buy(28, 'sv3pt5-1', 25, 0.12); buy(28, 'sv3pt5-7', 25, 0.12); buy(28, 'sv3pt5-4', 25, 0.12);
-  buy(25, 'sv1-245', 1, 39); buy(20, 'sv3pt5-205', 2, 51); buy(14, 'sv3pt5-149', 6, 1.4); buy(14, 'sv3pt5-150', 6, 1.25);
+  buy(25, 'sv1-245', 1, 39); buy(25, 'swsh7-94', 3, 7.5); buy(20, 'sv3pt5-205', 2, 51); buy(14, 'sv3pt5-149', 6, 1.4); buy(14, 'sv3pt5-150', 6, 1.25);
   events.push([10, () => stockWrite(at(10), brief(card('sv3pt5-133')), -1, null, 'lost', 'Water damage')]);
   events.push([8, () => stockWrite(at(8), brief(card('sv3pt5-25')), 2, null, 'adjust', 'Recount')]);
   hand(35, 'postage', -870, 'Roll of stamps');
@@ -2415,24 +2509,50 @@ function makeDemo() {
   for (const o of orders) if (!o.test && o.shipped_at) events.push([(NOW - Date.parse(o.shipped_at)) / DAY, () => shipWrite(o, o.shipped_at)]);
   events.sort((x, y) => y[0] - x[0]).forEach((e) => e[1]());
 
-  /* Gem sales */
-  const BUNDLE = { 5: 500, 10: 1020, 25: 2600, 50: 5300, 100: 10800 };
+  /* Payments through Stripe: packs and postage paid by card in the app, and the one gem bundle from before packs were sold in dollars. */
+  const TIER_PRICE = { basic: 1, bronze: 3, silver: 5, gold: 10, diamond: 25, platinum: 50, titanium: 100 };
   const sales = [];
-  const sale = (days, dollars, state, tax, isLive, country) => sales.push({
-    session_id: (isLive === false ? 'cs_test_demo' : 'cs_live_demo') + String(sales.length + 1).padStart(4, '0'), created_at: at(days, 5), dollars, gems: BUNDLE[dollars],
-    amount_total: dollars * 100 + (tax || 0), status: 'paid', livemode: isLive !== false, country: country || 'US', state, tax_cents: tax || 0,
-  });
-  sale(3, 25, 'CA', 0); sale(5, 10, 'OR', 0); sale(9, 50, 'NY', 444); sale(16, 5, 'TX', 0); sale(22, 25, 'WA', 259); sale(33, 25, 'IL', 0);
-  sale(41, 10, 'OH', 0); sale(47, 50, 'NC', 0); sale(58, 100, 'CA', 0); sale(75, 5, 'CT', 0); sale(96, 10, 'FL', 0); sale(130, 25, 'TX', 0);
-  sale(171, 50, 'CA', 0); sale(215, 10, 'GA', 0); sale(64, 25, 'ON', 0, true, 'CA');
-  sale(1, 5, 'CA', 0, false); sale(2, 10, 'CA', 0, false); sale(4, 25, 'CA', 0, false); sale(11, 5, 'CA', 0, false);
-  /* A full refund, an open chargeback (the buyer had spent most of the gems) and a lost one; one test refund. */
-  Object.assign(sales[3], { status: 'refunded', refunded_cents: 500, refunded_at: at(14), refund_gems: 500, refund_short: 0 });
-  Object.assign(sales[4], { status: 'disputed', dispute_id: 'dp_demo1RxYz', dispute_status: 'needs_response', dispute_reason: 'fraudulent', dispute_amount: 2759,
-    dispute_due_by: at(-5), disputed_at: at(2), dispute_clawed_at: at(2), dispute_fee_cents: 1500, dispute_gems: 800, dispute_short: 1800, email: 'd.okafor@example.com' });
-  Object.assign(sales[5], { status: 'disputed', dispute_id: 'dp_demo2QwEr', dispute_status: 'lost', dispute_reason: 'product_not_received', dispute_amount: 2500,
-    disputed_at: at(26), dispute_clawed_at: at(26), dispute_closed_at: at(8), dispute_fee_cents: 1500, dispute_gems: 2600, dispute_short: 0 });
-  Object.assign(sales[sales.length - 3], { status: 'refunded', refunded_cents: 1000, refunded_at: at(1) });
+  const pay = (days, kind, i) => {
+    const list = kind === 'packs' ? TIER_PRICE[i.tier] * 100 * i.packs : kind === 'gems' ? i.dollars * 100 : 500;
+    const g = {
+      session_id: (i.test ? 'pi_test_demo' : 'pi_live_demo') + String(sales.length + 1).padStart(4, '0'), kind, created_at: at(days, 5),
+      tier: i.tier || null, packs: i.packs || null, order_code: i.order || null, gems: kind === 'gems' ? i.dollars * 100 : 0,
+      amount_total: list + (i.tax || 0), status: 'paid', blocked: null, livemode: !i.test, country: i.country || 'US', state: i.state || 'CA', tax_cents: i.tax || 0,
+      opened: i.opened !== false, refunded_cents: 0, voided_cards: 0, sent_cards: 0, email: i.email || null,
+    };
+    sales.push(g);
+    return g;
+  };
+  /* Turned away by the shop's rules, and refunded automatically. */
+  const turnAway = (g, why) => Object.assign(g, { status: 'blocked', blocked: why, opened: false, refunded_cents: g.amount_total, refunded_at: g.created_at });
+  pay(1, 'packs', { tier: 'diamond', packs: 1, state: 'TX', opened: false });
+  turnAway(pay(2, 'packs', { tier: 'gold', packs: 1, state: 'CA' }), 'prepaid');
+  pay(3, 'packs', { tier: 'gold', packs: 5, state: 'CA' });
+  pay(1, 'shipping', { order: 'V-1E6D3A90', state: 'CA' });
+  pay(5, 'packs', { tier: 'silver', packs: 1, state: 'OR' });
+  turnAway(pay(8, 'packs', { tier: 'silver', packs: 1, state: 'NV' }), 'state');
+  pay(9, 'packs', { tier: 'diamond', packs: 1, state: 'NY', tax: 222 });
+  pay(14, 'shipping', { order: 'V-C3A8E512', state: 'GA' });
+  const refunded = pay(16, 'packs', { tier: 'gold', packs: 1, state: 'TX' });
+  const disputed = pay(22, 'packs', { tier: 'diamond', packs: 1, state: 'OH', email: 'd.okafor@example.com' });
+  const lost = pay(33, 'packs', { tier: 'gold', packs: 5, state: 'IL' });
+  pay(41, 'packs', { tier: 'silver', packs: 5, state: 'OH' }); pay(47, 'packs', { tier: 'platinum', packs: 1, state: 'NC' });
+  pay(58, 'packs', { tier: 'titanium', packs: 1, state: 'CA' }); pay(75, 'packs', { tier: 'silver', packs: 1, state: 'CT' });
+  pay(96, 'packs', { tier: 'gold', packs: 1, state: 'FL' }); pay(130, 'packs', { tier: 'diamond', packs: 1, state: 'TX' });
+  pay(171, 'packs', { tier: 'platinum', packs: 1, state: 'CA' }); pay(215, 'packs', { tier: 'gold', packs: 1, state: 'GA' });
+  pay(1, 'packs', { tier: 'silver', packs: 1, test: true }); pay(2, 'packs', { tier: 'gold', packs: 1, test: true, opened: false });
+  pay(4, 'packs', { tier: 'bronze', packs: 5, test: true }); pay(6, 'shipping', { order: 'V-3E88B1D2', test: true });
+  const gemTest = pay(11, 'gems', { dollars: 5, test: true });
+  /* A refund in full (its card taken back), an open chargeback (its two cards were already in an order) and a lost one; the gem test refunded. */
+  Object.assign(refunded, { status: 'refunded', refunded_cents: refunded.amount_total, refunded_at: at(14), voided_cards: 1 });
+  Object.assign(disputed, { status: 'disputed', dispute_id: 'dp_demo1RxYz', dispute_status: 'needs_response', dispute_reason: 'fraudulent', dispute_amount: disputed.amount_total,
+    dispute_due_by: at(-5), disputed_at: at(2), dispute_clawed_at: at(2), dispute_fee_cents: 1500, voided_cards: 0, sent_cards: 2 });
+  Object.assign(lost, { status: 'disputed', dispute_id: 'dp_demo2QwEr', dispute_status: 'lost', dispute_reason: 'product_not_received', dispute_amount: lost.amount_total,
+    disputed_at: at(26), dispute_clawed_at: at(26), dispute_closed_at: at(8), dispute_fee_cents: 1500, voided_cards: 3, sent_cards: 2 });
+  Object.assign(gemTest, { status: 'refunded', refunded_cents: 500, refunded_at: at(10) });
+  /* What a payment kept: nothing after a chargeback, the amount less refunds otherwise (vault_tcg.purchase_kept). */
+  const kept = (g) => (g.status === 'disputed' ? 0 : Math.max(g.amount_total - num(g.refunded_cents), 0));
+  const keptTax = (g) => (g.amount_total > 0 ? Math.round(g.tax_cents * kept(g) / g.amount_total) : 0);
 
   /* Sellers and their codes. Commissions are made up to match: a share of some of the sales above. */
   const HOLD = 30;
@@ -2451,13 +2571,13 @@ function makeDemo() {
   const commissions = [];
   const earn = (code, days, dollars, isLive, status, source) => {
     const c = codes.find((x) => x.code === code), list = dollars * 100;
-    // Pro: what Vault receives after Apple's 15% and an estimated 8% tax. Gems: the discounted price.
+    // Pro: what Vault receives after Apple's 15% and an estimated 8% tax. Packs: the discounted price.
     const sale = source === 'pro' ? Math.floor(list * (1 - 0.15 - 0.08)) : Math.round(list * (1 - c.discount_pct / 100));
-    commissions.push({ code, seller_id: c.seller_id, source: source || 'gems', sub: source === 'pro' ? 'sub-' + code + '-' + Math.round(dollars * 100 + days) : null,
+    commissions.push({ code, seller_id: c.seller_id, source: source || 'packs', sub: source === 'pro' ? 'sub-' + code + '-' + Math.round(dollars * 100 + days) : null,
       at: at(days, 3), list_cents: source === 'pro' ? sale : list, sale_cents: sale, pct: c.commission_pct, cents: Math.floor(sale * c.commission_pct / 100),
       live: isLive !== false, status: status || 'pending', payable_at: at(days - HOLD, 3), payout: null });
   };
-  earn('CUTIE10', 58, 50, true, 'paid'); earn('CUTIE10', 52, 25, true, 'paid'); earn('CUTIESHOW', 50, 10, true, 'paid');
+  earn('CUTIE10', 58, 50, true, 'paid', 'gems'); earn('CUTIE10', 52, 25, true, 'paid'); earn('CUTIESHOW', 50, 10, true, 'paid');
   earn('CUTIE10', 44, 25); earn('CUTIE10', 38, 100); earn('CUTIE10', 35, 10, true, 'void');
   earn('CUTIE10', 12, 25); earn('CUTIE10', 6, 50); earn('CUTIE10', 2, 10, false);
   earn('MAX15', 9, 25); earn('MAX15', 3, 5); earn('MAX15', 1, 10, false);
@@ -2476,6 +2596,7 @@ function makeDemo() {
   const payouts = [{ id: 1, seller_id: 'demo-seller-1', cents: commissions.filter((m) => m.status === 'paid').reduce((n, m) => n + m.cents, 0), method: 'PayPal', note: 'October', at: at(20) }];
   const codeJson = (c) => {
     const ms = commissions.filter((m) => m.code === c.code), real = ms.filter((m) => m.live && m.status !== 'void');
+    // The server's gems_* keys count pack purchases with the gem-era ones.
     const pro = real.filter((m) => m.source === 'pro'), gemsOnly = real.filter((m) => m.source !== 'pro');
     return Object.assign({ apple_offer_code: null, pro_offer: null, removed_at: null }, c, { buyers: Math.min(real.length, c.accounts), purchases: real.length, sales_cents: sum(real, (m) => m.sale_cents),
       discount_cents: sum(gemsOnly, (m) => m.list_cents - m.sale_cents), earned_cents: sum(real, (m) => m.cents), test_purchases: ms.filter((m) => !m.live).length,
@@ -2503,19 +2624,23 @@ function makeDemo() {
     packed_at: o.packed_at, shipped_at: o.shipped_at, delivered_at: o.delivered_at, cancelled_at: o.cancelled_at,
     carrier: o.carrier, tracking: o.tracking, address_changed_at: o.address_changed_at || null, cards: o.cards.slice().sort((x, y) => y.value - x.value),
     value: o.value, count: o.cards.length, postage_cents: o.postage_cents, note: o.note, email: o.email, handle: o.handle,
-    buyer_owes_gems: sum(sales.filter((g) => g.email && g.email === o.email), (g) => num(g.refund_short) + num(g.dispute_short)),
+    buyer_owes_gems: 0,
     buyer_chargebacks: sales.filter((g) => g.email && g.email === o.email && g.status === 'disputed').length,
     buyer_refunds: sales.filter((g) => g.email && g.email === o.email && num(g.refunded_cents) > 0).length,
+    refunded_cards: o.refunded_cards || 0,
   });
   const moneyRows = () => {
     const rows = [];
     for (const g of sales) {
       if (!g.livemode) continue;
-      rows.push({ id: 'sale:' + g.session_id, on_date: dayOf(g.created_at), kind: 'gems', cents: g.amount_total, note: g.gems + ' gems', ref: g.session_id, auto: true });
+      const what = g.kind === 'gems' ? g.gems + ' gems'
+        : g.kind === 'packs' ? g.packs + ' × ' + g.tier[0].toUpperCase() + g.tier.slice(1) + ' pack' + (g.packs > 1 ? 's' : '')
+        : 'Shipping for ' + (g.order_code || 'an order');
+      rows.push({ id: 'sale:' + g.session_id, on_date: dayOf(g.created_at), kind: g.kind, cents: g.amount_total, note: what + (g.status === 'blocked' ? ' (turned away: ' + g.blocked + ')' : ''), ref: g.session_id, auto: true });
       rows.push({ id: 'fee:' + g.session_id, on_date: dayOf(g.created_at), kind: 'stripe_fee', cents: -(Math.round(g.amount_total * 0.029) + 30), note: 'Estimate: 2.9% + 30¢', ref: g.session_id, auto: true });
-      if (g.refunded_at) rows.push({ id: 'refund:' + g.session_id, on_date: dayOf(g.refunded_at), kind: 'gems_refund', cents: -g.refunded_cents, note: 'Refunded to the buyer', ref: g.session_id, auto: true });
-      if (g.dispute_clawed_at) rows.push({ id: 'chargeback:' + g.session_id, on_date: dayOf(g.dispute_clawed_at), kind: 'gems_dispute', cents: -(g.dispute_amount || g.amount_total), note: 'Chargeback', ref: g.session_id, auto: true });
-      if (g.dispute_status === 'won' && g.dispute_closed_at) rows.push({ id: 'dispute-won:' + g.session_id, on_date: dayOf(g.dispute_closed_at), kind: 'gems_dispute', cents: g.dispute_amount || g.amount_total, note: 'Chargeback won', ref: g.session_id, auto: true });
+      if (num(g.refunded_cents) > 0) rows.push({ id: 'refund:' + g.session_id, on_date: dayOf(g.refunded_at), kind: 'gems_refund', cents: -g.refunded_cents, note: g.refunded_cents >= g.amount_total ? 'Refunded in full' : 'Part refunded', ref: g.session_id, auto: true });
+      if (g.dispute_clawed_at) rows.push({ id: 'chargeback:' + g.session_id, on_date: dayOf(g.dispute_clawed_at), kind: 'gems_dispute', cents: -(g.dispute_amount || g.amount_total), note: 'Chargeback (' + (g.dispute_reason || 'no reason given') + ')', ref: g.session_id, auto: true });
+      if (g.dispute_status === 'won' && g.dispute_closed_at) rows.push({ id: 'dispute-won:' + g.session_id, on_date: dayOf(g.dispute_closed_at), kind: 'gems_dispute', cents: g.dispute_amount || g.amount_total, note: 'Dispute won: money returned', ref: g.session_id, auto: true });
       if (g.dispute_fee_cents) rows.push({ id: 'dispute-fee:' + g.session_id, on_date: dayOf(g.disputed_at), kind: 'stripe_fee', cents: -g.dispute_fee_cents, note: 'Dispute fee', ref: g.session_id, auto: true });
     }
     for (const m of money) rows.push({ id: String(m.id), on_date: m.on_date, kind: m.kind, cents: m.cents, note: m.note, ref: m.ref, auto: m.auto });
@@ -2531,17 +2656,26 @@ function makeDemo() {
       const ids = Object.keys(held);
       return {
         live,
-        orders: { placed: count('placed'), packed: count('packed'), shipped: count('shipped'), delivered: count('delivered'), cancelled: count('cancelled'), oldest_open: orders.filter((o) => !o.test && open(o)).map((o) => o.created_at).sort()[0] || null, test_open: orders.filter((o) => o.test && open(o)).length },
+        rules: { blocked_states: ['WA', 'NV', 'ID', 'MI', 'MT'], min_payment_cents: 500, members: 57, turned_away: real.filter((g) => g.status === 'blocked').length },
+        orders: { placed: count('placed'), packed: count('packed'), shipped: count('shipped'), delivered: count('delivered'), cancelled: count('cancelled'), awaiting_payment: count('awaiting_payment'),
+          oldest_open: orders.filter((o) => !o.test && open(o)).map((o) => o.created_at).sort()[0] || null, test_open: orders.filter((o) => o.test && open(o)).length },
+        packs: {
+          sold: sum(real.filter((g) => g.kind === 'packs' && ['paid', 'refunded', 'disputed'].includes(g.status)), (g) => g.packs),
+          unopened: sum(sales.filter((g) => g.kind === 'packs' && g.status === 'paid' && !g.opened), (g) => g.packs), test_runs: 14,
+        },
         gems: Object.assign({}, gems),
         held: { cards: sum(ids, (id) => held[id]), value: r2(sum(ids, (id) => held[id] * (PRICE[id] || 0))) },
         pulled: { cards: 412, value: 6930.55 },
-        sales: { count: real.length, cents: sum(real, (g) => g.amount_total), kept_cents: sum(real, (g) => (g.status === 'disputed' ? 0 : Math.max(g.amount_total - num(g.refunded_cents), 0))), test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
+        sales: { count: real.length, cents: sum(real, (g) => g.amount_total), kept_cents: sum(real, kept),
+          packs_cents: sum(real.filter((g) => g.kind === 'packs'), (g) => g.amount_total), shipping_cents: sum(real.filter((g) => g.kind === 'shipping'), (g) => g.amount_total),
+          test_count: test.length, test_cents: sum(test, (g) => g.amount_total) },
         stock: { units: sum(stock, (m) => m.qty), cards: new Set(stock.map((m) => m.card_id)).size },
         sellers: { count: sellers.filter((x) => x.active).length, owed_cents: sum(sellers, (x) => earnedOf(x.user_id).payable_cents) },
         payments: {
           refunds: real.filter((g) => num(g.refunded_cents) > 0).length, refunded_cents: sum(real, (g) => num(g.refunded_cents)),
           chargebacks: real.filter((g) => g.dispute_clawed_at).length, lost_cents: sum(real.filter((g) => g.dispute_status === 'lost'), (g) => g.dispute_amount || g.amount_total),
-          owed_gems: sum(sales, (g) => num(g.refund_short) + num(g.dispute_short)), test_refunds: test.filter((g) => num(g.refunded_cents) > 0 || g.dispute_id).length,
+          owed_gems: 0, cards_taken_back: sum(real, (g) => g.voided_cards), cards_already_sent: sum(real, (g) => g.sent_cards),
+          test_refunds: test.filter((g) => num(g.refunded_cents) > 0 || g.dispute_id).length,
           open: sales.filter((g) => g.dispute_id && !g.dispute_closed_at).sort((x, y) => (x.dispute_due_by < y.dispute_due_by ? -1 : 1))
             .map((g) => ({ id: g.dispute_id, status: g.dispute_status, reason: g.dispute_reason, amount: g.dispute_amount || g.amount_total, due_by: g.dispute_due_by || null, at: g.disputed_at, livemode: g.livemode, email: g.email || null })),
         },
@@ -2629,7 +2763,7 @@ function makeDemo() {
       if (c && c.removed_at) return { ok: false, reason: 'removed' };
       if (!c) {
         isNew = true;
-        c = { code: k, seller_id: null, owner_name: k, active: true, created_at: new Date().toISOString(), commission_pct: 10, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 0, accounts: 0, in_window: 0, gifts: 0 };
+        c = { code: k, seller_id: null, owner_name: k, active: true, created_at: new Date().toISOString(), commission_pct: 10, discount_pct: 10, gift_gems: 0, window_days: 30, signups: 0, accounts: 0, in_window: 0, gifts: 0 };
         codes.push(c);
       }
       if ('seller_id' in d) { c.seller_id = owner ? owner.user_id : null; if (owner) c.owner_name = owner.name; }
@@ -2683,11 +2817,9 @@ function makeDemo() {
         Object.assign(o, { status: 'packed', shipped_at: null, carrier: null, tracking: null, postage_cents: null });
       } else if (act === 'back' && o.status === 'packed') {
         o.status = 'placed'; o.packed_at = null;
-      } else if (act === 'cancel' && open(o)) {
-        if (o.user) {
-          for (const p of o.cards) held[p.card.id] = (held[p.card.id] || 0) + 1;
-          gems.outstanding += o.fee;
-        }
+      } else if (act === 'cancel' && (open(o) || o.status === 'awaiting_payment')) {
+        // The cards go back to the buyer's vault. Postage paid by card is refunded by hand in Stripe, not here.
+        if (o.user) for (const p of o.cards) held[p.card.id] = (held[p.card.id] || 0) + 1;
         o.status = 'cancelled'; o.cancelled_at = now;
       } else if (act === 'note') {
         o.note = String(d.note == null ? '' : d.note).trim().slice(0, 500) || null;
@@ -2755,17 +2887,17 @@ function makeDemo() {
     vault_shop_tax(a) {
       const year = a.p_year || new Date().getFullYear();
       const yearOf = (iso) => new Date(iso).getUTCFullYear(), quarterOf = (iso) => Math.floor(new Date(iso).getUTCMonth() / 3) + 1;
-      const paid = sales.filter((g) => g.livemode && yearOf(g.created_at) === year);
+      const paid = sales.filter((g) => g.livemode && yearOf(g.created_at) === year && kept(g) > 0);
       const sent = orders.filter((o) => !o.test && (o.status === 'shipped' || o.status === 'delivered') && yearOf(o.shipped_at) === year);
       const group = (list, keyOf, make) => { const m = new Map(); for (const x of list) { const k = keyOf(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return [...m].map(([k, v]) => make(k, v)); };
       const totals = byKind(moneyRows().filter((r) => +r.on_date.slice(0, 4) === year));
-      totals.tax_collected = sum(paid, (g) => g.tax_cents);
+      totals.tax_collected = sum(paid, keptTax);
       totals.cost_of_cards_shipped = Math.round(sum(stock.filter((m) => m.reason === 'shipped' && m.unit_cost != null && yearOf(m.at) === year), (m) => -m.qty * m.unit_cost) * 100);
       return {
         year,
-        sales_by_state: group(paid, (g) => (g.country === 'US' ? String(g.state || '').toUpperCase() : g.country) || 'Unknown', (state, v) => ({ state, count: v.length, cents: sum(v, (g) => g.amount_total), tax_cents: sum(v, (g) => g.tax_cents) })).sort((x, y) => y.cents - x.cents),
-        shipped_by_state: group(sent, (o) => String((o.address || {}).state || 'Unknown').toUpperCase(), (state, v) => ({ state, orders: v.length, cards: sum(v, (o) => o.cards.length), value_cents: Math.round(sum(v, (o) => o.value) * 100), shipping_gems: sum(v, (o) => o.fee) })).sort((x, y) => y.value_cents - x.value_cents),
-        quarters: [1, 2, 3, 4].map((q) => ({ quarter: q, sales_cents: sum(paid.filter((g) => quarterOf(g.created_at) === q), (g) => g.amount_total), tax_cents: sum(paid.filter((g) => quarterOf(g.created_at) === q), (g) => g.tax_cents), shipped_value_cents: Math.round(sum(sent.filter((o) => quarterOf(o.shipped_at) === q), (o) => o.value) * 100) })),
+        sales_by_state: group(paid, (g) => (g.country === 'US' ? String(g.state || '').toUpperCase() || 'Unknown' : 'Outside US: ' + g.country), (state, v) => ({ state, count: v.length, cents: sum(v, kept), tax_cents: sum(v, keptTax) })).sort((x, y) => y.cents - x.cents),
+        shipped_by_state: group(sent, (o) => String((o.address || {}).state || 'Unknown').toUpperCase(), (state, v) => ({ state, orders: v.length, cards: sum(v, (o) => o.cards.length), value_cents: Math.round(sum(v, (o) => o.value) * 100), shipping_cents: sum(v, (o) => o.fee), shipping_gems: sum(v, (o) => o.fee) })).sort((x, y) => y.value_cents - x.value_cents),
+        quarters: [1, 2, 3, 4].map((q) => ({ quarter: q, sales_cents: sum(paid.filter((g) => quarterOf(g.created_at) === q), kept), tax_cents: sum(paid.filter((g) => quarterOf(g.created_at) === q), keptTax), shipped_value_cents: Math.round(sum(sent.filter((o) => quarterOf(o.shipped_at) === q), (o) => o.value) * 100) })),
         totals,
       };
     },
