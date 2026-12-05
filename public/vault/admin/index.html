@@ -164,6 +164,20 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 72px; }
 .disputes-list .sub { display: block; }
 .buyer-flag { color: var(--down); }
 .acts .push { margin-left: auto; }
+/* Market */
+.mk-orders { display: grid; gap: 12px; }
+.mk-order.mk-hot { border-color: var(--down-line); }
+.mk-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.mk-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 20px; }
+.mk-cols .facts { overflow-wrap: anywhere; }
+.mk-flag { margin-top: 12px; padding: 10px 12px; border-radius: var(--r-sm); border: 1px solid var(--down-line); background: var(--down-soft); font-size: 13px; }
+.mk-flag p { margin: 4px 0 0; color: var(--soft); }
+.mk-flag.done { border-color: var(--line2); background: transparent; color: var(--muted); }
+.mk-order .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mk-reports { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mk-reports li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; }
+.mk-reports .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mk-photos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .tile.hot { border-color: #2C5A50; }
 .tile-label { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -392,6 +406,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <button type="button" class="tab" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1">Money</button>
       <button type="button" class="tab" role="tab" id="tab-taxes" aria-controls="panel-taxes" aria-selected="false" tabindex="-1">Taxes</button>
       <button type="button" class="tab" role="tab" id="tab-sellers" aria-controls="panel-sellers" aria-selected="false" tabindex="-1">Sellers</button>
+      <button type="button" class="tab" role="tab" id="tab-market" aria-controls="panel-market" aria-selected="false" tabindex="-1">Market<span class="count" id="market-count" hidden></span></button>
     </div>
   </div>
 
@@ -587,6 +602,25 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
         </form>
       </div>
     </section>
+
+    <section id="panel-market" class="tabpanel" role="tabpanel" aria-labelledby="tab-market" hidden>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="Which marketplace orders to show" id="market-show">
+          <button type="button" data-show="attention" aria-pressed="true">Needs you</button>
+          <button type="button" data-show="open" aria-pressed="false">Open</button>
+          <button type="button" data-show="done" aria-pressed="false">Done</button>
+          <button type="button" data-show="all" aria-pressed="false">All</button>
+        </div>
+        <div class="end">
+          <label class="sr" for="market-year">Year for money and states</label>
+          <select id="market-year"></select>
+          <button type="button" class="btn" id="market-export">Download states (CSV)</button>
+          <button type="button" class="btn" id="market-refresh">Refresh</button>
+        </div>
+      </div>
+      <div id="market-body"></div>
+      <p class="note">Card sales between members. Buyers pay Vault; the seller is paid (a Stripe transfer) when the buyer taps Got it, or 10 days after shipping tracked (14 by envelope), unless the buyer reports a problem. Deciding a problem here either lets the payout go or refunds the buyer in full; the money moves within 10 minutes. Partial refunds, and refunds after a payout, are done in Stripe.</p>
+    </section>
   </main>
 </div>
 
@@ -650,7 +684,7 @@ const STOCK_REASONS = {
   adjust_down: { reason: 'adjust', sign: -1 }, lost: { reason: 'lost', sign: -1 },
 };
 const EMPTY_ORDERS = { open: 'No orders waiting.', unpaid: 'No orders waiting for the buyer to pay postage.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
-const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers'];
+const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers', 'market'];
 const PAYOUT_METHODS = ['PayPal', 'Venmo', 'Zelle', 'Bank transfer', 'Check', 'Other'];
 const CODE_RE = /^[A-Za-z0-9]{3,24}$/;
 /* Looks a word from the server up in one of the fixed lists above, and nothing else. */
@@ -1015,6 +1049,7 @@ const S = {
   tax: { st: slot(), year: new Date().getFullYear() },
   // open: the one small form showing in the list: { type: 'code' | 'payout' | 'seller', seller, code }.
   sellers: { st: slot(), open: null },
+  market: { st: slot(), show: 'attention', year: new Date().getFullYear() },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -1070,7 +1105,7 @@ function autoRefresh() {
   }
 }
 function resetData() {
-  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st, S.sellers.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st, S.sellers.st, S.market.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
   S.sellers.open = null;
   $('synced').textContent = '';
   $('seller-email').value = $('seller-name').value = '';
@@ -1085,7 +1120,8 @@ function resetData() {
   for (const id of ['stock-qty', 'stock-cost', 'stock-note', 'entry-amount', 'entry-note']) $(id).value = '';
   $('mode-pill').hidden = true;
   $('orders-count').hidden = true;
-  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax(); renderSellers();
+  $('market-count').hidden = true;
+  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax(); renderSellers(); renderMarket();
 }
 
 /* ---- Overview ---- */
@@ -1126,9 +1162,8 @@ function renderOverview() {
     return;
   }
   setLive(!!d.live);
-  const o = d.orders || {}, g = d.gems || {}, held = d.held || {}, pulled = d.pulled || {}, sales = d.sales || {}, stock = d.stock || {};
-  const packs = d.packs || null, rules = d.rules || null;
-  const waiting = num(o.placed) + num(o.packed), unpaid = num(o.awaiting_payment);
+  const o = d.orders || {}, g = d.gems || {}, sales = d.sales || {}, stock = d.stock || {};
+  const waiting = num(o.placed) + num(o.packed);
   const count = $('orders-count');
   count.hidden = waiting === 0;
   count.textContent = fmtInt(waiting);
@@ -1137,53 +1172,21 @@ function renderOverview() {
   // Older servers send gem sales only: then every real payment counts as a gem sale.
   const split = sales.packs_cents != null || sales.shipping_cents != null;
   const gemCents = split ? Math.max(num(sales.cents) - num(sales.packs_cents) - num(sales.shipping_cents), 0) : num(sales.cents);
-  const blocked = rules && Array.isArray(rules.blocked_states) ? rules.blocked_states.map((x) => String(x)).filter(Boolean) : [];
   box.append(h('div', { class: 'tiles' },
     tile('Orders waiting', fmtInt(waiting),
       (waiting ? [fmtInt(o.placed) + ' to pack, ' + fmtInt(o.packed) + ' packed and ready to ship.', o.oldest_open ? 'The oldest has waited ' + age(o.oldest_open) + '.' : null] : ['Nothing to pack or ship.'])
         .concat(num(o.test_open) ? [plural(o.test_open, 'test order') + ' open, not counted here. Tick Show test orders under Orders to see them.'] : []),
       { hot: waiting > 0, action: ['Open orders', () => selectTab('orders')] }),
-    o.awaiting_payment != null
-      ? tile('Waiting for postage', fmtInt(unpaid),
-          [unpaid ? 'Orders under $50 of cards whose buyer hasn’t paid the postage by card yet. Nothing to pack until they do.' : 'No orders waiting for the buyer to pay postage.',
-           'An unpaid order is cancelled after a day, and its cards go back to the buyer’s vault.'],
-          { action: unpaid ? ['See them', () => showOrders('unpaid')] : null })
-      : null,
     tile('On the way', fmtInt(o.shipped), ['Shipped and not yet marked delivered.']),
     tile('Delivered', fmtInt(o.delivered), [plural(o.cancelled, 'order') + ' cancelled.']),
-    split
-      ? tile('Pack sales, real money', fmtCents(sales.packs_cents),
-          ['Packs bought by card in the app.',
-           sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? 'Of ' + fmtCents(sales.cents) + ' in payments, ' + fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null],
-          { rows: gemCents > 0 ? [['Gem sales from before', fmtCents(gemCents)]] : null })
-      : tile('Sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.',
-          sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null]),
-    split
-      ? tile('Postage paid by buyers', fmtCents(sales.shipping_cents), ['The $5 postage buyers pay by card on orders under $50 of cards. Real money only.'])
-      : null,
-    packs
-      ? tile('Packs sold', fmtInt(packs.sold),
-          [plural(packs.unopened, 'pack') + ' paid for and not opened yet (test payments included).',
-           num(packs.test_runs) ? plural(packs.test_runs, 'free test opening') + ' by developer accounts, not counted.' : null])
-      : null,
+    tile('Sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.',
+        sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null],
+      { rows: split ? [['Packs (closed)', fmtCents(sales.packs_cents)], ['Postage on pack orders', fmtCents(sales.shipping_cents)], gemCents > 0 ? ['Gems (closed)', fmtCents(gemCents)] : null].filter(Boolean) : null }),
     tile('Test payments', fmtCents(sales.test_cents), [plural(sales.test_count, 'test payment') + '. Not real money.']),
-    rules
-      ? tile('Shop rules', fmtInt(rules.members),
-          [(num(rules.members) === 1 ? 'Member has' : 'Members have') + ' joined with a date of birth (18 or older) and the state they live in.',
-           rules.block_prepaid === false ? null : 'Packs paid with a prepaid card are refunded automatically.'],
-          { hot: num(rules.turned_away) > 0, rows: [
-            ['Blocked states', blocked.length ? blocked.join(', ') : 'None'],
-            ['Smallest payment', fmtCents(rules.min_payment_cents)],
-            ['Payments turned away and refunded', fmtInt(rules.turned_away)],
-          ] })
-      : null,
     num(g.outstanding) > 0
       ? tile('Old gem balances', fmtGems(g.outstanding),
           ['Left in accounts from before packs were sold in dollars. Gems can’t be bought or spent any more.'])
       : null,
-    tile('Cards customers are holding', fmtInt(held.cards),
-      ['Worth ' + fmtDollars(held.value) + '. Pulled and kept: they can still ship them.'],
-      { rows: [['Cards pulled, all time', fmtInt(pulled.cards)], ['Their value', fmtDollars(pulled.value)]] }),
     tile('Stock on hand', fmtInt(stock.units), [plural(stock.cards, 'different card') + ' in the stock list.'], { action: ['Open stock', () => selectTab('stock')] }),
     tile('Owed to sellers', fmtCents((d.sellers || {}).owed_cents), [plural((d.sellers || {}).count, 'active seller') + '. Commissions past the hold, ready to pay.'],
       { hot: num((d.sellers || {}).owed_cents) > 0, action: ['Open sellers', () => selectTab('sellers')] }),
@@ -2365,8 +2368,251 @@ async function submitSeller(ev) {
   });
 }
 
+/* ---- Market: card sales between members, paid out to sellers through Stripe Connect ---- */
+const MK = S.market;
+const loadMarket = () => load(MK.st, () => rpc('vault_market_admin', { p_show: MK.show, p_year: MK.year }), renderMarket);
+const MSTATUS = { paid: 'To ship', shipped: 'On the way', delivered: 'Buyer has it', released: 'Paid out', cancelled: 'Cancelled', refunded: 'Refunded' };
+const ATTN_TEXT = { problem: 'Problem reported', dispute: 'Chargeback', late: 'Ships late', payout_failed: 'Payout failing', refund_failed: 'Refund failing', seller_not_payable: 'Seller can’t be paid yet' };
+const PROBLEM_TEXT = { not_arrived: 'It didn’t arrive', not_as_listed: 'Not as described', damaged: 'Arrived damaged', wrong_card: 'Wrong card', fake: 'Looks fake', other: 'Something else' };
+const CANCEL_TEXT = { expired: 'Checkout expired', not_shipped: 'Not shipped within 4 days', seller: 'The seller cancelled', sold: 'Someone else paid first', amount: 'Payment didn’t match', chargeback: 'Chargeback', vault: 'Refunded by Vault' };
+const REPORT_TEXT = { fake: 'Fake', wrong_card: 'Wrong card', photos: 'Photos aren’t this card', condition: 'Condition is wrong', offensive: 'Offensive', scam: 'Scam', other: 'Other' };
+const MSELLER_TEXT = { onboarding: 'Setting up', active: 'Can be paid', restricted: 'Stripe needs details', paused: 'Paused', banned: 'Banned' };
+const MREFUSE = { not_found: 'That wasn’t found.', status: 'That order has moved on since. The list is refreshed.', dispute: 'There’s a chargeback on this order, so Stripe decides that money.' };
+
+const mCard = (c) => { c = c || {}; return { name: c.name, set_name: c.setName, number: c.number, image_small: c.image }; };
+const mWho = (p) => (p && (p.handle ? '@' + p.handle : p.email)) || 'Deleted account';
+const mCond = (o) => (o.grader ? o.grader + ' ' + (o.grade || '') : o.condition || '');
+const photoUrl = (path) => SB_URL + '/storage/v1/object/public/listing-photos/' + String(path).split('/').map(encodeURIComponent).join('/');
+/* A fixed-address link: Stripe's Dashboard, or a listing photo. */
+function extLink(url, text, cls) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  if (cls) a.className = cls;
+  a.textContent = text;
+  return a;
+}
+const stripeLink = (path, id, live) => (id ? extLink('https://dashboard.stripe.com/' + (live ? '' : 'test/') + path + '/' + encodeURIComponent(id), id, 'mono') : null);
+const facts = (rows) => h('dl', { class: 'facts' }, rows.filter((r) => r && r[1] != null && r[1] !== '').map(([k, v]) => [h('dt', null, k), h('dd', null, v)]));
+
+function renderMarket() {
+  const st = MK.st, d = st.data, box = clear($('market-body'));
+  busy('market', st.loading);
+  for (const b of document.querySelectorAll('#market-show button')) b.setAttribute('aria-pressed', b.dataset.show === MK.show ? 'true' : 'false');
+  if (st.error) box.append(errorBox(st.error, loadMarket));
+  if (!d) {
+    if (st.loading) box.append(loadingBox('Loading the marketplace'));
+    return;
+  }
+  const c = d.counts || {}, m = d.money || {}, set = d.settings || {};
+  const need = num(c.problems) + num(c.disputes) + num(c.failing);
+  const badge = $('market-count');
+  badge.hidden = !need;
+  badge.textContent = need ? String(need) : '';
+
+  box.append(h('p', { class: 'hint lead', role: 'status' },
+    (set.live ? 'Real money (Stripe live mode). ' : 'Stripe test mode: no real money moves. ') +
+    (set.open ? 'Open to every member 18 or older in the US.' : 'Only developers can buy and sell until the marketplace opens.')));
+  box.append(h('div', { class: 'tiles' },
+    tile('To ship', fmtInt(c.to_ship), [plural(c.on_the_way, 'parcel') + ' on the way.'], { hot: num(c.to_ship) > 0 }),
+    tile('Needs you', fmtInt(need), [plural(c.problems, 'problem') + ' reported, ' + plural(c.disputes, 'chargeback') + ', ' + fmtInt(c.failing) + ' failing.'], { hot: need > 0 }),
+    tile('Waiting for payout', fmtInt(c.awaiting_payout), ['Shipped, seller not paid yet.']),
+    tile('Listings', fmtInt(c.listings), [plural(c.sellers, 'seller') + ' can be paid.', plural(c.reports, 'open report') + '.'], { hot: num(c.reports) > 0 })));
+
+  const feesOnPaidOut = num(m.fees_cents) + num(m.processing_cents);
+  const net = num(m.kept_cents) - num(m.absorbed_cents) - num(m.lost_cents);
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Money in ' + d.year)));
+  box.append(h('div', { class: 'tiles' },
+    tile('Sales', fmtCents(m.sales_cents), [plural(m.orders, 'order') + ' paid by card.', num(m.test_orders) ? plural(m.test_orders, 'test order') + ', not counted.' : null],
+      { rows: [['Refunded', fmtCents(m.refunded_cents)], ['Held now (not paid out)', fmtCents(m.held_cents)], ['Paid to sellers', fmtCents(m.paid_to_sellers_cents)]] }),
+    tile('Vault kept', fmtCents(net), ['On orders paid out, after Stripe’s fees. Chargeback fees are in Stripe.'],
+      { rows: [['8% fee', fmtCents(m.fees_cents)], ['Processing charged to sellers', fmtCents(m.processing_cents)],
+        ['Stripe’s fees on those', '−' + fmtCents(feesOnPaidOut - num(m.kept_cents))], ['Stripe’s fees on refunds', '−' + fmtCents(m.absorbed_cents)], ['Lost to chargebacks', '−' + fmtCents(m.lost_cents)]] })));
+
+  const orders = Array.isArray(d.orders) ? d.orders : [];
+  box.append(h('div', { class: 'head' }, h('h2', null, { attention: 'Needs you', open: 'Open orders', done: 'Finished orders', all: 'All orders' }[MK.show] || 'Orders')));
+  if (!orders.length) box.append(emptyBox(MK.show === 'attention' ? 'Nothing needs you right now.' : 'No orders here.'));
+  else box.append(h('div', { class: 'mk-orders' }, orders.map(marketOrderCard)));
+
+  const reports = Array.isArray(d.reports) ? d.reports : [];
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Reports')));
+  if (!reports.length) box.append(emptyBox('No reports.'));
+  else box.append(h('ul', { class: 'mk-reports' }, reports.map(reportItem)));
+
+  const sellers = Array.isArray(d.sellers) ? d.sellers : [];
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Sellers')));
+  if (!sellers.length) box.append(emptyBox('Nobody has set up payouts yet.'));
+  else box.append(table([
+    { label: 'Seller', main: true, cell: (s) => h('div', null, h('span', { class: 'strong' }, mWho(s)), s.live ? null : tag('Test', 'test'), s.email && s.handle ? h('span', { class: 'sub' }, s.email) : null) },
+    { label: 'Payouts', cell: (s) => h('div', null, own(MSELLER_TEXT, s.status) || s.status, s.requirements && num(s.requirements.due) ? h('span', { class: 'sub' }, plural(s.requirements.due, 'thing') + ' Stripe needs') : null) },
+    { label: 'Listings', num: true, cell: (s) => fmtInt(s.listings) },
+    { label: 'Sales', num: true, cell: (s) => fmtInt(s.sales) },
+    { label: 'Open orders', num: true, cell: (s) => fmtInt(s.open_orders) },
+    { label: 'Problems', num: true, cell: (s) => fmtInt(s.problems) },
+    { label: 'Reports', num: true, cell: (s) => fmtInt(s.reports) },
+    { label: 'Stripe account', cell: (s) => stripeLink('connect/accounts', s.account, s.live) },
+    { label: 'Actions', act: true, cell: (s) => h('div', { class: 'acts' },
+      s.status === 'paused' || s.status === 'banned'
+        ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketSeller(s, 'unpause', ev.currentTarget) }, 'Unpause')
+        : [h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketSeller(s, 'pause', ev.currentTarget) }, 'Pause'),
+           h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => marketSeller(s, 'ban', ev.currentTarget) }, 'Ban')]) },
+  ], sellers, { caption: 'Marketplace sellers' }));
+
+  const states = Array.isArray(d.states) ? d.states : [];
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Sales by state, ' + d.year)));
+  box.append(h('p', { class: 'hint' }, 'Where cards were sent, real money only, less refunds. States make marketplaces collect sales tax once their sales (and sometimes order count) pass a threshold, often $100,000 or 200 orders a year.'));
+  if (!states.length) box.append(emptyBox('No real sales yet this year.'));
+  else box.append(table([
+    { label: 'State', main: true, cell: (r) => h('span', { class: 'strong' }, r.state) },
+    { label: 'Orders', num: true, cell: (r) => fmtInt(r.orders) },
+    { label: 'Sales', num: true, cell: (r) => fmtCents(r.sales_cents) },
+  ], states, { caption: 'Marketplace sales by state' }));
+}
+
+function marketOrderCard(o) {
+  const p = o.problem, dsp = o.dispute, addr = o.address || {}, attn = Array.isArray(o.attention) ? o.attention : [];
+  const openProblem = p && !p.resolved_at && ['paid', 'shipped', 'delivered'].includes(o.status);
+  const canRelease = ['shipped', 'delivered'].includes(o.status) && !o.transfer && (!dsp || ['won', 'warning_closed'].includes(dsp.status));
+  const canRefund = ['paid', 'shipped', 'delivered'].includes(o.status) && !o.transfer && !dsp;
+  const failing = attn.includes('payout_failed') || attn.includes('refund_failed');
+  const seller = o.seller || {}, buyer = o.buyer || {};
+  return h('article', { class: 'panel mk-order' + (attn.length ? ' mk-hot' : ''), 'aria-label': 'Order ' + o.code },
+    h('div', { class: 'mk-top' },
+      cardCell(mCard(o.card), [o.live ? null : tag('Test', 'test'), attn.map((a) => tag(own(ATTN_TEXT, a) || a, 'bad'))]),
+      h('span', { class: 'status' }, own(MSTATUS, o.status) || o.status)),
+    h('div', { class: 'mk-cols' },
+      facts([
+        ['Order', h('span', { class: 'mono' }, o.code)],
+        ['Card', [mCond(o), o.cert ? ' · cert ' + o.cert : '', o.card && o.card.finish ? ' · ' + o.card.finish : ''].join('')],
+        ['Photos', (o.photos || []).length ? h('span', { class: 'mk-photos' }, (o.photos || []).map((ph, i) => extLink(photoUrl(ph), i === 0 ? 'Front' : i === 1 ? 'Back' : 'Photo ' + (i + 1)))) : null],
+        ['Buyer', [mWho(buyer), buyer.email && buyer.handle ? ' · ' + buyer.email : ''].join('')],
+        ['Seller', [mWho(seller), seller.email && seller.handle ? ' · ' + seller.email : '', seller.payable ? '' : ' · payouts not set up'].join('')],
+        ['Ships to', addr.name ? [addr.name, addr.line1, addr.line2, [addr.city, addr.state, addr.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null],
+      ]),
+      facts([
+        ['Paid', fmtCents(o.total_cents) + ' (' + fmtCents(o.price_cents) + ' + ' + fmtCents(o.ship_cents) + ' ' + (o.ship_method === 'tracked' ? 'tracked' : 'envelope') + ')'],
+        ['Seller gets', fmtCents(o.seller_cents) + ' (8% fee ' + fmtCents(o.fee_cents) + ', processing ' + fmtCents(o.stripe_fee_cents) + ')'],
+        ['Paid on', fmtDateTime(o.paid_at)],
+        [o.shipped_at ? 'Shipped' : 'Ship by', o.shipped_at ? fmtDateTime(o.shipped_at) : fmtDateTime(o.ship_by)],
+        ['Tracking', o.shipped_at ? h('span', null, (o.carrier ? o.carrier + ' ' : ''), trackingNode(o.carrier, o.tracking)) : null],
+        ['Buyer got it', fmtDateTime(o.delivered_at)],
+        [o.released_at ? 'Paid out' : 'Pays out', o.released_at ? fmtDateTime(o.released_at) : o.release_at && !o.cancelled_at ? fmtDateTime(o.release_at) : null],
+        ['Cancelled', o.cancelled_at ? fmtDateTime(o.cancelled_at) + ' · ' + (own(CANCEL_TEXT, o.cancel_reason) || o.cancel_reason || '') : null],
+        ['Refunded', num(o.refunded_cents) ? fmtCents(o.refunded_cents) + (o.refunded_at ? ' · ' + fmtDateTime(o.refunded_at) : '') : null],
+        ['Payment', stripeLink('payments', o.payment_intent, o.live)],
+        ['Transfer', o.transfer ? stripeLink('connect/transfers', o.transfer, o.live) : null],
+      ])),
+    p ? h('div', { class: 'mk-flag' + (openProblem ? '' : ' done') },
+      h('strong', null, (openProblem ? 'Buyer reported: ' : 'Report decided: ') + (own(PROBLEM_TEXT, p.reason) || p.reason)),
+      h('span', { class: 'sub' }, fmtDateTime(p.at) + (p.resolved_at ? ' · ' + (p.outcome === 'refund' ? 'buyer refunded' : 'seller paid') + ' ' + fmtDate(p.resolved_at) : '')),
+      p.note ? h('p', null, '“' + p.note + '”') : null) : null,
+    dsp ? h('div', { class: 'mk-flag' + (dsp.closed_at ? ' done' : '') },
+      h('strong', null, 'Chargeback: ' + String(dsp.reason || 'no reason given').replace(/_/g, ' ') + ' · ' + String(dsp.status || '').replace(/_/g, ' ')),
+      h('p', null, fmtCents(dsp.amount) + ' since ' + fmtDate(dsp.at) + '. Answer it in Stripe. If it’s lost after the seller was paid, their payout is taken back automatically.')) : null,
+    failing ? h('div', { class: 'mk-flag' },
+      h('strong', null, attn.includes('payout_failed') ? 'Stripe refused the payout ' + plural(o.release_tries, 'time') : 'Stripe refused the refund ' + plural(o.refund_tries, 'time')),
+      h('p', null, o.release_error || o.refund_error || '')) : null,
+    attn.includes('seller_not_payable') ? h('p', { class: 'hint' }, 'The payout is due, but the seller hasn’t finished setting up payouts with Stripe (or is paused). It goes out once they have.') : null,
+    canRelease || canRefund || failing ? h('div', { class: 'acts' },
+      canRelease ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketOrderAct(o, 'release', ev.currentTarget) }, openProblem ? 'Side with the seller: pay them' : 'Pay the seller now') : null,
+      canRefund ? h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => marketOrderAct(o, 'refund', ev.currentTarget) }, openProblem ? 'Side with the buyer: refund in full' : 'Refund the buyer in full') : null,
+      failing ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketOrderAct(o, 'retry', ev.currentTarget) }, 'Try again') : null) : null);
+}
+
+async function marketOrderAct(o, action, btn) {
+  const back = fmtCents(num(o.total_cents) - num(o.refunded_cents));
+  const open = o.problem && !o.problem.resolved_at;
+  const text = {
+    release: {
+      title: 'Pay ' + mWho(o.seller) + ' ' + fmtCents(o.seller_cents) + '?',
+      body: (open ? 'This closes the buyer’s report in the seller’s favour. ' : '') + 'The payout for ' + o.code + ' goes out at the next run, within 10 minutes' +
+        ((o.seller || {}).payable ? '.' : ', once their Stripe payouts are set up.') + ' It can’t be taken back from here.',
+      ok: 'Pay seller',
+    },
+    refund: {
+      title: 'Refund ' + back + ' to ' + mWho(o.buyer) + '?',
+      body: 'Order ' + o.code + ' is cancelled and the buyer gets ' + back + ' back in full within 10 minutes. The seller isn’t paid. Stripe keeps its fee, so Vault pays it. This can’t be undone.',
+      ok: 'Refund in full', danger: true,
+    },
+    retry: { title: 'Try ' + o.code + ' again?', body: 'Stripe refused this before. It’s tried again at the next run, within 10 minutes. Check the error first: it may need fixing in Stripe.', ok: 'Try again' },
+  }[action];
+  if (!(await confirmBox(text))) return;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_market_admin_order', { p_code: o.code, p_action: action });
+      if (r && r.ok) toast(action === 'refund' ? 'Refund on its way.' : action === 'release' ? 'Payout on its way.' : 'It will be tried again.');
+      else toast(own(MREFUSE, r && r.reason) || 'That didn’t work.', true);
+      await loadMarket();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
+async function marketSeller(s, action, btn) {
+  const name = mWho(s);
+  const text = {
+    pause: { title: 'Pause ' + name + '?', body: 'Their listings stop showing, and they can’t list or be paid until you unpause them. Orders already paid stay as they are, for you to decide.', ok: 'Pause' },
+    ban: { title: 'Ban ' + name + '?', body: 'Their listings are taken down for good, and they can’t sell or be paid. Orders already paid stay for you to decide (refund the buyers here). You can unpause them later, but their listings stay down.', ok: 'Ban', danger: true },
+    unpause: { title: 'Unpause ' + name + '?', body: 'They can list again, and be paid once Stripe says their account is good.', ok: 'Unpause' },
+  }[action];
+  if (!(await confirmBox(text))) return;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_market_admin_seller', { p_user: s.id, p_live: !!s.live, p_action: action });
+      if (r && r.ok) toast(name + (action === 'unpause' ? ' unpaused.' : action === 'ban' ? ' banned.' : ' paused.'));
+      else toast(own(MREFUSE, r && r.reason) || 'That didn’t work.', true);
+      await loadMarket();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
+function reportItem(r) {
+  const l = r.listing || {}, card = l.card || {};
+  const isOpen = r.status === 'open';
+  return h('li', { class: 'panel' },
+    h('div', null,
+      cardCell({ name: l.name || card.name || 'Listing gone', set_name: card.setName, number: card.number, image_small: card.image },
+        [tag(own(REPORT_TEXT, r.reason) || r.reason, isOpen ? 'bad' : ''), isOpen ? null : tag(r.status === 'actioned' ? 'Taken down' : 'Dismissed', '')]),
+      h('span', { class: 'sub' }, [l.price_cents != null ? fmtCents(l.price_cents) : '', l.grader ? l.grader + ' ' + (l.grade || '') : l.condition || '', 'listing ' + (l.status || 'gone')].filter(Boolean).join(' · ')),
+      h('span', { class: 'sub' }, 'Seller ' + mWho(r.seller) + ' · reported by ' + (r.reporter ? '@' + r.reporter : 'a member') + ', ' + age(r.created_at) + ' ago'),
+      r.note ? h('p', { class: 'sub' }, '“' + r.note + '”') : null,
+      l.photo ? h('span', { class: 'mk-photos' }, extLink(photoUrl(l.photo), 'See the photo')) : null),
+    isOpen ? h('div', { class: 'acts' },
+      l.status === 'active' || l.status === 'reserved' ? h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => marketReport(r, 'remove', ev.currentTarget) }, 'Take listing down') : null,
+      h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketReport(r, 'dismiss', ev.currentTarget) }, 'Dismiss')) : null);
+}
+
+async function marketReport(r, action, btn) {
+  if (action === 'remove') {
+    const ok = await confirmBox({ title: 'Take this listing down?', body: 'It stops showing at once, and every open report on it is closed. The seller can list the card again.', ok: 'Take down', danger: true });
+    if (!ok) return;
+  }
+  await during(btn, async () => {
+    try {
+      const res = await rpc('vault_market_admin_report', { p_id: r.id, p_action: action });
+      if (res && res.ok) toast(action === 'remove' ? 'Listing taken down.' : 'Report dismissed.');
+      else toast(own(MREFUSE, res && res.reason) || 'That didn’t work.', true);
+      await loadMarket();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
+function exportMarketStates() {
+  const d = MK.st.data;
+  if (!d) { toast('Nothing loaded yet.', true); return; }
+  const rows = [['Vault marketplace sales by state (where cards were sent), ' + d.year + ', real money, less refunds'], ['State', 'Orders', 'Sales (USD)']];
+  for (const r of d.states || []) rows.push([r.state, num(r.orders), amount(r.sales_cents)]);
+  download('vault-market-states-' + d.year + '.csv', toCsv(rows));
+}
+
 /* ---- Tabs ---- */
-const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); } };
+const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket };
 function selectTab(name, focus) {
   if (!TABS.includes(name)) name = 'overview';
   S.tab = name;
@@ -2902,6 +3148,102 @@ function makeDemo() {
       };
     },
   };
+  // The marketplace: a few card sales between made-up members.
+  const mkCard = (id, finish) => { const c = card(id); return { game: 'pokemon', id: c.id, name: c.name, setName: c.set_name, number: c.number, image: c.image_small, finish }; };
+  const mkPerson = (handle, email, payable) => ({ id: 'u-' + handle, handle, email, status: payable ? 'active' : 'onboarding', payable });
+  const mkSale = (o) => {
+    const fee = Math.round(o.price * 0.08), proc = Math.round(o.total * 0.029) + 30;
+    return Object.assign({ live: true, grader: null, grade: null, cert: null, photos: ['demo/front.jpg', 'demo/back.jpg'], refunded_cents: 0, transfer_reversed_cents: 0,
+      fee_cents: fee, stripe_fee_cents: proc, stripe_fee_actual_cents: proc, seller_cents: o.price + o.ship - fee - proc, price_cents: o.price, ship_cents: o.ship, total_cents: o.total,
+      payment_intent: 'pi_demo_' + o.code.slice(2), charge: 'ch_demo', transfer: null, release_error: null, release_tries: 0, refund_error: null, refund_tries: 0,
+      problem: null, dispute: null, attention: [] }, o);
+  };
+  const ana = mkPerson('ana_pulls', 'ana@example.com', true), ben = mkPerson('benslabs', 'ben@example.com', true), cy = mkPerson('cy_cards', 'cy@example.com', false);
+  const buyerA = { id: 'u-b1', handle: 'mintcondition', email: 'mint@example.com' }, buyerB = { id: 'u-b2', handle: null, email: 'jordan@example.com' };
+  const addrM = (name, city, state, zip) => ({ name, line1: '12 Demo St', line2: null, city, state, zip });
+  const mk = {
+    orders: [
+      mkSale({ code: 'M-7Q2KD9XA', status: 'shipped', card: mkCard('sv3pt5-205'), condition: 'NM', ship_method: 'tracked', price: 6200, ship: 500, total: 6700, buyer: buyerA, seller: ana,
+        address: addrM('Sam Rivera', 'Austin', 'TX', '78701'), paid_at: at(9), ship_by: at(5), shipped_at: at(8), carrier: 'USPS', tracking: '9400111899223344556677', release_at: at(-2),
+        problem: { reason: 'not_arrived', note: 'Tracking hasn’t moved in a week.', at: at(1), resolved_at: null, outcome: null }, attention: ['problem'] }),
+      mkSale({ code: 'M-3HFJ8W2C', status: 'paid', card: mkCard('sv3pt5-94'), condition: 'LP', ship_method: 'envelope', price: 450, ship: 150, total: 600, buyer: buyerB, seller: cy,
+        address: addrM('Jordan Lee', 'Portland', 'OR', '97201'), paid_at: at(3, 20), ship_by: at(0, -4), attention: ['late'] }),
+      mkSale({ code: 'M-9ZC4T6PN', status: 'delivered', card: mkCard('swsh7-215'), condition: null, grader: 'PSA', grade: '10', cert: '81234567', ship_method: 'tracked', price: 148000, ship: 500, total: 148500,
+        buyer: buyerA, seller: ben, address: addrM('Sam Rivera', 'Austin', 'TX', '78701'), paid_at: at(6), ship_by: at(2), shipped_at: at(5), carrier: 'UPS', tracking: '1Z999AA10123456784',
+        delivered_at: at(1), release_at: at(1), release_error: 'Your account has insufficient funds available.', release_tries: 6, attention: ['payout_failed'] }),
+      mkSale({ code: 'M-5LM2R8QE', status: 'released', card: mkCard('sv3pt5-199'), condition: 'NM', ship_method: 'tracked', price: 11000, ship: 500, total: 11500, buyer: buyerB, seller: ana,
+        address: addrM('Jordan Lee', 'Portland', 'OR', '97201'), paid_at: at(20), ship_by: at(16), shipped_at: at(19), carrier: 'USPS', tracking: '9400111899229988776655',
+        delivered_at: at(15), release_at: at(15), released_at: at(15), transfer: 'tr_demo_5LM2' }),
+    ],
+    reports: [
+      { id: 1, status: 'open', reason: 'photos', note: 'Same photos as an eBay listing.', created_at: at(0, 5), reporter: 'mintcondition', seller: { id: cy.id, email: cy.email, handle: cy.handle },
+        listing: { id: 'l-1', name: 'Charizard ex', status: 'active', price_cents: 15800, condition: 'NM', grader: null, grade: null, photo: 'demo/front.jpg', card: mkCard('sv4pt5-234') } },
+    ],
+    sellers: [ana, ben, cy].map((p, i) => ({ id: p.id, live: true, status: p.status, transfers: p.payable ? 'active' : 'pending', requirements: p.payable ? { due: 0 } : { due: 2 },
+      account: 'acct_demo' + i, created_at: at(40 - i * 10), email: p.email, handle: p.handle, listings: 3 + i, sales: 2 - (i === 2 ? 1 : 0), open_orders: 1, problems: i === 0 ? 1 : 0, reports: i === 2 ? 1 : 0 })),
+  };
+  const mkAttention = (o) => {
+    const a = [];
+    if (o.problem && !o.problem.resolved_at && ['paid', 'shipped', 'delivered'].includes(o.status)) a.push('problem');
+    if (o.status === 'paid' && new Date(o.ship_by) - NOW < DAY) a.push('late');
+    if (o.release_error && !o.transfer && ['shipped', 'delivered'].includes(o.status)) a.push('payout_failed');
+    return a;
+  };
+  api.vault_market_admin = ({ p_show, p_year }) => {
+    const year = p_year || new Date(NOW).getFullYear();
+    for (const o of mk.orders) o.attention = mkAttention(o);
+    const show = p_show || 'attention';
+    const list = mk.orders.filter((o) => show === 'all' || (show === 'open' ? ['paid', 'shipped', 'delivered'].includes(o.status)
+      : show === 'done' ? ['released', 'refunded', 'cancelled'].includes(o.status) : o.attention.length > 0));
+    const inYear = mk.orders.filter((o) => new Date(o.paid_at).getFullYear() === year);
+    const out = inYear.filter((o) => o.transfer);
+    const byState = {};
+    for (const o of inYear) if (o.status !== 'refunded') { const s = o.address.state; byState[s] = byState[s] || { state: s, orders: 0, sales_cents: 0 }; byState[s].orders++; byState[s].sales_cents += o.total_cents - o.refunded_cents; }
+    return {
+      settings: { live: false, open: false }, year,
+      counts: { to_ship: mk.orders.filter((o) => o.status === 'paid').length, on_the_way: mk.orders.filter((o) => o.status === 'shipped').length,
+        awaiting_payout: mk.orders.filter((o) => ['shipped', 'delivered'].includes(o.status) && !o.transfer).length,
+        problems: mk.orders.filter((o) => o.attention.includes('problem')).length, disputes: 0, failing: mk.orders.filter((o) => o.attention.includes('payout_failed')).length,
+        listings: 9, reports: mk.reports.filter((r) => r.status === 'open').length, sellers: mk.sellers.filter((s) => s.status === 'active').length },
+      money: { orders: inYear.length, sales_cents: sum(inYear, (o) => o.total_cents), refunded_cents: sum(inYear, (o) => o.refunded_cents),
+        held_cents: sum(inYear.filter((o) => ['paid', 'shipped', 'delivered'].includes(o.status)), (o) => o.total_cents - o.refunded_cents),
+        paid_to_sellers_cents: sum(out, (o) => o.seller_cents), fees_cents: sum(out, (o) => o.fee_cents), processing_cents: sum(out, (o) => o.stripe_fee_cents),
+        stripe_fees_cents: sum(inYear, (o) => o.stripe_fee_actual_cents || 0), kept_cents: sum(out, (o) => o.fee_cents), absorbed_cents: 0, lost_cents: 0, test_orders: 0 },
+      states: Object.values(byState).sort((x, y) => y.sales_cents - x.sales_cents),
+      orders: list, sellers: mk.sellers, reports: mk.reports,
+    };
+  };
+  api.vault_market_admin_order = ({ p_code, p_action }) => {
+    const o = mk.orders.find((x) => x.code === p_code);
+    if (!o) return { ok: false, reason: 'not_found' };
+    if (p_action === 'release') {
+      if (!['shipped', 'delivered'].includes(o.status) || o.transfer) return { ok: false, reason: 'status' };
+      if (o.problem && !o.problem.resolved_at) Object.assign(o.problem, { resolved_at: new Date().toISOString(), outcome: 'release' });
+      Object.assign(o, { status: 'released', transfer: 'tr_demo_' + o.code.slice(2), released_at: new Date().toISOString(), release_error: null });
+    } else if (p_action === 'refund') {
+      if (!['paid', 'shipped', 'delivered'].includes(o.status) || o.transfer) return { ok: false, reason: 'status' };
+      if (o.problem && !o.problem.resolved_at) Object.assign(o.problem, { resolved_at: new Date().toISOString(), outcome: 'refund' });
+      Object.assign(o, { status: 'refunded', cancel_reason: 'vault', cancelled_at: new Date().toISOString(), refunded_cents: o.total_cents, refunded_at: new Date().toISOString() });
+    } else if (p_action === 'retry') {
+      Object.assign(o, { release_error: null, release_tries: 0, refund_error: null, refund_tries: 0 });
+    }
+    return { ok: true };
+  };
+  api.vault_market_admin_seller = ({ p_user, p_action }) => {
+    const s = mk.sellers.find((x) => x.id === p_user);
+    if (!s) return { ok: false, reason: 'not_found' };
+    s.status = p_action === 'pause' ? 'paused' : p_action === 'ban' ? 'banned' : s.transfers === 'active' ? 'active' : 'onboarding';
+    if (p_action === 'ban') s.listings = 0;
+    return { ok: true, status: s.status };
+  };
+  api.vault_market_admin_report = ({ p_id, p_action }) => {
+    const r = mk.reports.find((x) => x.id === p_id);
+    if (!r) return { ok: false, reason: 'not_found' };
+    r.status = p_action === 'remove' ? 'actioned' : 'dismissed';
+    if (p_action === 'remove' && r.listing) r.listing.status = 'removed';
+    return { ok: true };
+  };
+
   return (fn, args) => new Promise((resolve, reject) => {
     setTimeout(() => {
       try {
@@ -3021,6 +3363,17 @@ function init() {
   /* Sellers */
   $('seller-form').addEventListener('submit', submitSeller);
   wireAccounts();
+
+  /* Market */
+  for (const b of document.querySelectorAll('#market-show button')) {
+    b.addEventListener('click', () => { if (MK.show === b.dataset.show) return; MK.show = b.dataset.show; MK.st.data = null; loadMarket(); });
+  }
+  const mYears = $('market-year');
+  for (let y = MK.year; y >= 2026; y--) mYears.append(h('option', { value: String(y) }, String(y)));
+  mYears.value = String(MK.year);
+  mYears.addEventListener('change', () => { MK.year = parseInt(mYears.value, 10); loadMarket(); });
+  $('market-export').addEventListener('click', exportMarketStates);
+  $('market-refresh').addEventListener('click', loadMarket);
 
   /* The sticky panels sit under the header, however tall it is */
   const top = $('top');
