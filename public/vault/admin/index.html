@@ -1133,7 +1133,11 @@ async function showMfa() {
       mfaFactor = r.data.id;
       $('mfa-title').textContent = 'Set up two-step sign-in';
       const qr = String(r.data.totp.qr_code || '');
-      if (qr.startsWith('data:image/svg+xml')) { $('mfa-qr').src = qr; $('mfa-qr').hidden = false; }
+      // The server sends the QR as raw SVG; older versions sent a data link. An <img> never runs scripts inside SVG.
+      let qrSrc = '';
+      if (qr.startsWith('data:image/svg+xml')) qrSrc = qr;
+      else if (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(qr)) qrSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.trim());
+      if (qrSrc) { $('mfa-qr').src = qrSrc; $('mfa-qr').hidden = false; }
       $('mfa-secret').textContent = String(r.data.totp.secret || '');
       $('mfa-setup').hidden = false;
     }
