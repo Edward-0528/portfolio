@@ -26,11 +26,12 @@ export const CORE_PLUS = {
 
 export const COSMIC = {
   commits: '79',
-  tests: '840+',
+  tests: '1,250+',
   levels: '500',
   googlePlay: 'https://play.google.com/store/apps/details?id=com.cosmiccuties.cosmic_cuties',
-  /** Leave empty until the App Store listing is live; the site then shows an "in review" note instead of a link. */
   appStore: 'https://apps.apple.com/us/app/cosmic-cuties-match-3-puzzle/id6818844800',
+  /** Store version shown on the case study; both stores carry the same build. */
+  version: '1.1',
 }
 
 export const CROSS_MY_WORDS = {
@@ -46,8 +47,8 @@ export const POP_POP = {
   live: 'https://ladle.netlify.app',
 }
 
-/** Automated tests across Core+ (525) and Cosmic Cuties (840+). */
-export const TOTAL_TESTS = '1,365+'
+/** Automated tests across Core+ (525) and Cosmic Cuties (1,250+). */
+export const TOTAL_TESTS = '1,775+'
 
 /** App Store reviews of Core+, summarized (titles are the reviewers' own). */
 export const REVIEWS = [

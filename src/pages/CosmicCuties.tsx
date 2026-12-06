@@ -115,6 +115,13 @@ export function CosmicCuties() {
               </li>
             ))}
           </ul>
+          <p className="eyebrow mt-10">Since launch</p>
+          <p className="mt-4 text-[17px] leading-relaxed">
+            Version {COSMIC.version} is live on both the App Store and Google Play, with a whole new look: a starry
+            night sky, a porcelain board and all 24 cuties redrawn. The next update is already in testing: a rebuilt
+            map, in-game HUD, shop and reward dialogs, settings and how-to-play guide, each one in testers' hands on
+            TestFlight the day it merged.
+          </p>
         </div>
       </section>
 
@@ -234,7 +241,7 @@ export function CosmicCuties() {
           <div className="brut shadow-hard rounded-2xl bg-white p-6">
             <h3 className="font-semibold">Delivery</h3>
             <p className="mt-2 text-[15px] text-muted">
-              GitHub Actions runs analysis and 840+ tests on every push and pull request. Codemagic signs and ships main
+              GitHub Actions runs analysis and {COSMIC.tests} tests on every push and pull request. Codemagic signs and ships main
               to TestFlight automatically.
             </p>
           </div>
