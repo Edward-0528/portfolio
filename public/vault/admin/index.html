@@ -98,6 +98,8 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; m
 .auth-card h1 { margin: 20px 0 16px; }
 .auth-card .btn { width: 100%; margin-top: 4px; }
 .auth-card p.muted { margin-bottom: 14px; overflow-wrap: anywhere; }
+.mfa-qr { display: block; margin: 0 auto 12px; background: #fff; border-radius: 8px; padding: 8px; }
+.mfa-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; margin: 4px 0 14px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .mark { width: 32px; height: 32px; flex: none; border-radius: 9px; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 16px; }
 .brand-text { min-width: 0; line-height: 1.25; }
@@ -174,10 +176,21 @@ main { max-width: 1280px; margin: 0 auto; padding: 16px 16px 72px; }
 .mk-flag p { margin: 4px 0 0; color: var(--soft); }
 .mk-flag.done { border-color: var(--line2); background: transparent; color: var(--muted); }
 .mk-order .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mk-buy .facts { align-content: start; }
+.mk-buy .inline-form h3 { margin-bottom: 4px; }
 .mk-reports { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .mk-reports li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 16px; }
 .mk-reports .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .mk-photos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; }
+.mk-items { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+.mk-items li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding-top: 6px; border-top: 1px solid var(--line); }
+.mk-items .mk-photos { margin-top: 0; }
+.mk-apps { display: grid; gap: 12px; }
+.mk-app-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px 12px; }
+.mk-app-top > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.mk-app .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.mk-app blockquote { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--line2); color: var(--soft); font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
+#decline .field { margin-top: 12px; margin-bottom: 0; }
 .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .tile.hot { border-color: #2C5A50; }
 .tile-label { font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -376,6 +389,30 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
   </form>
 </section>
 
+<section id="view-mfa" class="auth" hidden>
+  <form id="mfa-form" class="auth-card" novalidate>
+    <div class="brand">
+      <span class="mark" aria-hidden="true">V</span>
+      <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Shop admin</span></span>
+    </div>
+    <h1 id="mfa-title">Enter your sign-in code</h1>
+    <p id="mfa-msg" class="form-msg" role="alert" hidden></p>
+    <div id="mfa-setup" hidden>
+      <p class="muted">The shop needs a code from an authenticator app (like Google Authenticator or 1Password), as well as your password. Scan this with the app:</p>
+      <img id="mfa-qr" class="mfa-qr" alt="QR code for your authenticator app" width="180" height="180" hidden>
+      <p class="hint">Can't scan? Type this key into the app instead:</p>
+      <p id="mfa-secret" class="mfa-secret"></p>
+    </div>
+    <p id="mfa-ready" class="muted" hidden>Open your authenticator app and enter the 6-digit code for Vault admin.</p>
+    <div class="field">
+      <label for="mfa-code">6-digit code</label>
+      <input id="mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    </div>
+    <button type="submit" class="btn primary" id="mfa-btn">Continue</button>
+    <button type="button" class="btn" id="mfa-signout">Sign out</button>
+  </form>
+</section>
+
 <section id="view-denied" class="auth" hidden>
   <div class="auth-card">
     <div class="brand">
@@ -407,6 +444,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <button type="button" class="tab" role="tab" id="tab-taxes" aria-controls="panel-taxes" aria-selected="false" tabindex="-1">Taxes</button>
       <button type="button" class="tab" role="tab" id="tab-sellers" aria-controls="panel-sellers" aria-selected="false" tabindex="-1">Sellers</button>
       <button type="button" class="tab" role="tab" id="tab-market" aria-controls="panel-market" aria-selected="false" tabindex="-1">Market<span class="count" id="market-count" hidden></span></button>
+      <button type="button" class="tab" role="tab" id="tab-packs" aria-controls="panel-packs" aria-selected="false" tabindex="-1">Packs<span class="count" id="packs-count" hidden></span></button>
     </div>
   </div>
 
@@ -619,7 +657,17 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
         </div>
       </div>
       <div id="market-body"></div>
-      <p class="note">Card sales between members. Buyers pay Vault; the seller is paid (a Stripe transfer) when the buyer taps Got it, or 10 days after shipping tracked (14 by envelope), unless the buyer reports a problem. Deciding a problem here either lets the payout go or refunds the buyer in full; the money moves within 10 minutes. Partial refunds, and refunds after a payout, are done in Stripe.</p>
+      <p class="note">Only approved sellers can list: members apply in the app, and you approve or decline them here (or let everyone who applies through). Card sales between members. One payment can hold cards from several sellers; each seller’s cards are their own order. Buyers pay Vault; the seller is paid (a Stripe transfer) when the buyer taps Got it, or 10 days after shipping tracked (14 by envelope), unless the buyer reports a problem. Deciding a problem here either lets the payout go or refunds the buyer in full; the money moves within 10 minutes. Partial refunds, and refunds after a payout, are done in Stripe.</p>
+    </section>
+
+    <section id="panel-packs" class="tabpanel" role="tabpanel" aria-labelledby="tab-packs" hidden>
+      <div class="bar">
+        <div class="end">
+          <button type="button" class="btn" id="packs-refresh">Refresh</button>
+        </div>
+      </div>
+      <div id="packs-body"></div>
+      <p class="note">A buyer pays for a pack and one card is picked for them at random from the pack’s list, once, when the payment arrives. You then buy that card from a card shop and have it mailed straight to the buyer, within two working days. If no shop can supply it, swap it for another card from the same list with the same list price or higher, or refund the buyer. Nothing here moves money except Refund.</p>
     </section>
   </main>
 </div>
@@ -630,6 +678,29 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
   <div class="dialog-actions">
     <button type="button" class="btn" id="confirm-no">Cancel</button>
     <button type="button" class="btn primary" id="confirm-yes">OK</button>
+  </div>
+</dialog>
+
+<dialog id="decline" aria-labelledby="decline-title" aria-describedby="decline-body">
+  <h2 id="decline-title"></h2>
+  <p id="decline-body"></p>
+  <div class="field">
+    <label for="decline-reason">What to tell them (optional, they see this)</label>
+    <textarea id="decline-reason" maxlength="300" placeholder="For example: add a link to where you sell now, so we can see your feedback."></textarea>
+  </div>
+  <div class="field">
+    <label for="decline-days">They can apply again</label>
+    <select id="decline-days">
+      <option value="0">Right away</option>
+      <option value="14" selected>In 14 days</option>
+      <option value="30">In 30 days</option>
+      <option value="90">In 90 days</option>
+      <option value="365">In a year</option>
+    </select>
+  </div>
+  <div class="dialog-actions">
+    <button type="button" class="btn" id="decline-no">Cancel</button>
+    <button type="button" class="btn danger-solid" id="decline-yes">Decline</button>
   </div>
 </dialog>
 
@@ -684,7 +755,7 @@ const STOCK_REASONS = {
   adjust_down: { reason: 'adjust', sign: -1 }, lost: { reason: 'lost', sign: -1 },
 };
 const EMPTY_ORDERS = { open: 'No orders waiting.', unpaid: 'No orders waiting for the buyer to pay postage.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
-const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers', 'market'];
+const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers', 'market', 'packs'];
 const PAYOUT_METHODS = ['PayPal', 'Venmo', 'Zelle', 'Bank transfer', 'Check', 'Other'];
 const CODE_RE = /^[A-Za-z0-9]{3,24}$/;
 /* Looks a word from the server up in one of the fixed lists above, and nothing else. */
@@ -918,13 +989,15 @@ const store = {
   clear() { try { localStorage.removeItem(STORE_KEY); } catch (_) { /* nothing was stored */ } },
 };
 
-async function post(path, body, token, signal) {
+function post(path, body, token, signal) { return request('POST', path, body, token, signal); }
+async function request(method, path, body, token, signal) {
   if (DEMO) throw new AppError('Demo mode does not use the network.');
   const headers = { apikey: SB_KEY, 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
   let res;
   try {
-    res = await fetch(SB_URL + path, { method: 'POST', headers, body: JSON.stringify(body == null ? {} : body), signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const sent = method === 'GET' ? undefined : JSON.stringify(body == null ? {} : body);
+    res = await fetch(SB_URL + path, { method, headers, body: sent, signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
   } catch (e) {
     if (e && e.name === 'AbortError') throw e;
     throw new AppError("Can't reach the server. Check the connection and try again.", { network: true });
@@ -1000,6 +1073,10 @@ async function rpc(fn, args, signal) {
     showDenied();
     throw new AppError('not available', { handled: true });
   }
+  if (message === 'two-step sign-in needed') {
+    showMfa();
+    throw new AppError(message, { handled: true });
+  }
   if (r.status === 401 || message === 'not signed in') {
     endSession('Your session ended. Sign in again.');
     throw new AppError('Signed out', { handled: true });
@@ -1009,7 +1086,93 @@ async function rpc(fn, args, signal) {
 
 /* ---- Which screen ---- */
 function show(view) {
-  for (const v of ['signin', 'denied', 'app']) $('view-' + v).hidden = v !== view;
+  for (const v of ['signin', 'mfa', 'denied', 'app']) $('view-' + v).hidden = v !== view;
+}
+
+/* ---- Two-step sign-in: the server asks for it on every admin call (vault_tcg.shop_guard). ---- */
+/* Which step a token passed: 'aal2' after the code. Only to pick a screen; the server checks it for real. */
+function tokenAal(token) {
+  try {
+    const part = String(token).split('.')[1] || '';
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')));
+    return typeof claims.aal === 'string' ? claims.aal : '';
+  } catch (_) { return ''; }
+}
+let mfaFactor = null;     // the authenticator factor this browser is answering for
+let mfaLoading = false;
+async function showMfa() {
+  if (!$('view-mfa').hidden || mfaLoading || !session) return;
+  closeSlip();
+  if ($('confirm').open) $('confirm').close();
+  mfaFactor = null;
+  formMsg('mfa-msg', '');
+  $('mfa-code').value = '';
+  $('mfa-setup').hidden = true;
+  $('mfa-ready').hidden = true;
+  $('mfa-qr').hidden = true;
+  $('mfa-secret').textContent = '';
+  show('mfa');
+  mfaLoading = true;
+  try {
+    let u = await request('GET', '/auth/v1/user', null, session.access_token);
+    if (u.status === 401) { await mustRefresh(); u = await request('GET', '/auth/v1/user', null, session.access_token); }
+    if (!u.ok) throw new AppError(authMessage(u, 'Can’t check your account. Try again.'));
+    const factors = u.data && Array.isArray(u.data.factors) ? u.data.factors : [];
+    const ready = factors.find((f) => f && f.factor_type === 'totp' && f.status === 'verified');
+    if (ready) {
+      mfaFactor = ready.id;
+      $('mfa-title').textContent = 'Enter your sign-in code';
+      $('mfa-ready').hidden = false;
+    } else {
+      // First time: set up an authenticator. A setup that was started and never finished is cleared first.
+      for (const f of factors) {
+        if (f && f.factor_type === 'totp' && f.status !== 'verified') await request('DELETE', '/auth/v1/factors/' + encodeURIComponent(f.id), null, session.access_token);
+      }
+      const r = await post('/auth/v1/factors', { factor_type: 'totp', friendly_name: 'Vault admin ' + ymd(new Date()), issuer: 'Vault admin' }, session.access_token);
+      if (!r.ok || !r.data || !r.data.id || !r.data.totp) throw new AppError(authMessage(r, 'Two-step sign-in couldn’t be set up. Try again.'));
+      mfaFactor = r.data.id;
+      $('mfa-title').textContent = 'Set up two-step sign-in';
+      const qr = String(r.data.totp.qr_code || '');
+      if (qr.startsWith('data:image/svg+xml')) { $('mfa-qr').src = qr; $('mfa-qr').hidden = false; }
+      $('mfa-secret').textContent = String(r.data.totp.secret || '');
+      $('mfa-setup').hidden = false;
+    }
+    $('mfa-code').focus();
+  } catch (e) {
+    if (!(e && e.handled)) formMsg('mfa-msg', (e && e.message) || 'Something went wrong. Try again.');
+  } finally {
+    mfaLoading = false;
+  }
+}
+async function submitMfa(ev) {
+  ev.preventDefault();
+  const code = $('mfa-code').value.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return formMsg('mfa-msg', 'Enter the 6-digit code from your authenticator app.');
+  if (!mfaFactor || !session) return formMsg('mfa-msg', 'Sign out and sign in again.');
+  formMsg('mfa-msg', '');
+  const btn = $('mfa-btn');
+  await during(btn, async () => {
+    btn.textContent = 'Checking';
+    try {
+      const id = encodeURIComponent(mfaFactor);
+      const c = await post('/auth/v1/factors/' + id + '/challenge', {}, session.access_token);
+      if (!c.ok || !c.data || !c.data.id) throw new AppError(authMessage(c, 'That didn’t work. Try again.'));
+      const r = await post('/auth/v1/factors/' + id + '/verify', { challenge_id: c.data.id, code }, session.access_token);
+      if (!r.ok || !r.data || !r.data.access_token || !r.data.refresh_token) {
+        const d = r.data || {};
+        if (d.error_code === 'mfa_verification_failed' || /invalid totp/i.test(String(d.msg || d.message || ''))) {
+          throw new AppError('That code didn’t work. Use the newest one, and check the time on your phone is set automatically.');
+        }
+        throw new AppError(authMessage(r, 'That didn’t work. Try again.'));
+      }
+      $('mfa-code').value = '';
+      setSession(r.data);
+      startApp();
+    } catch (e) {
+      if (!(e && e.handled)) formMsg('mfa-msg', (e && e.message) || 'That didn’t work. Try again.');
+    }
+    btn.textContent = 'Continue';
+  });
 }
 function showDenied() {
   closeSlip();
@@ -1049,7 +1212,10 @@ const S = {
   tax: { st: slot(), year: new Date().getFullYear() },
   // open: the one small form showing in the list: { type: 'code' | 'payout' | 'seller', seller, code }.
   sellers: { st: slot(), open: null },
-  market: { st: slot(), show: 'attention', year: new Date().getFullYear() },
+  market: { st: slot(), show: 'attention', year: new Date().getFullYear(), buy: null },
+  // form: the one small form showing: { code, kind: 'bought' | 'swap' | 'refund' | 'shipped' } or { kind: 'settings' }.
+  // said: a refusal to show beside the switch or one pack's Rebuild list: { at, text }.
+  packs: { st: slot(), form: null, said: null },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -1105,8 +1271,10 @@ function autoRefresh() {
   }
 }
 function resetData() {
-  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st, S.sellers.st, S.market.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  for (const st of [S.overview, S.orders.st, S.stock.st, S.money.st, S.tax.st, S.sellers.st, S.market.st, S.packs.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
   S.sellers.open = null;
+  S.market.buy = null;
+  S.packs.form = S.packs.said = null;
   $('synced').textContent = '';
   $('seller-email').value = $('seller-name').value = '';
   S.live = null;
@@ -1121,7 +1289,8 @@ function resetData() {
   $('mode-pill').hidden = true;
   $('orders-count').hidden = true;
   $('market-count').hidden = true;
-  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax(); renderSellers(); renderMarket();
+  $('packs-count').hidden = true;
+  renderOverview(); renderOrders(); renderStock(); renderMoney(); renderTax(); renderSellers(); renderMarket(); renderPacks();
 }
 
 /* ---- Overview ---- */
@@ -2370,9 +2539,15 @@ async function submitSeller(ev) {
 
 /* ---- Market: card sales between members, paid out to sellers through Stripe Connect ---- */
 const MK = S.market;
-const loadMarket = () => load(MK.st, () => rpc('vault_market_admin', { p_show: MK.show, p_year: MK.year }), renderMarket);
+const loadMarket = () => load(MK.st, async () => {
+  const [d, buy] = await Promise.all([rpc('vault_market_admin', { p_show: MK.show, p_year: MK.year }), rpc('vault_buy_admin', {})]);
+  return Object.assign(d || {}, { buy });
+}, renderMarket);
 const MSTATUS = { paid: 'To ship', shipped: 'On the way', delivered: 'Buyer has it', released: 'Paid out', cancelled: 'Cancelled', refunded: 'Refunded' };
-const ATTN_TEXT = { problem: 'Problem reported', dispute: 'Chargeback', late: 'Ships late', payout_failed: 'Payout failing', refund_failed: 'Refund failing', seller_not_payable: 'Seller can’t be paid yet' };
+const ATTN_TEXT = { problem: 'Problem reported', dispute: 'Chargeback', late: 'Ships late', payout_failed: 'Payout failing', refund_failed: 'Refund failing', seller_not_payable: 'Seller can’t be paid yet', unmatched_refund: 'Refund to check' };
+const APP_STATUS = { pending: 'Waiting for you', approved: 'Approved', declined: 'Declined' };
+const VOLUME_TEXT = { few: 'Under 20 cards', some: '20 to 100 cards', many: 'More than 100 cards' };
+const GAME_TEXT = { pokemon: 'Pokémon', onepiece: 'One Piece', yugioh: 'Yu-Gi-Oh!', mtg: 'Magic', riftbound: 'Riftbound', lorcana: 'Lorcana', dbsfw: 'Dragon Ball Fusion World', pokemonjp: 'Pokémon Japan', digimon: 'Digimon', gundam: 'Gundam', swu: 'Star Wars: Unlimited', fab: 'Flesh and Blood', unionarena: 'Union Arena', dbsmasters: 'Dragon Ball Masters', weiss: 'Weiss Schwarz', vanguard: 'Cardfight!! Vanguard', grandarchive: 'Grand Archive', sorcery: 'Sorcery', shadowverse: 'Shadowverse: Evolve', fftcg: 'Final Fantasy', battlespirits: 'Battle Spirits Saga', metazoo: 'MetaZoo', alphaclash: 'Alpha Clash', swdestiny: 'Star Wars: Destiny', mlp: 'My Little Pony', dbz: 'Dragon Ball Z' };
 const PROBLEM_TEXT = { not_arrived: 'It didn’t arrive', not_as_listed: 'Not as described', damaged: 'Arrived damaged', wrong_card: 'Wrong card', fake: 'Looks fake', other: 'Something else' };
 const CANCEL_TEXT = { expired: 'Checkout expired', not_shipped: 'Not shipped within 4 days', seller: 'The seller cancelled', sold: 'Someone else paid first', amount: 'Payment didn’t match', chargeback: 'Chargeback', vault: 'Refunded by Vault' };
 const REPORT_TEXT = { fake: 'Fake', wrong_card: 'Wrong card', photos: 'Photos aren’t this card', condition: 'Condition is wrong', offensive: 'Offensive', scam: 'Scam', other: 'Other' };
@@ -2382,7 +2557,9 @@ const MREFUSE = { not_found: 'That wasn’t found.', status: 'That order has mov
 const mCard = (c) => { c = c || {}; return { name: c.name, set_name: c.setName, number: c.number, image_small: c.image }; };
 const mWho = (p) => (p && (p.handle ? '@' + p.handle : p.email)) || 'Deleted account';
 const mCond = (o) => (o.grader ? o.grader + ' ' + (o.grade || '') : o.condition || '');
-const photoUrl = (path) => SB_URL + '/storage/v1/object/public/listing-photos/' + String(path).split('/').map(encodeURIComponent).join('/');
+const photoUrl = (path) => SB_URL + '/storage/v1/object/public/vault-listings/' + String(path).split('/').map(encodeURIComponent).join('/');
+const photoLinks = (photos) => ((photos || []).length ? h('span', { class: 'mk-photos' }, photos.map((ph, i) => extLink(photoUrl(ph), i === 0 ? 'Front' : i === 1 ? 'Back' : 'Photo ' + (i + 1)))) : null);
+const orderItems = (o) => (Array.isArray(o.items) && o.items.length ? o.items : [{ card: o.card, condition: o.condition, grader: o.grader, grade: o.grade, cert: o.cert, photos: o.photos, price_cents: o.price_cents }]);
 /* A fixed-address link: Stripe's Dashboard, or a listing photo. */
 function extLink(url, text, cls) {
   const a = document.createElement('a');
@@ -2407,9 +2584,12 @@ function renderMarket() {
   }
   const c = d.counts || {}, m = d.money || {}, set = d.settings || {};
   const need = num(c.problems) + num(c.disputes) + num(c.failing);
+  const waiting = num(c.applications);
+  const auto = set.seller_approval === 'auto';
+  const buying = ((d.buy && Array.isArray(d.buy.offers) && d.buy.offers) || []).filter((o) => BUY_NEEDS.includes(o.status)).length;
   const badge = $('market-count');
-  badge.hidden = !need;
-  badge.textContent = need ? String(need) : '';
+  badge.hidden = !(need + waiting + buying);
+  badge.textContent = need + waiting + buying ? String(need + waiting + buying) : '';
 
   box.append(h('p', { class: 'hint lead', role: 'status' },
     (set.live ? 'Real money (Stripe live mode). ' : 'Stripe test mode: no real money moves. ') +
@@ -2418,7 +2598,38 @@ function renderMarket() {
     tile('To ship', fmtInt(c.to_ship), [plural(c.on_the_way, 'parcel') + ' on the way.'], { hot: num(c.to_ship) > 0 }),
     tile('Needs you', fmtInt(need), [plural(c.problems, 'problem') + ' reported, ' + plural(c.disputes, 'chargeback') + ', ' + fmtInt(c.failing) + ' failing.'], { hot: need > 0 }),
     tile('Waiting for payout', fmtInt(c.awaiting_payout), ['Shipped, seller not paid yet.']),
-    tile('Listings', fmtInt(c.listings), [plural(c.sellers, 'seller') + ' can be paid.', plural(c.reports, 'open report') + '.'], { hot: num(c.reports) > 0 })));
+    tile('Listings', fmtInt(c.listings), [plural(c.approved_sellers, 'approved seller') + ', ' + fmtInt(c.sellers) + ' can be paid.', plural(c.reports, 'open report') + '.'], { hot: num(c.reports) > 0 })));
+
+  const apps = Array.isArray(d.applications) ? d.applications : [];
+  const pending = apps.filter((a) => a.status === 'pending'), decided = apps.filter((a) => a.status !== 'pending');
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Seller applications' + (pending.length ? ' (' + pending.length + ')' : ''))));
+  box.append(h('div', { class: 'panel mode' },
+    h('div', { class: 'mode-text' },
+      h('strong', null, auto ? 'Everyone who applies is approved at once' : 'You approve each seller'),
+      h('p', null, auto ? 'Applicants still fill in the form and agree to the seller rules. Turn this off to look at each one first.'
+        : 'Only approved sellers can list cards or set up payouts. Turn this on to let everyone who applies through at once.')),
+    h('div', { class: 'switch-wrap' },
+      h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': auto ? 'true' : 'false', 'aria-label': 'Approve sellers automatically',
+        onclick: (ev) => marketApproval(!auto, ev.currentTarget) }),
+      h('span', { class: 'sub' }, auto ? 'Automatic' : 'By hand'))));
+  if (!pending.length) box.append(emptyBox('No applications waiting.'));
+  else box.append(h('div', { class: 'mk-apps' }, pending.map(applicationCard)));
+  if (decided.length) box.append(table([
+    { label: 'Member', main: true, cell: (a) => h('div', null, h('span', { class: 'strong' }, mWho(a)), a.developer ? tag('Developer', 'test') : null, a.email && a.handle ? h('span', { class: 'sub' }, a.email) : null) },
+    { label: 'Answer', cell: (a) => h('div', null, own(APP_STATUS, a.status) || a.status, h('span', { class: 'sub' }, fmtDate(a.decided_at)),
+        a.status === 'declined' && a.decline_reason ? h('span', { class: 'sub' }, '“' + a.decline_reason + '”') : null,
+        a.status === 'declined' && a.reapply_at ? h('span', { class: 'sub' }, 'Can apply again ' + fmtDate(a.reapply_at)) : null) },
+    { label: 'Sells', cell: (a) => h('div', null, appGames(a), h('span', { class: 'sub' }, own(VOLUME_TEXT, a.volume) || '')) },
+    { label: 'Listings', num: true, cell: (a) => fmtInt(a.listings) },
+    { label: 'Sales', num: true, cell: (a) => fmtInt(a.sales) },
+    { label: 'Reports', num: true, cell: (a) => fmtInt(a.reports) },
+    { label: 'Actions', act: true, cell: (a) => h('div', { class: 'acts' },
+      a.status === 'declined'
+        ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketApplication(a, 'approve', ev.currentTarget) }, 'Approve')
+        : h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => marketApplication(a, 'decline', ev.currentTarget) }, 'Take approval away')) },
+  ], decided, { caption: 'Seller applications already answered' }));
+
+  buySection(box, d.buy);
 
   const feesOnPaidOut = num(m.fees_cents) + num(m.processing_cents);
   const net = num(m.kept_cents) - num(m.absorbed_cents) - num(m.lost_cents);
@@ -2441,11 +2652,12 @@ function renderMarket() {
   else box.append(h('ul', { class: 'mk-reports' }, reports.map(reportItem)));
 
   const sellers = Array.isArray(d.sellers) ? d.sellers : [];
-  box.append(h('div', { class: 'head' }, h('h2', null, 'Sellers')));
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Sellers with payouts')));
   if (!sellers.length) box.append(emptyBox('Nobody has set up payouts yet.'));
   else box.append(table([
     { label: 'Seller', main: true, cell: (s) => h('div', null, h('span', { class: 'strong' }, mWho(s)), s.live ? null : tag('Test', 'test'), s.email && s.handle ? h('span', { class: 'sub' }, s.email) : null) },
-    { label: 'Payouts', cell: (s) => h('div', null, own(MSELLER_TEXT, s.status) || s.status, s.requirements && num(s.requirements.due) ? h('span', { class: 'sub' }, plural(s.requirements.due, 'thing') + ' Stripe needs') : null) },
+    { label: 'Payouts', cell: (s) => h('div', null, own(MSELLER_TEXT, s.status) || s.status, s.requirements && num(s.requirements.due) ? h('span', { class: 'sub' }, plural(s.requirements.due, 'thing') + ' Stripe needs') : null,
+        s.approved === false ? h('span', { class: 'sub' }, 'Not an approved seller: can’t list') : null) },
     { label: 'Listings', num: true, cell: (s) => fmtInt(s.listings) },
     { label: 'Sales', num: true, cell: (s) => fmtInt(s.sales) },
     { label: 'Open orders', num: true, cell: (s) => fmtInt(s.open_orders) },
@@ -2470,8 +2682,106 @@ function renderMarket() {
   ], states, { caption: 'Marketplace sales by state' }));
 }
 
+const appGames = (a) => (Array.isArray(a.games) ? a.games.map((g) => own(GAME_TEXT, g) || g).join(', ') : '');
+
+/* One application waiting for an answer: who they are, what they said, and what Vault already knows about them. */
+function applicationCard(a) {
+  return h('article', { class: 'panel mk-app', 'aria-label': 'Application from ' + mWho(a) },
+    h('div', { class: 'mk-app-top' },
+      h('div', null,
+        h('span', { class: 'strong' }, mWho(a), a.developer ? tag('Developer', 'test') : null),
+        a.email && a.handle ? h('span', { class: 'sub' }, a.email) : null,
+        h('span', { class: 'sub' }, 'Applied ' + age(a.applied_at) + ' ago' + (num(a.times_applied) > 1 ? ' · application ' + fmtInt(a.times_applied) : ''))),
+      h('span', { class: 'status' }, own(APP_STATUS, a.status) || a.status)),
+    h('div', { class: 'mk-cols' },
+      facts([
+        ['Games', appGames(a)],
+        ['How many cards', own(VOLUME_TEXT, a.volume) || a.volume],
+        ['Sells now at', a.links || 'Didn’t say'],
+        ['Before', a.decline_reason ? 'Declined: “' + a.decline_reason + '”' : null],
+      ]),
+      facts([
+        ['State', a.state],
+        ['Vault account since', fmtDate(a.account_since)],
+        ['Bought here', plural(a.purchases, 'order')],
+        ['Sold here', plural(a.sales, 'order')],
+        ['Reports against them', fmtInt(a.reports)],
+        ['Payouts', a.payouts ? own(MSELLER_TEXT, a.payouts) || a.payouts : 'Not set up (comes after approval)'],
+      ])),
+    a.note ? h('blockquote', null, a.note) : null,
+    h('div', { class: 'acts' },
+      h('button', { type: 'button', class: 'btn small primary', onclick: (ev) => marketApplication(a, 'approve', ev.currentTarget) }, 'Approve'),
+      h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => marketApplication(a, 'decline', ev.currentTarget) }, 'Decline')));
+}
+
+/* Asks why an application is declined and when they can apply again. Resolves to { reason, days } or null. */
+function declineBox(o) {
+  const dlg = $('decline');
+  if (typeof dlg.showModal !== 'function') {
+    const reason = window.prompt(o.title + '\n\n' + o.body + '\n\nWhat to tell them (optional):', '');
+    return Promise.resolve(reason === null ? null : { reason: reason.trim(), days: 14 });
+  }
+  $('decline-title').textContent = o.title;
+  $('decline-body').textContent = o.body;
+  $('decline-reason').value = '';
+  $('decline-days').value = '14';
+  $('decline-yes').textContent = o.ok;
+  return new Promise((resolve) => {
+    dlg.returnValue = '';
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes' ? { reason: $('decline-reason').value.trim(), days: parseInt($('decline-days').value, 10) || 0 } : null), { once: true });
+    dlg.showModal();
+    $('decline-reason').focus();
+  });
+}
+
+async function marketApplication(a, action, btn) {
+  const name = mWho(a);
+  let args = { p_user: a.id, p_action: action };
+  if (action === 'approve') {
+    const ok = await confirmBox({ title: 'Approve ' + name + ' as a seller?', body: 'They can set up payouts with Stripe and list cards. You can take the approval away later.', ok: 'Approve' });
+    if (!ok) return;
+  } else {
+    const wasApproved = a.status === 'approved';
+    const said = await declineBox({
+      title: (wasApproved ? 'Take approval away from ' : 'Decline ') + name + '?',
+      body: wasApproved ? 'Their listings are taken down and they can’t list until they’re approved again. Orders already paid stay as they are.'
+        : 'They can’t list cards. They see your reason, and when they can apply again, in the app.',
+      ok: wasApproved ? 'Take approval away' : 'Decline',
+    });
+    if (!said) return;
+    args = Object.assign(args, { p_reason: said.reason || null, p_reapply_days: said.days });
+  }
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_market_admin_application', args);
+      if (r && r.ok) toast(name + (action === 'approve' ? ' approved.' : ' declined.'));
+      else toast(own(MREFUSE, r && r.reason) || 'That didn’t work.', true);
+      await loadMarket();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
+async function marketApproval(auto, btn) {
+  const ok = await confirmBox(auto
+    ? { title: 'Approve every applicant automatically?', body: 'Anyone 18 or older who fills in the form and agrees to the seller rules can list cards straight away. Applications already waiting stay for you to answer.', ok: 'Turn on' }
+    : { title: 'Go back to approving each seller?', body: 'New applications wait for you. Sellers already approved stay approved.', ok: 'Approve by hand' });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      await rpc('vault_market_admin_approval', { p_mode: auto ? 'auto' : 'manual' });
+      toast(auto ? 'New applicants are approved at once.' : 'You approve each seller.');
+      await loadMarket();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
 function marketOrderCard(o) {
   const p = o.problem, dsp = o.dispute, addr = o.address || {}, attn = Array.isArray(o.attention) ? o.attention : [];
+  const items = orderItems(o), many = items.length > 1;
   const openProblem = p && !p.resolved_at && ['paid', 'shipped', 'delivered'].includes(o.status);
   const canRelease = ['shipped', 'delivered'].includes(o.status) && !o.transfer && (!dsp || ['won', 'warning_closed'].includes(dsp.status));
   const canRefund = ['paid', 'shipped', 'delivered'].includes(o.status) && !o.transfer && !dsp;
@@ -2479,13 +2789,14 @@ function marketOrderCard(o) {
   const seller = o.seller || {}, buyer = o.buyer || {};
   return h('article', { class: 'panel mk-order' + (attn.length ? ' mk-hot' : ''), 'aria-label': 'Order ' + o.code },
     h('div', { class: 'mk-top' },
-      cardCell(mCard(o.card), [o.live ? null : tag('Test', 'test'), attn.map((a) => tag(own(ATTN_TEXT, a) || a, 'bad'))]),
+      cardCell(mCard(o.card), [many ? tag('+' + (items.length - 1) + ' more', '') : null, o.live ? null : tag('Test', 'test'), attn.map((a) => tag(own(ATTN_TEXT, a) || a, 'bad'))]),
       h('span', { class: 'status' }, own(MSTATUS, o.status) || o.status)),
     h('div', { class: 'mk-cols' },
       facts([
         ['Order', h('span', { class: 'mono' }, o.code)],
-        ['Card', [mCond(o), o.cert ? ' · cert ' + o.cert : '', o.card && o.card.finish ? ' · ' + o.card.finish : ''].join('')],
-        ['Photos', (o.photos || []).length ? h('span', { class: 'mk-photos' }, (o.photos || []).map((ph, i) => extLink(photoUrl(ph), i === 0 ? 'Front' : i === 1 ? 'Back' : 'Photo ' + (i + 1)))) : null],
+        ['Payment', o.checkout ? h('span', null, h('span', { class: 'mono' }, o.checkout), num(o.checkout_orders) > 1 ? ' · ' + fmtInt(o.checkout_orders) + ' orders paid together' : '') : null],
+        many ? ['Cards', fmtInt(items.length) + ', listed below'] : ['Card', [mCond(items[0]), items[0].cert ? ' · cert ' + items[0].cert : '', o.card && o.card.finish ? ' · ' + o.card.finish : ''].join('')],
+        many ? null : ['Photos', photoLinks(items[0].photos)],
         ['Buyer', [mWho(buyer), buyer.email && buyer.handle ? ' · ' + buyer.email : ''].join('')],
         ['Seller', [mWho(seller), seller.email && seller.handle ? ' · ' + seller.email : '', seller.payable ? '' : ' · payouts not set up'].join('')],
         ['Ships to', addr.name ? [addr.name, addr.line1, addr.line2, [addr.city, addr.state, addr.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null],
@@ -2500,9 +2811,16 @@ function marketOrderCard(o) {
         [o.released_at ? 'Paid out' : 'Pays out', o.released_at ? fmtDateTime(o.released_at) : o.release_at && !o.cancelled_at ? fmtDateTime(o.release_at) : null],
         ['Cancelled', o.cancelled_at ? fmtDateTime(o.cancelled_at) + ' · ' + (own(CANCEL_TEXT, o.cancel_reason) || o.cancel_reason || '') : null],
         ['Refunded', num(o.refunded_cents) ? fmtCents(o.refunded_cents) + (o.refunded_at ? ' · ' + fmtDateTime(o.refunded_at) : '') : null],
-        ['Payment', stripeLink('payments', o.payment_intent, o.live)],
+        ['Stripe payment', stripeLink('payments', o.payment_intent, o.live)],
         ['Transfer', o.transfer ? stripeLink('connect/transfers', o.transfer, o.live) : null],
       ])),
+    many ? h('ul', { class: 'mk-items', 'aria-label': 'Cards in this order' }, items.map((it) => { const c = it.card || {}; return h('li', null,
+      h('span', null, h('span', { class: 'strong' }, c.name || 'Card'), ' ', h('span', { class: 'sub' }, [c.setName, c.number, mCond(it), it.cert ? 'cert ' + it.cert : '', c.finish].filter(Boolean).join(' · '))),
+      h('span', null, fmtCents(it.price_cents)),
+      photoLinks(it.photos)); })) : null,
+    attn.includes('unmatched_refund') ? h('div', { class: 'mk-flag' },
+      h('strong', null, 'A refund made in Stripe isn’t on any one order'),
+      h('p', null, fmtCents(o.unmatched_refund_cents) + ' was refunded on payment ' + (o.checkout || '') + ' by hand in Stripe, and it covers several orders, so Vault can’t tell which it was for. Payouts aren’t held. If it was for this order, refund the rest or settle with the seller in Stripe.')) : null,
     p ? h('div', { class: 'mk-flag' + (openProblem ? '' : ' done') },
       h('strong', null, (openProblem ? 'Buyer reported: ' : 'Report decided: ') + (own(PROBLEM_TEXT, p.reason) || p.reason)),
       h('span', { class: 'sub' }, fmtDateTime(p.at) + (p.resolved_at ? ' · ' + (p.outcome === 'refund' ? 'buyer refunded' : 'seller paid') + ' ' + fmtDate(p.resolved_at) : '')),
@@ -2532,7 +2850,7 @@ async function marketOrderAct(o, action, btn) {
     },
     refund: {
       title: 'Refund ' + back + ' to ' + mWho(o.buyer) + '?',
-      body: 'Order ' + o.code + ' is cancelled and the buyer gets ' + back + ' back in full within 10 minutes. The seller isn’t paid. Stripe keeps its fee, so Vault pays it. This can’t be undone.',
+      body: 'Order ' + o.code + ' is cancelled and the buyer gets ' + back + ' back within 10 minutes: this order in full' + (num(o.checkout_orders) > 1 ? ', not the other orders paid with it' : '') + '. The seller isn’t paid. Stripe keeps its fee, so Vault pays it. This can’t be undone.',
       ok: 'Refund in full', danger: true,
     },
     retry: { title: 'Try ' + o.code + ' again?', body: 'Stripe refused this before. It’s tried again at the next run, within 10 minutes. Check the error first: it may need fixing in Stripe.', ok: 'Try again' },
@@ -2603,6 +2921,298 @@ async function marketReport(r, action, btn) {
   });
 }
 
+/* ---- Market: Sell to Vault. Vault buys cards from approved sellers. Nothing is paid on its own: each payment is made
+   here, by you, one card at a time, as a Stripe transfer from Vault's balance to the seller's Stripe account. ---- */
+const BUY_STATUS = { accepted: 'Not mailed yet', mailed: 'On its way to you', received: 'Check it, then pay', revised: 'Waiting for their answer', agreed: 'Agreed: pay them', paying: 'Payment started', paid: 'Paid', returning: 'Mail it back', returned: 'Sent back', cancelled: 'Closed' };
+const BUY_CLOSED = { seller: 'The seller cancelled', expired: 'Not mailed in time', vault: 'Never arrived' };
+const BUY_NEEDS = ['received', 'agreed', 'paying', 'returning'];
+const BUY_DONE = ['paid', 'returned', 'cancelled'];
+const BUY_REFUSE = {
+  not_found: 'That offer wasn’t found.', status: 'That offer has moved on since. The list is refreshed.',
+  cents: 'The new offer has to be lower than the first one, and at least 1¢.', note: 'Say why, in up to 300 characters. The seller reads it.',
+  tracking: 'Check the tracking number: 5 to 40 letters and digits.', carrier: 'Pick the carrier.',
+  budget: 'Set a weekly budget above $0 first (up to $100,000).', rate: 'The share has to be between 30% and 90%.', address: 'Set the address sellers mail cards to first.',
+};
+const BUY_PAY_REFUSE = {
+  signin: 'Your session ended. Sign in again.', not_allowed: 'Only a developer account can pay sellers.', not_found: 'That offer wasn’t found.',
+  mfa: 'Paying sellers needs your sign-in code. Sign out, sign in again and enter it.',
+  status: 'That offer has moved on since (already paid, or not received). The list is refreshed.',
+  busy: 'A payment for this card started under two minutes ago. Wait, refresh, and only pay again if it still says Payment started.',
+  seller: 'Their Stripe account can’t take money right now. They need to finish (or fix) payouts in the app first.',
+  balance: 'Vault’s Stripe balance is too low for this transfer. Add funds in Stripe, or wait for sales to settle, then pay again.',
+  stripe: 'Stripe refused the transfer. What it said is on the offer.', not_configured: 'The Stripe key for this mode isn’t set on the server.',
+  record: 'The money went, but saving that failed. Press Pay again: the transfer is found and recorded, not repeated.',
+};
+const pct = (rate) => Math.round(num(rate) * 100) + '%';
+const buyAddr = (a) => (a && a.name ? [a.name, a.line1, a.line2, [a.city, a.state, a.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null);
+const buyPays = (o) => (o.pay_cents != null ? o.pay_cents : o.status === 'revised' && o.revised_cents != null ? o.revised_cents : o.offer_cents);
+const buyForm = (code, kind) => { MK.buy = code || kind ? { code, kind } : null; renderMarket(); const f = document.querySelector('#market-body .inline-form input, #market-body .inline-form textarea'); if (f) f.focus(); };
+
+/* Calls one edge function as the signed-in account. The answer is its JSON, whatever the status. */
+async function callFn(name, body) {
+  if (DEMO) return demoCall('fn:' + name, body || {});
+  if (!session) throw new AppError('Signed out', { handled: true });
+  if (session.expires_at - Date.now() < 30000) await mustRefresh();
+  const send = () => post('/functions/v1/' + name, body || {}, session.access_token);
+  let r = await send();
+  if (r.status === 401) {
+    await mustRefresh();
+    r = await send();
+  }
+  if (r.data && typeof r.data === 'object') return r.data;
+  throw new AppError('That did not work (error ' + r.status + '). Try again.');
+}
+
+function buySection(box, b) {
+  if (!b) return;
+  const set = b.settings || {}, offers = Array.isArray(b.offers) ? b.offers : [];
+  const open = offers.filter((o) => !BUY_DONE.includes(o.status)), done = offers.filter((o) => BUY_DONE.includes(o.status));
+  const needs = open.filter((o) => BUY_NEEDS.includes(o.status));
+  const addr = set.address && typeof set.address === 'object' ? set.address : null;
+  const ready = !!addr && num(set.budget_cents) > 0;
+  const left = Math.max(0, num(set.budget_cents) - num(set.week_cents));
+  const form = MK.buy;
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Sell to Vault' + (needs.length ? ' (' + needs.length + ')' : '')),
+    h('button', { type: 'button', class: 'btn small', onclick: () => buyForm(null, 'settings') }, 'Change settings')));
+  box.append(h('div', { class: 'panel mode' },
+    h('div', { class: 'mode-text' },
+      h('strong', null, set.open ? 'You’re buying cards' : 'You’re not buying cards'),
+      h('p', null, set.open
+        ? 'Approved sellers are offered ' + pct(set.rate) + ' of the market price for Near Mint Pokémon cards worth ' + fmtCents(set.min_cents) + ' to ' + fmtCents(set.max_cents) + '. They mail the card to you; you check it and pay here.'
+        : ready ? 'Sellers see no offers. Turn this on to start making them.'
+          : 'Before this can be turned on, set the address sellers mail cards to and a weekly budget (Change settings).')),
+    h('div', { class: 'switch-wrap' },
+      h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': set.open ? 'true' : 'false', 'aria-label': 'Buy cards from sellers',
+        onclick: (ev) => buyOpen(!set.open, set, ev.currentTarget) }),
+      h('span', { class: 'sub' }, set.open ? 'On' : 'Off'))));
+  if (form && form.kind === 'settings') box.append(buySettingsForm(set));
+  box.append(h('div', { class: 'tiles' },
+    tile('Offers this week', fmtCents(set.week_cents), ['Of a ' + fmtCents(set.budget_cents) + ' weekly budget: ' + fmtCents(left) + ' left.', 'Offers taken in the last 7 days, whether paid yet or not.']),
+    tile('Needs you', fmtInt(needs.length), [plural(needs.filter((o) => o.status !== 'returning').length, 'card') + ' to check or pay, ' + fmtInt(needs.filter((o) => o.status === 'returning').length) + ' to mail back.',
+      plural(open.filter((o) => o.status === 'mailed').length, 'card') + ' on the way to you.'], { hot: needs.length > 0 }),
+    tile('Bought so far', fmtCents(set.paid_cents), [plural(set.paid_cards, 'card') + ' paid for' + (set.live ? '.' : ' (test mode).')]),
+    tile('Mail-in address', addr ? addr.name : 'Not set', [addr ? buyAddr(addr).split(', ').slice(1).join(', ') : 'Sellers see it only after they take an offer.'])));
+
+  if (!open.length) box.append(emptyBox(set.open ? 'No cards on their way. Offers sellers take show here.' : 'No cards being bought.'));
+  else box.append(h('div', { class: 'mk-orders' }, open.map((o) => buyOfferCard(o, form))));
+  if (done.length) box.append(table([
+    { label: 'Card', main: true, cell: (o) => cardCell(mCard(o.card), o.live ? null : tag('Test', 'test')) },
+    { label: 'Seller', cell: (o) => mWho(o) },
+    { label: 'Offer', cell: (o) => h('span', { class: 'mono' }, o.code) },
+    { label: 'Ended', cell: (o) => h('div', null, o.status === 'cancelled' ? own(BUY_CLOSED, o.cancel_reason) || 'Closed' : own(BUY_STATUS, o.status) || o.status,
+        h('span', { class: 'sub' }, fmtDate(o.paid_at || o.returned_at || o.cancelled_at))) },
+    { label: 'Paid', num: true, cell: (o) => (o.status === 'paid' ? fmtCents(o.pay_cents) : '') },
+    { label: 'Transfer', cell: (o) => (o.transfer ? stripeLink('connect/transfers', o.transfer, o.live) : '') },
+  ], done.slice(0, 40), { caption: 'Cards bought, sent back or closed' }));
+}
+
+function buyOfferCard(o, form) {
+  const mine = form && form.code === o.code ? form.kind : null;
+  const canPay = o.status === 'received' || o.status === 'agreed' || o.status === 'paying';
+  const canReturn = o.status === 'received' || o.status === 'revised' || o.status === 'agreed';
+  const waiting = o.status === 'accepted' || o.status === 'mailed';
+  const hot = BUY_NEEDS.includes(o.status);
+  const pays = fmtCents(buyPays(o));
+  return h('article', { class: 'panel mk-order mk-buy' + (o.pay_error || o.status === 'paying' ? ' mk-hot' : ''), 'aria-label': 'Offer ' + o.code },
+    h('div', { class: 'mk-top' },
+      cardCell(mCard(o.card), [o.live ? null : tag('Test', 'test'), o.tracked ? tag('Tracked', '') : null, hot ? tag('Needs you', 'new') : null]),
+      h('span', { class: 'status' }, own(BUY_STATUS, o.status) || o.status)),
+    h('div', { class: 'mk-cols' },
+      facts([
+        ['Offer', h('span', { class: 'mono' }, o.code)],
+        ['Seller', [mWho(o), o.email && o.handle ? ' · ' + o.email : '', o.can_pay ? '' : ' · can’t be paid yet'].join('')],
+        ['Sold to Vault before', plural(o.sold_before, 'card') + ' paid, ' + fmtInt(o.sent_back_before) + ' sent back'],
+        ['They said', 'Near Mint, not graded, real, theirs'],
+        ['Taken', fmtDateTime(o.accepted_at)],
+        [o.mailed_at ? 'Mailed' : 'Mail by', o.mailed_at ? fmtDateTime(o.mailed_at) : fmtDateTime(o.mail_by)],
+        ['Their tracking', o.mailed_at ? h('span', null, (o.carrier ? o.carrier + ' ' : ''), trackingNode(o.carrier, o.tracking)) : null],
+        ['Arrived', fmtDateTime(o.received_at)],
+      ]),
+      facts([
+        ['Market when taken', fmtCents(o.market_cents)],
+        ['Offer (' + pct(o.rate) + ')', fmtCents(o.offer_cents)],
+        ['New offer', o.revised_cents != null ? fmtCents(o.revised_cents) + (o.revise_note ? ' · “' + o.revise_note + '”' : '') : null],
+        [o.status === 'paid' ? 'Paid' : 'To pay', o.status === 'returning' ? null : pays],
+        ['Going back because', o.status === 'returning' ? o.return_note : null],
+        ['Mail it back to', o.status === 'returning' || o.status === 'revised' ? buyAddr(o.return_to) || 'No address yet. The app asks them for one.' : null],
+        ['Transfer', o.transfer ? stripeLink('connect/transfers', o.transfer, o.live) : null],
+      ])),
+    o.pay_error ? h('div', { class: 'mk-flag' },
+      h('strong', null, 'Stripe refused the payment ' + plural(o.pay_tries, 'time')),
+      h('p', null, o.pay_error)) : null,
+    o.status === 'paying' ? h('div', { class: 'mk-flag' },
+      h('strong', null, 'A payment was started and didn’t finish'),
+      h('p', null, 'Pay again after two minutes. The transfer is looked up first, so the seller is never paid twice.')) : null,
+    o.status === 'revised' ? h('p', { class: 'hint' }, 'They’ve been offered ' + fmtCents(o.revised_cents) + '. They take it (then you pay) or ask for the card back.') : null,
+    mine === 'revise' ? buyReviseForm(o) : mine === 'return' ? buyReturnForm(o) : mine === 'returned' ? buySentForm(o) : null,
+    mine ? null : h('div', { class: 'acts' },
+      waiting ? h('button', { type: 'button', class: 'btn small primary', onclick: (ev) => buyAct(o, 'receive', {}, ev.currentTarget) }, 'It arrived') : null,
+      canPay ? h('button', { type: 'button', class: 'btn small primary', disabled: !o.can_pay, onclick: (ev) => buyPay(o, ev.currentTarget) }, (o.pay_error || o.status === 'paying' ? 'Pay again: ' : 'Pay ') + pays) : null,
+      o.status === 'received' ? h('button', { type: 'button', class: 'btn small', onclick: () => buyForm(o.code, 'revise') }, 'Offer less') : null,
+      canReturn ? h('button', { type: 'button', class: 'btn small', onclick: () => buyForm(o.code, 'return') }, 'Send it back') : null,
+      o.status === 'returning' ? h('button', { type: 'button', class: 'btn small primary', onclick: () => buyForm(o.code, 'returned') }, 'I mailed it back') : null,
+      waiting ? h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => buyAct(o, 'cancel', {}, ev.currentTarget) }, 'Never arrived') : null));
+}
+
+/* One inline form on an offer: its fields, then Save and Cancel. `send` returns the arguments, or a message to show. */
+function buyInline(o, title, hint, fields, okText, action, send) {
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn primary' }, okText);
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': title },
+    h('h3', null, title), h('p', { class: 'hint lead' }, hint), fields, msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: () => buyForm(null, null) }, 'Cancel')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const args = send();
+    if (typeof args === 'string') { msg.textContent = args; msg.hidden = false; return; }
+    const said = await buyAct(o, action, args, save, true);
+    if (said) { msg.textContent = said; msg.hidden = false; }
+  });
+  return form;
+}
+function buyReviseForm(o) {
+  const cents = h('input', { id: 'buy-cents', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: centsText(Math.round(num(o.offer_cents) * 0.6)) });
+  const note = h('textarea', { id: 'buy-note', maxlength: 300, placeholder: 'For example: whitening on two back corners, so it’s Lightly Played.' });
+  return buyInline(o, 'Offer less for ' + ((o.card || {}).name || 'this card'),
+    'The first offer was ' + fmtCents(o.offer_cents) + ' for a Near Mint copy. They see your new price and the reason, and take it or ask for the card back.',
+    [h('div', { class: 'field' }, h('label', { for: 'buy-cents' }, 'New offer ($)'), cents), h('div', { class: 'field' }, h('label', { for: 'buy-note' }, 'What you found (they read this)'), note)],
+    'Send new offer', 'revise', () => {
+      const c = parseMoney(cents.value);
+      if (c == null || c < 1 || c >= num(o.offer_cents)) return BUY_REFUSE.cents;
+      if (!note.value.trim()) return BUY_REFUSE.note;
+      return { p_cents: c, p_note: note.value.trim() };
+    });
+}
+function buyReturnForm(o) {
+  const note = h('textarea', { id: 'buy-note', maxlength: 300, placeholder: 'For example: this copy isn’t a real card.' });
+  return buyInline(o, 'Send ' + ((o.card || {}).name || 'this card') + ' back',
+    'Nothing is paid for it. They see the reason. Mail it to their address, then press I mailed it back.',
+    [h('div', { class: 'field' }, h('label', { for: 'buy-note' }, 'Why it’s going back (they read this)'), note)],
+    'Send it back', 'return', () => (note.value.trim() ? { p_note: note.value.trim() } : BUY_REFUSE.note));
+}
+function buySentForm(o) {
+  const carrier = h('select', { id: 'buy-carrier' }, ['USPS', 'UPS', 'FedEx', 'DHL', 'Other'].map((c) => h('option', { value: c }, c)));
+  const tracking = h('input', { id: 'buy-tracking', type: 'text', autocomplete: 'off', maxlength: 48, placeholder: 'Optional for a stamped envelope' });
+  return buyInline(o, 'Mailed back to ' + mWho(o),
+    buyAddr(o.return_to) ? 'To: ' + buyAddr(o.return_to) : 'They haven’t saved an address yet. Wait for it before mailing.',
+    [h('div', { class: 'row' }, h('div', { class: 'field' }, h('label', { for: 'buy-carrier' }, 'Carrier'), carrier), h('div', { class: 'field' }, h('label', { for: 'buy-tracking' }, 'Tracking number'), tracking))],
+    'Mark as sent back', 'returned', () => { const t = tracking.value.replace(/\s/g, ''); return t ? { p_carrier: carrier.value, p_tracking: t } : {}; });
+}
+
+/* One step on an offer. With `quiet`, a refusal comes back as text for the form instead of a toast. */
+async function buyAct(o, action, args, btn, quiet) {
+  const name = (o.card || {}).name || 'the card';
+  const ask = {
+    receive: { title: name + ' arrived?', body: 'The seller is told it’s here and being checked. Next you pay ' + fmtCents(o.offer_cents) + ', offer less, or send it back.', ok: 'It arrived' },
+    cancel: { title: 'Close this offer: ' + name + ' never arrived?', body: 'The seller is told nothing reached you. If it turns up later, they can ask for a new offer. This can’t be undone here.', ok: 'Close offer', danger: true },
+  }[action];
+  if (ask && !(await confirmBox(ask))) return null;
+  let said = null;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_buy_admin_offer', Object.assign({ p_code: o.code, p_action: action }, args));
+      if (r && r.ok) {
+        toast({ receive: 'Marked as arrived.', revise: 'New offer sent.', return: 'Marked to go back.', returned: 'Marked as sent back.', cancel: 'Offer closed.' }[action]);
+        MK.buy = null;
+        await loadMarket();
+      } else {
+        said = own(BUY_REFUSE, r && r.reason) || 'That didn’t work.';
+        if (!quiet) toast(said, true);
+        if (r && r.reason === 'status') { MK.buy = null; await loadMarket(); }
+      }
+    } catch (e) {
+      if (!(e && e.handled)) { said = (e && e.message) || 'Something went wrong.'; if (!quiet) toast(said, true); }
+    }
+  });
+  return said;
+}
+
+/* Pays the seller: a Stripe transfer, made now. Asked for by name and amount first. */
+async function buyPay(o, btn) {
+  const amount = fmtCents(buyPays(o)), name = (o.card || {}).name || 'this card';
+  const ok = await confirmBox({
+    title: 'Pay ' + mWho(o) + ' ' + amount + '?',
+    body: 'For ' + name + ' (' + o.code + '). ' + (o.live ? 'Real money: ' : 'Test mode, no real money: ') + amount + ' moves from Vault’s Stripe balance to their Stripe account now. It can’t be taken back from here, so only pay once you’ve checked the card.',
+    ok: 'Pay ' + amount,
+  });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      const r = await callFn('vault-market-buy', { action: 'pay', code: o.code });
+      if (r && r.ok) toast('Paid ' + amount + ' to ' + mWho(o) + '.');
+      else toast(own(BUY_PAY_REFUSE, r && r.reason) || 'The payment didn’t go through.', true);
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong. Refresh before paying again.', true);
+    }
+    await loadMarket();
+  });
+}
+
+async function buyOpen(on, set, btn) {
+  const ok = await confirmBox(on
+    ? { title: 'Start buying cards?', body: 'Approved sellers see offers of ' + pct(set.rate) + ' of market, up to ' + fmtCents(set.budget_cents) + ' of offers a week. Each card still waits for you to check it and press Pay.', ok: 'Turn on' }
+    : { title: 'Stop buying cards?', body: 'No new offers are made. Offers already taken stay as they are: cards on the way still arrive, for you to pay or send back.', ok: 'Turn off' });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_buy_admin_settings', { p_open: on });
+      if (r && r.ok) toast(on ? 'Buying is on.' : 'Buying is off.');
+      else toast(own(BUY_REFUSE, r && r.reason) || 'That didn’t work.', true);
+      await loadMarket();
+    } catch (e) {
+      if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true);
+    }
+  });
+}
+
+function buySettingsForm(set) {
+  const a = (set.address && typeof set.address === 'object' && set.address) || {};
+  const field = (id, label, input) => h('div', { class: 'field' }, h('label', { for: id }, label), input);
+  const text = (id, value, more) => h('input', Object.assign({ id, type: 'text', autocomplete: 'off', value: value || '' }, more || {}));
+  const budget = text('buy-budget', num(set.budget_cents) ? centsText(set.budget_cents) : '', { inputmode: 'decimal', placeholder: '200.00' });
+  const rate = text('buy-rate', String(Math.round(num(set.rate) * 100)), { inputmode: 'numeric', maxlength: 2 });
+  const name = text('buy-name', a.name, { maxlength: 60, placeholder: 'Vault Cards' }), line1 = text('buy-line1', a.line1, { maxlength: 80, placeholder: 'PO Box 123' });
+  const line2 = text('buy-line2', a.line2, { maxlength: 80 }), city = text('buy-city', a.city, { maxlength: 60 });
+  const state = text('buy-state', a.state, { maxlength: 2, placeholder: 'CA' }), zip = text('buy-zip', a.zip, { maxlength: 10, inputmode: 'numeric' });
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn primary' }, 'Save');
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': 'Sell to Vault settings' },
+    h('h3', null, 'Sell to Vault settings'),
+    h('p', { class: 'hint lead' }, 'The budget caps the offers sellers can take in any 7 days. The share is what you pay of the market price. The address is where sellers mail cards: they see it only after taking an offer, so a PO box or shop address is best.'),
+    h('div', { class: 'row' }, field('buy-budget', 'Weekly budget ($)', budget), field('buy-rate', 'Share of market you pay (%)', rate)),
+    h('div', { class: 'row' }, field('buy-name', 'Name on the mailbox', name), field('buy-line1', 'Street or PO box', line1)),
+    h('div', { class: 'row' }, field('buy-line2', 'Apt, suite (optional)', line2), field('buy-city', 'City', city)),
+    h('div', { class: 'row' }, field('buy-state', 'State', state), field('buy-zip', 'ZIP', zip)),
+    msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: () => buyForm(null, null) }, 'Cancel')));
+  const fail = (t) => { msg.textContent = t; msg.hidden = false; };
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const cents = parseMoney(budget.value), share = parseInt(rate.value, 10);
+    if (cents == null || cents > 10000000) return fail('Enter the weekly budget in dollars, like 200 or 200.00.');
+    if (!(share >= 30 && share <= 90)) return fail(BUY_REFUSE.rate);
+    const addr = { name: name.value.trim(), line1: line1.value.trim(), line2: line2.value.trim(), city: city.value.trim(), state: state.value.trim().toUpperCase(), zip: zip.value.trim() };
+    const any = Object.values(addr).some(Boolean);
+    await during(save, async () => {
+      try {
+        const r = await rpc('vault_buy_admin_settings', { p_budget_cents: cents, p_rate: share / 100, p_address: any ? addr : null });
+        if (r && r.ok) {
+          toast('Settings saved.');
+          MK.buy = null;
+          await loadMarket();
+        } else if (r && r.reason === 'address') {
+          const e = (r.errors && typeof r.errors === 'object' && Object.values(r.errors).filter((x) => typeof x === 'string')) || [];
+          fail(e.length ? 'Check the address: ' + e.join(' ') : 'Check the address: every line but the second is needed, with a 2-letter state and a 5-digit ZIP.');
+        } else fail(own(BUY_REFUSE, r && r.reason) || 'That could not be saved.');
+      } catch (e) {
+        if (!(e && e.handled)) fail((e && e.message) || 'Something went wrong.');
+      }
+    });
+  });
+  return form;
+}
+
 function exportMarketStates() {
   const d = MK.st.data;
   if (!d) { toast('Nothing loaded yet.', true); return; }
@@ -2611,8 +3221,467 @@ function exportMarketStates() {
   download('vault-market-states-' + d.year + '.csv', toCsv(rows));
 }
 
+/* ---- Packs: art packs. A buyer pays, one card is picked for them from the pack's list, and you buy that card from a
+   card shop and have it mailed to them. Each step is marked here by hand; only Refund moves money. ---- */
+const PK = S.packs;
+const loadPacks = () => load(PK.st, () => rpc('vault_packs_admin', {}), renderPacks);
+const PACK_STATUS = { awaiting_payment: 'Not paid', paid: 'To buy', ordered: 'Bought, not mailed yet', shipped: 'Mailed', refunded: 'Refunded', turned_away: 'Payment sent back', cancelled: 'Cancelled' };
+const PACK_REFUSE = {
+  order: 'That order has moved on since. The list is refreshed.',
+  supplier: 'Enter the shop you bought the card from.', cost: 'Enter what the card cost you, like 4.85. Up to $1,000.',
+  card: 'That card isn’t on the list this pack was sold from, or it’s the card the order already has.',
+  cheaper: 'That card has a lower list price than the one it replaces. Pick one with the same list price or higher.',
+  state: 'One of those isn’t a US state. Use two-letter codes, like WI.', limit: 'The daily limit has to be between 1 and 100.',
+  product: 'That pack wasn’t found.',
+};
+/* What the refund function answers when it refuses. Anything else it says is shown as it came. */
+const PACK_REFUND_REFUSE = {
+  signin: 'Your session ended. Sign in again.', not_allowed: 'Only a developer account can refund packs.', not_found: 'That order wasn’t found.',
+  status: 'That pack has already been refunded in full. Press Refresh to see where it is now.', dispute: 'There’s a chargeback on this order, so Stripe decides that money.',
+  stripe: 'Stripe refused the refund.', not_configured: 'The Stripe key for this mode isn’t set on the server.',
+  record: 'Refunded in Stripe, but it couldn’t be saved here. Press Refund again to record it: it won’t refund twice.',
+};
+/* The page's own words for a refusal it knows; Stripe's follow only when the function passes them on (`message` on
+   'stripe' and 'dispute'). The function's `error` text is shown only when the page has no words of its own. */
+function packRefundSaid(r) {
+  r = r || {};
+  const words = (x) => (typeof x === 'string' ? x.trim() : '');
+  const known = own(PACK_REFUND_REFUSE, r.reason);
+  if (known) return (r.reason === 'stripe' || r.reason === 'dispute') && words(r.message) ? known + ' Stripe said: ' + words(r.message) : known;
+  return words(r.message) || words(r.error) || 'The refund didn’t go through' + (words(r.reason) ? ': ' + words(r.reason).replace(/_/g, ' ') + '.' : '.');
+}
+/* Why a payment was turned away (it is then refunded automatically). */
+const PACK_TURNED = { amount: 'The payment didn’t match its order.', list: 'The pack had no card list to pick from.', account: 'The account was deleted before the payment arrived.', order: 'There was no order for this payment.' };
+/* The server sends the buyer's handle, or a few words when there isn't one. */
+const packWho = (o) => { const b = String((o && o.buyer) || '').trim(); return !b ? 'Vault member' : /\s/.test(b) ? b : '@' + b; };
+const packLate = (o) => o.status === 'paid' && (o.late === true || (!!o.buy_by && Date.parse(o.buy_by) < Date.now()));
+const packPaid = (o) => num(o.paid_cents != null ? o.paid_cents : o.total_cents);
+const packLeft = (o) => Math.max(0, packPaid(o) - num(o.refunded_cents));
+/* Cards to buy and to ship are listed whichever Stripe mode they were paid in: one from the other mode says so. */
+const packModeTag = (o, live) => (!!o.live === !!live ? null : o.live ? tag('Live payment', 'new') : tag('Test payment', 'test'));
+/* A price band in words: the bands' own names ("floor", "top") never reach the page. */
+const packBand = (t) => fmtCents(t.min_cents) + ' to ' + fmtCents(t.max_cents);
+const packField = (id, label, input) => h('div', { class: 'field' }, h('label', { for: id }, label), input);
+/* Opens one form (or closes it, with nothing named). `swaps` is the Swap card form's list of cards, asked for first. */
+const packForm = (code, kind, swaps) => { PK.form = code || kind ? { code, kind, swaps } : null; PK.said = null; renderPacks(); const f = document.querySelector('#packs-body .inline-form input, #packs-body .inline-form select, #packs-body .inline-form textarea, #packs-body .inline-form button'); if (f) f.focus(); };
+/* A refusal shown where the action was taken (the switch, or one pack's Rebuild list), until the next action. */
+const packSaid = (at) => (PK.said && PK.said.at === at ? h('p', { class: 'form-msg', role: 'alert' }, PK.said.text) : null);
+/* The card's page at the shop its price came from. Only an https address is ever linked. */
+const packShopLink = (c) => (c && typeof c.url === 'string' && c.url.startsWith('https://') ? extLink(c.url, 'Open the card’s shop page') : null);
+
+function renderPacks() {
+  const st = PK.st, d = st.data, box = clear($('packs-body'));
+  busy('packs', st.loading);
+  $('packs-refresh').disabled = st.loading;
+  if (st.error) box.append(errorBox(st.error, loadPacks));
+  if (!d) {
+    if (st.loading) box.append(loadingBox('Loading packs'));
+    return;
+  }
+  const open = !!d.open, live = !!d.live, form = PK.form, m = d.money || {};
+  const list = (x) => (Array.isArray(x) ? x : []);
+  const states = list(d.states), products = list(d.products), toBuy = list(d.to_buy), toShip = list(d.to_ship), recent = list(d.recent);
+  const late = toBuy.filter(packLate).length, waiting = toBuy.length + toShip.length;
+  /* Paid in the other Stripe mode and still waiting: after going live, a test order nobody finished; in test mode, a real one. */
+  const stray = toBuy.concat(toShip).filter((o) => !!o.live !== live).length;
+  /* A mailed order from Recent orders with a form open is shown in full above the table, with the form in it. */
+  const acting = form && form.code ? recent.find((o) => o.code === form.code && o.status === 'shipped') : null;
+  const badge = $('packs-count');
+  badge.hidden = !waiting;
+  badge.textContent = waiting ? String(waiting) : '';
+
+  /* Who can buy, with what money, where, and how many */
+  add(box, [
+    h('div', { class: 'panel mode' },
+      h('div', { class: 'mode-text' },
+        h('strong', null, !open ? 'Packs are closed to buyers' : live ? 'Packs are on sale' : 'Packs are open, but buyers don’t see them yet'),
+        h('p', null, !open
+          ? 'Only developer accounts see packs and can buy them, ' + (live ? 'with real money.' : 'with test payments.') + ' Turn this on to sell to buyers.'
+          : live ? 'Buyers in the states below can buy packs with real money. Turn this off to stop new sales.'
+            : 'Payments are in test mode, so only developer accounts see packs and can buy them, with test payments. Buyers see packs, and sales start, when payments go live.')),
+      h('div', { class: 'switch-wrap' },
+        h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': open ? 'true' : 'false', 'aria-label': 'Sell packs to buyers',
+          onclick: (ev) => packOpen(!open, d, ev.currentTarget) }),
+        h('span', { class: 'sub' }, open ? 'Open' : 'Closed'))),
+    packSaid('open'),
+    h('div', { class: 'tiles' },
+      tile('Pack payments', live ? 'Live' : 'Test', [live ? 'Real money (Stripe live mode).' : 'Stripe test mode: no real money moves.',
+        'The same setting as the marketplace. Recent orders and the totals are this mode’s only. Cards to buy and to ship are listed whichever mode they were paid in.',
+        stray ? plural(stray, 'order') + ' waiting below ' + (stray === 1 ? 'was' : 'were') + (live ? ' paid with a test payment, so no real money came in for ' + (stray === 1 ? 'it.' : 'them.') : ' paid with real money, before payments went back to test mode.') : null],
+        { hot: !!stray }),
+      tile('Sold in', plural(states.length, 'state'), [states.length ? states.join(', ') : 'No states listed, so nobody can buy.',
+        'The state on the buyer’s account and the state the card ships to both have to be on the list.'],
+        { action: ['Change states and limit', () => packForm(null, 'settings')] }),
+      tile('Daily limit', plural(d.daily_limit, 'pack'), ['The most one buyer can buy in 24 hours.'])),
+    form && form.kind === 'settings' ? packSettingsForm(d) : null]);
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Cards to buy' + (toBuy.length ? ' (' + toBuy.length + ')' : ''))));
+  box.append(h('p', { class: 'hint lead' }, 'Paid for and waiting for you, oldest first. Buy each card from a card shop, have it mailed to the buyer, then press I bought it.' +
+    (late ? ' ' + plural(late, 'card') + (late === 1 ? ' is' : ' are') + ' past the buy-by date.' : '')));
+  if (!toBuy.length) box.append(emptyBox('No cards to buy.'));
+  else box.append(h('div', { class: 'mk-orders' }, toBuy.map((o) => packOrderCard(o, form, live))));
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'To ship' + (toShip.length ? ' (' + toShip.length + ')' : ''))));
+  box.append(h('p', { class: 'hint lead' }, 'Bought and not mailed yet. When the shop says it’s in the mail, press Mark shipped and the buyer is told.'));
+  if (!toShip.length) box.append(emptyBox('Nothing waiting to be mailed.'));
+  else box.append(h('div', { class: 'mk-orders' }, toShip.map((o) => packOrderCard(o, form, live))));
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Recent orders')));
+  if (!recent.length) box.append(emptyBox('No packs mailed or refunded yet.'));
+  else {
+    box.append(h('p', { class: 'hint lead' }, 'Mailed, refunded or sent back. On a mailed order you can correct the tracking, or refund it if the card was lost in the mail.'));
+    if (acting) box.append(h('div', { class: 'mk-orders' }, packOrderCard(acting, form, live)));
+    const sub = (x) => (x ? h('span', { class: 'sub' }, x) : null);
+    const recentAct = (o, text, cls, kind) => h('button', { type: 'button', class: 'btn small' + (cls ? ' ' + cls : ''), disabled: acting === o, onclick: () => packForm(o.code, kind) }, text);
+    box.append(table([
+      { label: 'Card', main: true, cell: (o) => (o.card ? cardCell(o.card, [packModeTag(o, live), o.dispute ? tag('Chargeback', 'bad') : null]) : h('span', { class: 'muted' }, 'No card picked')) },
+      { label: 'Order', cell: (o) => h('div', null, h('span', { class: 'mono' }, o.code), sub(packWho(o) + (o.paid_at ? ' · paid ' + fmtDate(o.paid_at) : '')),
+          o.payment_intent ? h('span', { class: 'sub' }, 'Stripe payment ', stripeLink('payments', o.payment_intent, o.live)) : null) },
+      { label: 'Status', cell: (o) => h('div', null, own(PACK_STATUS, o.status) || String(o.status || ''),
+          o.status === 'shipped' ? sub(fmtDate(o.shipped_at))
+            : o.status === 'refunded' ? [sub(o.refunded_at ? fmtDateTime(o.refunded_at) : ''), sub(o.refund_reason ? '“' + o.refund_reason + '”' : '')]
+              : o.status === 'turned_away' ? [sub((own(PACK_TURNED, o.cancel_reason) || 'It couldn’t be taken.') + ' No card was picked.'),
+                  sub(num(o.refunded_cents) >= packPaid(o) ? 'Refunded' + (o.refunded_at ? ' ' + fmtDateTime(o.refunded_at) : '') + '.' : 'The refund hasn’t gone through yet. Check the payment in Stripe.')]
+                : null) },
+      { label: 'Paid', num: true, cell: (o) => fmtCents(packPaid(o)) },
+      { label: 'Refunded', num: true, cell: (o) => (num(o.refunded_cents) ? fmtCents(o.refunded_cents) : '') },
+      { label: 'Paid to the shop', num: true, cell: (o) => (o.supplier_cost_cents != null ? fmtCents(o.supplier_cost_cents) : '') },
+      { label: 'Tracking', cell: (o) => (o.status === 'shipped' ? h('span', null, o.carrier ? o.carrier + ' ' : '', trackingNode(o.carrier, o.tracking)) : '') },
+      { label: 'Actions', act: true, cell: (o) => (o.status === 'shipped' ? h('div', { class: 'acts' },
+          recentAct(o, 'Change tracking', '', 'shipped'), packLeft(o) > 0 ? recentAct(o, 'Refund', 'danger', 'refund') : null) : '') },
+    ], recent, { caption: 'Pack orders mailed, refunded or sent back' }));
+    if (recent.length >= 50) box.append(h('p', { class: 'hint' }, 'Showing the last 50.'));
+  }
+
+  /* The totals, with each price band named by its prices */
+  const byTier = m.by_tier && typeof m.by_tier === 'object' ? m.by_tier : {};
+  const bands = new Map();
+  for (const p of products) for (const t of list(p.tiers)) if (t && typeof t.key === 'string' && !bands.has(t.key)) bands.set(t.key, packBand(t));
+  const tierRows = [...bands.keys()].filter((k) => own(byTier, k) != null).map((k) => ['List price ' + bands.get(k), fmtInt(own(byTier, k))])
+    .concat(Object.keys(byTier).filter((k) => !bands.has(k)).map((k) => [k, fmtInt(byTier[k])]));
+  const costs = num(m.refunded_cents) + num(m.stripe_fee_cents) + num(m.card_cost_cents);
+  const stillToBuy = toBuy.filter((o) => !!o.live === live).length;
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Money so far'), h('span', { class: 'muted' }, live ? 'Real money' : 'Test payments, not real money')));
+  box.append(h('div', { class: 'tiles' },
+    tile('Packs paid for', fmtInt(m.packs), ['Refunded packs are counted too.', tierRows.length ? 'By the list price of the card picked:' : null], { rows: tierRows.length ? tierRows : null }),
+    tile('Taken', fmtCents(m.taken_cents), ['Pack prices and postage, before anything comes off.'],
+      { rows: [['Refunded to buyers', '−' + fmtCents(m.refunded_cents)], ['Stripe’s fees', '−' + fmtCents(m.stripe_fee_cents)], ['Paid to card shops', '−' + fmtCents(m.card_cost_cents)]] }),
+    tile('Left after costs', fmtCents(num(m.taken_cents) - costs), ['What was taken, less refunds, Stripe’s fees and what the cards cost you.',
+      stillToBuy ? plural(stillToBuy, 'card') + ' still to buy, so this will go down.' : null])));
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Packs for sale')));
+  if (!products.length) box.append(emptyBox('No packs set up yet.'));
+  else box.append(h('div', { class: 'mk-apps' }, products.map(packProductCard)));
+}
+
+/* One pack order waiting on you: the card, where it goes, and the next step. */
+function packOrderCard(o, form, live) {
+  const mine = form && form.code === o.code ? form.kind : null;
+  const c = o.card || {}, mailed = o.status === 'shipped', bought = mailed || o.status === 'ordered', late = packLate(o);
+  const swaps = Array.isArray(o.swapped) ? o.swapped : [], dsp = o.dispute && typeof o.dispute === 'object' ? o.dispute : null;
+  const lines = addressLines(o.address);
+  const act = (text, cls, kind) => h('button', { type: 'button', class: 'btn small' + (cls ? ' ' + cls : ''), onclick: () => packForm(o.code, kind) }, text);
+  return h('article', { class: 'panel mk-order mk-buy' + (late || dsp ? ' mk-hot' : ''), 'aria-label': 'Pack order ' + o.code },
+    h('div', { class: 'mk-top' },
+      cardCell(c, [packModeTag(o, live), late ? tag('Late', 'bad') : null, dsp ? tag('Chargeback', 'bad') : null, swaps.length ? tag('Swapped', '') : null]),
+      h('span', { class: 'status' }, own(PACK_STATUS, o.status) || String(o.status || ''))),
+    h('div', { class: 'mk-cols' },
+      facts([
+        ['Order', h('span', { class: 'mono' }, o.code)],
+        ['List price', fmtCents(o.card_cents)],
+        bought ? ['Bought from', [o.supplier, o.supplier_ref ? 'order ' + o.supplier_ref : '', fmtDate(o.ordered_at)].filter(Boolean).join(' · ')]
+          : ['Buy by', h('span', null, fmtDateTime(o.buy_by), late ? tag('Passed ' + age(o.buy_by) + ' ago', 'bad') : null)],
+        bought ? ['Paid to the shop', o.supplier_cost_cents != null ? fmtCents(o.supplier_cost_cents) : 'Not entered'] : null,
+        mailed ? ['Mailed', fmtDateTime(o.shipped_at)] : null,
+        mailed ? ['Tracking', h('span', null, o.carrier ? o.carrier + ' ' : '', trackingNode(o.carrier, o.tracking))] : null,
+        ['Shop page', packShopLink(c)],
+        ['Art by', c.artist],
+        ['Swapped from', swaps.length ? swaps.map((s) => ((s && s.card && s.card.name) || 'A card') + ' (' + fmtCents(s && s.card_cents) + ')').join(', ') : null],
+      ]),
+      facts([
+        ['Buyer', packWho(o)],
+        ['Ships to', lines.length ? lines.join(', ') : 'No address on this order'],
+        ['Paid', fmtCents(packPaid(o)) + ' (' + fmtCents(o.price_cents) + ' pack + ' + fmtCents(o.postage_cents) + ' postage) · ' + fmtDateTime(o.paid_at) +
+          (!!o.live === !!live ? '' : o.live ? ' · real money' : ' · a test payment, not real money')],
+        ['Refunded so far', num(o.refunded_cents) ? fmtCents(o.refunded_cents) : null],
+        ['Stripe payment', stripeLink('payments', o.payment_intent, o.live)],
+        ['Buyer has seen the card', o.opened_at ? fmtDateTime(o.opened_at) : 'Not yet'],
+      ])),
+    dsp ? h('div', { class: 'mk-flag' },
+      h('strong', null, 'Chargeback: ' + String(dsp.reason || 'no reason given').replace(/_/g, ' ') + (dsp.status ? ' · ' + String(dsp.status).replace(/_/g, ' ') : '')),
+      h('p', null, 'The buyer asked their bank for this money back. Answer it in Stripe' + (bought ? '.' : ' before you buy the card.') + ' Stripe decides who keeps the money.')) : null,
+    mine === 'bought' ? packBoughtForm(o) : mine === 'swap' ? packSwapForm(o, form.swaps) : mine === 'refund' ? packRefundForm(o) : mine === 'shipped' ? packShippedForm(o) : null,
+    mine ? null : h('div', { class: 'acts' },
+      mailed ? act('Change tracking', '', 'shipped') : bought ? act('Mark shipped', 'primary', 'shipped') : act('I bought it', 'primary', 'bought'),
+      bought && !mailed ? act('Change what you entered', '', 'bought') : null,
+      mailed ? null : h('button', { type: 'button', class: 'btn small', onclick: (ev) => packSwapOpen(o, ev.currentTarget) }, 'Swap card'),
+      act('Refund', 'danger', 'refund'),
+      !bought && lines.length ? h('button', { type: 'button', class: 'btn small', onclick: async () => {
+        const ok = await copyText(lines.join('\n'));
+        toast(ok ? 'Address copied.' : 'Could not copy. Select the address and copy it by hand.', !ok);
+      } }, 'Copy address') : null));
+}
+
+/* One pack on sale: its price, when its card list was built, and how many cards each price band holds. */
+function packProductCard(p) {
+  const tiers = (Array.isArray(p.tiers) ? p.tiers : []).filter(Boolean), counts = p.counts && typeof p.counts === 'object' ? p.counts : {};
+  const total = tiers.reduce((n, t) => n + num(own(counts, t.key)), 0);
+  return h('article', { class: 'panel mk-app', 'aria-label': p.title || 'Pack' },
+    h('div', { class: 'mk-app-top' },
+      h('div', null,
+        h('span', { class: 'strong' }, p.title || p.id, p.active ? null : tag('Not on sale', 'bad')),
+        h('span', { class: 'sub' }, fmtCents(p.price_cents) + ' plus ' + fmtCents(p.postage_cents) + ' postage'),
+        h('span', { class: 'sub' }, p.list_built_at ? 'Card list built ' + fmtDateTime(p.list_built_at) + ' · ' + plural(total, 'card') : 'No card list built yet, so it can’t be sold.')),
+      h('button', { type: 'button', class: 'btn small', onclick: (ev) => packRebuild(p, ev.currentTarget) }, 'Rebuild list')),
+    facts(tiers.map((t) => ['List price ' + packBand(t), plural(own(counts, t.key), 'card') + ' · in ' + fmtInt(t.share) + ' of every 100 packs'])),
+    packSaid('product:' + p.id));
+}
+
+/* One inline form: its fields, then the action and Cancel. `run` gets the button and returns the words to show when it
+   didn't work (at once, or once the server has answered), or nothing when it did. */
+function packInline(title, hint, fields, okText, run, danger) {
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn ' + (danger ? 'danger-solid' : 'primary') }, okText);
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': title },
+    h('h3', null, title), h('p', { class: 'hint lead' }, hint), fields, msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: () => packForm(null, null) }, 'Cancel')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    msg.hidden = true;
+    const said = await run(save);
+    if (said) { msg.textContent = said; msg.hidden = false; }
+  });
+  return form;
+}
+function packBoughtForm(o) {
+  const name = (o.card || {}).name || 'this card', again = o.status === 'ordered';
+  const shop = h('input', { id: 'pack-shop', type: 'text', autocomplete: 'off', maxlength: 80, value: o.supplier || '' });
+  const ref = h('input', { id: 'pack-ref', type: 'text', autocomplete: 'off', maxlength: 80, value: o.supplier_ref || '' });
+  const cost = h('input', { id: 'pack-cost', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', value: o.supplier_cost_cents != null ? centsText(o.supplier_cost_cents) : '' });
+  return packInline(again ? 'What you entered for ' + name : 'You bought ' + name,
+    again ? 'Fix the shop, its order number or the cost. The order stays under To ship.'
+      : 'Have the shop mail it to the address on this order. This moves the order to To ship. The buyer is told when you mark it shipped.',
+    [h('div', { class: 'row' }, packField('pack-shop', 'Shop you bought it from', shop), packField('pack-ref', 'The shop’s order number (optional)', ref)),
+     packField('pack-cost', 'What it cost you, with shipping and tax ($)', cost)],
+    again ? 'Save' : 'I bought it', (btn) => {
+      const cents = parseMoney(cost.value);
+      if (shop.value.trim().length < 2) return PACK_REFUSE.supplier;
+      if (cents == null || cents > 100000) return PACK_REFUSE.cost;
+      return packAct('vault_pack_admin_ordered', { p_code: o.code, p_supplier: shop.value.trim(), p_ref: ref.value.trim() || null, p_cost_cents: cents }, btn,
+        again ? 'Saved.' : name + ' marked as bought.');
+    });
+}
+/* Marks a bought card as mailed, or (on an order already mailed) corrects its carrier and tracking number. */
+function packShippedForm(o) {
+  const name = (o.card || {}).name || 'The card', again = o.status === 'shipped';
+  const listed = CARRIERS.concat('DHL'), had = again ? String(o.carrier || '').trim() : '';
+  const known = listed.find((c) => c.toLowerCase() === had.toLowerCase());
+  const other = h('input', { id: 'pack-carrier-name', type: 'text', autocomplete: 'off', maxlength: 20, value: known ? '' : had });
+  const otherField = h('div', { class: 'field', hidden: !had || !!known }, h('label', { for: 'pack-carrier-name' }, 'Carrier name'), other);
+  const carrier = h('select', { id: 'pack-carrier', onchange: (ev) => { otherField.hidden = ev.target.value !== 'Other'; } },
+    h('option', { value: '' }, 'Not known'), listed.concat('Other').map((c) => h('option', { value: c }, c)));
+  carrier.value = known || (had ? 'Other' : '');
+  const tracking = h('input', { id: 'pack-tracking', type: 'text', autocomplete: 'off', autocapitalize: 'characters', maxlength: 60, value: again ? o.tracking || '' : '' });
+  return packInline(again ? 'Tracking for ' + name : name + ' is in the mail',
+    again ? 'Correct the carrier or the tracking number. The buyer was told when you marked it shipped and isn’t told again. Leave both empty if the shop gave you neither.'
+      : 'The buyer is told it’s on its way, with the tracking number if you enter one. Leave both empty if the shop gave you neither.',
+    [h('div', { class: 'row' }, packField('pack-carrier', 'Carrier (optional)', carrier), otherField), packField('pack-tracking', 'Tracking number (optional)', tracking)],
+    again ? 'Save tracking' : 'Mark shipped', (btn) => {
+      const who = carrier.value === 'Other' ? other.value.trim() : carrier.value, t = tracking.value.replace(/\s/g, '');
+      if (t && !who) return 'Pick the carrier that tracking number is for.';
+      return packAct('vault_pack_admin_shipped', { p_code: o.code, p_carrier: who || null, p_tracking: t || null }, btn, again ? 'Tracking saved.' : name + ' marked shipped.');
+    });
+}
+/* Swapping: no shop can supply the card, so the buyer gets another from the list the order was sold from, with the same
+   list price or higher. The server says which cards those are, and the form opens once it has answered. */
+async function packSwapOpen(o, btn) {
+  await during(btn, async () => {
+    let swaps;
+    try {
+      swaps = await rpc('vault_pack_admin_swaps', { p_code: o.code });
+    } catch (e) {
+      if (e && e.handled) return;
+      // The form still opens, saying the list didn't load, with the card's id to type instead.
+      toast((e && e.message) || 'Something went wrong.', true);
+      swaps = false;
+    }
+    if (swaps == null) {
+      // No answer at all: the order has been mailed, refunded or closed since this page loaded.
+      toast(PACK_REFUSE.order, true);
+      PK.form = null;
+      await loadPacks();
+      return;
+    }
+    packForm(o.code, 'swap', Array.isArray(swaps) ? swaps.filter((x) => x && x.id) : false);
+  });
+}
+/* `swaps` is the list of cards the order can be swapped to, or false when that list didn't load (then, and only then,
+   the card's id can be typed instead). */
+function packSwapForm(o, swaps) {
+  const c = o.card || {}, name = c.name || 'this card';
+  if (Array.isArray(swaps) && !swaps.length) {
+    return packInline('No card to send instead of ' + name,
+      'No other card on this order’s list sold for as much. Refund it instead.', [],
+      'Refund', () => { packForm(o.code, 'refund'); return null; });
+  }
+  const about = 'For when no shop can supply ' + name + '. The new card has to be on the list this pack was sold from, with a list price of ' + fmtCents(o.card_cents) + ' or more. The buyer is told which card is coming instead, and you get two more working days to buy it.' +
+    (o.status === 'ordered' ? ' What you entered about buying ' + name + ' is cleared: cancel that order with the shop yourself.' : '');
+  const swap = (id, btn) => packAct('vault_pack_admin_swap', { p_code: o.code, p_card_id: id }, btn, 'Card swapped. The buyer is told.');
+  if (!Array.isArray(swaps)) {
+    const typed = h('input', { id: 'pack-swap-id', type: 'text', autocomplete: 'off', autocapitalize: 'none', maxlength: 60 });
+    return packInline('Send a different card instead of ' + name,
+      'The cards this order can be swapped to didn’t load. Press Cancel, then Swap card, to try again. Or type the id of the card to send. ' + about,
+      [packField('pack-swap-id', 'The card’s id', typed)],
+      'Swap card', (btn) => (typed.value.trim() ? swap(typed.value.trim(), btn) : 'Type the id of the card to send instead.'));
+  }
+  const pick = h('select', { id: 'pack-swap' }, h('option', { value: '' }, 'Choose a card'),
+    swaps.map((x) => h('option', { value: x.id }, [x.name, x.set_name, x.number ? '#' + x.number : '', fmtCents(x.price_cents)].filter(Boolean).join(' · '))));
+  return packInline('Send a different card instead of ' + name, about,
+    [packField('pack-swap', 'Card to send instead (' + plural(swaps.length, 'card') + ' to choose from, cheapest first)', pick)],
+    'Swap card', (btn) => (pick.value ? swap(pick.value, btn) : 'Choose the card to send instead.'));
+}
+function packRefundForm(o) {
+  const back = fmtCents(packLeft(o)), mailed = o.status === 'shipped';
+  const why = h('textarea', { id: 'pack-why', maxlength: 200, placeholder: mailed ? 'For example: lost in the mail.' : 'For example: no shop had this card, or another one on the list.' });
+  return packInline('Refund ' + back + ' to ' + packWho(o),
+    'The buyer gets ' + back + ' back to the bank card they paid with, ' + (num(o.refunded_cents) ? 'the rest of what they paid' : 'the pack and its postage') + ', and is told. The order is closed.' +
+      (mailed ? ' The card has already been mailed: this is for one that was lost in the mail or arrived damaged. What you paid the shop' + (o.supplier_cost_cents != null ? ', ' + fmtCents(o.supplier_cost_cents) + ',' : '') + ' doesn’t come back.'
+        : o.status === 'ordered' ? ' You’ve already paid the shop' + (o.supplier_cost_cents != null ? ' ' + fmtCents(o.supplier_cost_cents) : '') + ' for the card: cancel that with the shop yourself.' : '') +
+      (o.live ? ' This is real money and can’t be undone.' : ' This is a test payment: no real money moves.'),
+    [packField('pack-why', 'Why (optional, kept with the order)', why)],
+    'Refund ' + back, (btn) => packRefund(o, why.value.trim(), btn), true);
+}
+function packSettingsForm(d) {
+  const states = h('input', { id: 'pack-states', type: 'text', autocomplete: 'off', autocapitalize: 'characters', maxlength: 400, placeholder: 'WI, CO, KS', value: (Array.isArray(d.states) ? d.states : []).join(', ') });
+  const limit = h('input', { id: 'pack-limit', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 3, value: num(d.daily_limit) ? String(num(d.daily_limit)) : '' });
+  return packInline('Where packs are sold, and how many',
+    'A buyer can buy only when the state on their account and the state the card ships to are both on the list. ' +
+      (!d.open ? 'Packs are closed, so this changes nothing for buyers until you open them.'
+        : d.live ? 'Packs are on sale, so adding a state starts sales there at once.' : 'Payments are in test mode, so this changes nothing for buyers until payments go live.'),
+    [packField('pack-states', 'States, as two-letter codes with commas between', states), packField('pack-limit', 'Packs one buyer can buy in 24 hours (1 to 100)', limit)],
+    'Save', (btn) => {
+      const codes = [...new Set(states.value.toUpperCase().split(/[\s,;]+/).filter(Boolean))];
+      const n = /^\d{1,3}$/.test(limit.value.trim()) ? parseInt(limit.value.trim(), 10) : 0;
+      if (!codes.length) return 'Enter at least one state. To stop selling to buyers, close packs with the switch instead.';
+      if (codes.some((s) => !/^[A-Z]{2}$/.test(s))) return PACK_REFUSE.state;
+      if (n < 1 || n > 100) return PACK_REFUSE.limit;
+      return packAct('vault_pack_admin_set', { p_states: codes, p_daily_limit: n }, btn, 'Saved.');
+    });
+}
+
+/* One step asked from a form. Null means it worked and the list is refreshed; otherwise the words for the form. */
+async function packAct(fn, args, btn, doneText) {
+  let said = null;
+  await during(btn, async () => {
+    try {
+      const r = await rpc(fn, args);
+      if (r && r.ok) {
+        toast(doneText);
+        PK.form = null;
+        await loadPacks();
+      } else if (r && r.reason === 'order') {
+        // The order isn't where this form thought it was, so the form goes with it.
+        toast(PACK_REFUSE.order, true);
+        PK.form = null;
+        await loadPacks();
+      } else {
+        said = own(PACK_REFUSE, r && r.reason) || 'That didn’t work.';
+      }
+    } catch (e) {
+      if (!(e && e.handled)) said = (e && e.message) || 'Something went wrong.';
+    }
+  });
+  return said;
+}
+
+/* Refunds a pack through the payment function. What it answers when it refuses is shown in the form. */
+async function packRefund(o, reason, btn) {
+  let said = null;
+  await during(btn, async () => {
+    try {
+      const r = await callFn('vault-pack-pay', { action: 'refund', code: o.code, reason: reason || null });
+      if (r && r.ok) {
+        toast('Refunded ' + fmtCents(packLeft(o)) + ' to ' + packWho(o) + '.');
+        PK.form = null;
+        await loadPacks();
+      } else {
+        said = packRefundSaid(r);
+      }
+    } catch (e) {
+      if (!(e && e.handled)) said = (e && e.message) || 'Something went wrong. Refresh before refunding again.';
+    }
+  });
+  return said;
+}
+
+/* Opens packs to buyers, or closes them. Opening is what starts real sales, so it is asked in full first. */
+async function packOpen(on, d, btn) {
+  const states = Array.isArray(d.states) ? d.states : [];
+  const who = states.length ? 'any member whose account and shipping address are both in ' + states.join(', ') + ' can buy packs with real money, up to ' + plural(d.daily_limit, 'pack') + ' each in 24 hours' : '';
+  const kept = ' Packs already paid for stay on this page: their cards still have to be bought and mailed, or refunded.';
+  const ok = await confirmBox(on
+    ? {
+        title: d.live ? 'Start selling packs to buyers?' : 'Open packs to buyers?',
+        body: (d.live
+          ? 'This starts real sales' + (who ? ': ' + who + '.' : '. No states are listed yet, so nobody can buy until you add one.')
+          : 'Payments are in test mode, so nothing changes for buyers yet: only developer accounts see packs, as now. The moment payments go live, buyers see packs and real sales start' + (who ? ': ' + who + '.' : '.')) +
+          ' Every pack sold is a card you have to buy and have mailed within two working days. You can stop again at any time.',
+        ok: d.live ? 'Start selling' : 'Open packs',
+      }
+    : d.live ? { title: 'Stop selling packs to buyers?', body: 'From now on only developer accounts see packs and can buy them.' + kept, ok: 'Stop selling' }
+      : { title: 'Close packs to buyers?', body: 'Payments are in test mode, so buyers don’t see packs now either. Closed, packs stay hidden from buyers when payments go live.' + kept, ok: 'Close packs' });
+  if (!ok) return;
+  PK.said = null;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_pack_admin_set', { p_open: on });
+      if (r && r.ok) {
+        toast(!on ? 'Packs are closed to buyers.' : d.live ? 'Packs are on sale.' : 'Packs are open. Buyers see them when payments go live.');
+        await loadPacks();
+        return;
+      }
+      PK.said = { at: 'open', text: own(PACK_REFUSE, r && r.reason) || 'That didn’t work. Packs are as they were.' };
+    } catch (e) {
+      if (e && e.handled) return;
+      PK.said = { at: 'open', text: (e && e.message) || 'Something went wrong.' };
+    }
+    renderPacks();
+  });
+}
+
+/* Builds a pack's card list again from today's prices. */
+async function packRebuild(p, btn) {
+  const ok = await confirmBox({
+    title: 'Rebuild the card list for ' + (p.title || 'this pack') + '?',
+    body: 'The list is made again from today’s prices: cards can move between price bands, join the list or drop off it. New packs are picked from the new list at once. Packs already paid for keep the list they were sold from. If any price band would hold fewer than five cards, nothing changes.',
+    ok: 'Rebuild list',
+  });
+  if (!ok) return;
+  const at = 'product:' + p.id;
+  PK.said = null;
+  await during(btn, async () => {
+    try {
+      const r = await rpc('vault_pack_admin_rebuild', { p_product: p.id });
+      if (r && r.ok) {
+        const n = r.counts && typeof r.counts === 'object' ? Object.values(r.counts).reduce((s, x) => s + num(x), 0) : 0;
+        toast('Card list rebuilt' + (n ? ': ' + plural(n, 'card') + '.' : '.'));
+        await loadPacks();
+        return;
+      }
+      const short = r && r.reason === 'short' ? (Array.isArray(p.tiers) ? p.tiers : []).find((t) => t && t.key === r.tier) : null;
+      PK.said = { at, text: r && r.reason === 'short'
+        ? 'Not rebuilt. At today’s prices, fewer than five cards have a list price of ' + (short ? packBand(short) : 'one of the price bands') + ', and every band needs at least five. The old list is still in use.'
+        : own(PACK_REFUSE, r && r.reason) || 'That didn’t work. The old list is still in use.' };
+    } catch (e) {
+      if (e && e.handled) return;
+      PK.said = { at, text: (e && e.message) || 'Something went wrong.' };
+    }
+    renderPacks();
+  });
+}
+
 /* ---- Tabs ---- */
-const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket };
+const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket, packs: loadPacks };
 function selectTab(name, focus) {
   if (!TABS.includes(name)) name = 'overview';
   S.tab = name;
@@ -3154,6 +4223,7 @@ function makeDemo() {
   const mkSale = (o) => {
     const fee = Math.round(o.price * 0.08), proc = Math.round(o.total * 0.029) + 30;
     return Object.assign({ live: true, grader: null, grade: null, cert: null, photos: ['demo/front.jpg', 'demo/back.jpg'], refunded_cents: 0, transfer_reversed_cents: 0,
+      checkout: 'C-' + o.code.slice(2), checkout_orders: 1, unmatched_refund_cents: 0,
       fee_cents: fee, stripe_fee_cents: proc, stripe_fee_actual_cents: proc, seller_cents: o.price + o.ship - fee - proc, price_cents: o.price, ship_cents: o.ship, total_cents: o.total,
       payment_intent: 'pi_demo_' + o.code.slice(2), charge: 'ch_demo', transfer: null, release_error: null, release_tries: 0, refund_error: null, refund_tries: 0,
       problem: null, dispute: null, attention: [] }, o);
@@ -3166,7 +4236,13 @@ function makeDemo() {
       mkSale({ code: 'M-7Q2KD9XA', status: 'shipped', card: mkCard('sv3pt5-205'), condition: 'NM', ship_method: 'tracked', price: 6200, ship: 500, total: 6700, buyer: buyerA, seller: ana,
         address: addrM('Sam Rivera', 'Austin', 'TX', '78701'), paid_at: at(9), ship_by: at(5), shipped_at: at(8), carrier: 'USPS', tracking: '9400111899223344556677', release_at: at(-2),
         problem: { reason: 'not_arrived', note: 'Tracking hasn’t moved in a week.', at: at(1), resolved_at: null, outcome: null }, attention: ['problem'] }),
-      mkSale({ code: 'M-3HFJ8W2C', status: 'paid', card: mkCard('sv3pt5-94'), condition: 'LP', ship_method: 'envelope', price: 450, ship: 150, total: 600, buyer: buyerB, seller: cy,
+      mkSale({ code: 'M-3HFJ8W2C', status: 'paid', card: mkCard('sv3pt5-94'), condition: 'LP', ship_method: 'envelope', price: 1250, ship: 150, total: 1400, buyer: buyerB, seller: cy,
+        checkout: 'C-8KD2MV7R', checkout_orders: 2, item_count: 3,
+        items: [
+          { listing_id: 'l-11', card: mkCard('sv3pt5-94'), condition: 'LP', grader: null, grade: null, cert: null, photos: ['demo/front.jpg', 'demo/back.jpg'], price_cents: 450 },
+          { listing_id: 'l-12', card: mkCard('sv3pt5-199'), condition: 'NM', grader: null, grade: null, cert: null, photos: ['demo/front.jpg', 'demo/back.jpg'], price_cents: 500 },
+          { listing_id: 'l-13', card: mkCard('sv4pt5-234'), condition: 'MP', grader: null, grade: null, cert: null, photos: ['demo/front.jpg', 'demo/back.jpg'], price_cents: 300 },
+        ],
         address: addrM('Jordan Lee', 'Portland', 'OR', '97201'), paid_at: at(3, 20), ship_by: at(0, -4), attention: ['late'] }),
       mkSale({ code: 'M-9ZC4T6PN', status: 'delivered', card: mkCard('swsh7-215'), condition: null, grader: 'PSA', grade: '10', cert: '81234567', ship_method: 'tracked', price: 148000, ship: 500, total: 148500,
         buyer: buyerA, seller: ben, address: addrM('Sam Rivera', 'Austin', 'TX', '78701'), paid_at: at(6), ship_by: at(2), shipped_at: at(5), carrier: 'UPS', tracking: '1Z999AA10123456784',
@@ -3179,7 +4255,19 @@ function makeDemo() {
       { id: 1, status: 'open', reason: 'photos', note: 'Same photos as an eBay listing.', created_at: at(0, 5), reporter: 'mintcondition', seller: { id: cy.id, email: cy.email, handle: cy.handle },
         listing: { id: 'l-1', name: 'Charizard ex', status: 'active', price_cents: 15800, condition: 'NM', grader: null, grade: null, photo: 'demo/front.jpg', card: mkCard('sv4pt5-234') } },
     ],
-    sellers: [ana, ben, cy].map((p, i) => ({ id: p.id, live: true, status: p.status, transfers: p.payable ? 'active' : 'pending', requirements: p.payable ? { due: 0 } : { due: 2 },
+    settings: { seller_approval: 'manual' },
+    applications: [
+      { id: 'u-newseller', status: 'pending', email: 'riley@example.com', handle: 'riley_rips', state: 'CA', account_since: at(120), developer: false, games: ['pokemon', 'onepiece'], volume: 'some',
+        links: 'eBay: riley_rips (412 feedback)', note: 'Mostly modern Pokémon singles pulled from my own boxes. Everything ships in a toploader.', applied_at: at(0, 6), times_applied: 1,
+        decided_at: null, decline_reason: null, reapply_at: null, payouts: null, listings: 0, sales: 0, purchases: 3, reports: 0 },
+      { id: 'u-second', status: 'pending', email: 'devon@example.com', handle: 'devon_tcg', state: 'NY', account_since: at(4), developer: false, games: ['mtg'], volume: 'many',
+        links: null, note: null, applied_at: at(1, 2), times_applied: 2, decided_at: null, decline_reason: 'Add a link to where you sell now.', reapply_at: null, payouts: null, listings: 0, sales: 0, purchases: 0, reports: 0 },
+      ...[ana, ben, cy].map((p, i) => ({ id: p.id, status: 'approved', email: p.email, handle: p.handle, state: 'TX', account_since: at(200), developer: false, games: ['pokemon'], volume: 'some',
+        links: null, note: null, applied_at: at(45 - i * 10), times_applied: 1, decided_at: at(44 - i * 10), decline_reason: null, reapply_at: null, payouts: p.status, listings: 3 + i, sales: 2, purchases: 1, reports: 0 })),
+      { id: 'u-no', status: 'declined', email: 'sketchy@example.com', handle: 'best_deals_4u', state: 'FL', account_since: at(2), developer: false, games: ['pokemon', 'yugioh'], volume: 'many',
+        links: null, note: 'bulk lots', applied_at: at(3), times_applied: 1, decided_at: at(2), decline_reason: 'We couldn’t find a selling history. Add a link and apply again.', reapply_at: at(-12), payouts: null, listings: 0, sales: 0, purchases: 0, reports: 0 },
+    ],
+    sellers: [ana, ben, cy].map((p, i) => ({ id: p.id, live: true, status: p.status, transfers: p.payable ? 'active' : 'pending', requirements: p.payable ? { due: 0 } : { due: 2 }, approved: true,
       account: 'acct_demo' + i, created_at: at(40 - i * 10), email: p.email, handle: p.handle, listings: 3 + i, sales: 2 - (i === 2 ? 1 : 0), open_orders: 1, problems: i === 0 ? 1 : 0, reports: i === 2 ? 1 : 0 })),
   };
   const mkAttention = (o) => {
@@ -3200,19 +4288,30 @@ function makeDemo() {
     const byState = {};
     for (const o of inYear) if (o.status !== 'refunded') { const s = o.address.state; byState[s] = byState[s] || { state: s, orders: 0, sales_cents: 0 }; byState[s].orders++; byState[s].sales_cents += o.total_cents - o.refunded_cents; }
     return {
-      settings: { live: false, open: false }, year,
+      settings: { live: false, open: false, seller_approval: mk.settings.seller_approval }, year,
       counts: { to_ship: mk.orders.filter((o) => o.status === 'paid').length, on_the_way: mk.orders.filter((o) => o.status === 'shipped').length,
         awaiting_payout: mk.orders.filter((o) => ['shipped', 'delivered'].includes(o.status) && !o.transfer).length,
         problems: mk.orders.filter((o) => o.attention.includes('problem')).length, disputes: 0, failing: mk.orders.filter((o) => o.attention.includes('payout_failed')).length,
-        listings: 9, reports: mk.reports.filter((r) => r.status === 'open').length, sellers: mk.sellers.filter((s) => s.status === 'active').length },
+        listings: 9, reports: mk.reports.filter((r) => r.status === 'open').length, sellers: mk.sellers.filter((s) => s.status === 'active').length,
+        applications: mk.applications.filter((a) => a.status === 'pending').length, approved_sellers: mk.applications.filter((a) => a.status === 'approved').length },
       money: { orders: inYear.length, sales_cents: sum(inYear, (o) => o.total_cents), refunded_cents: sum(inYear, (o) => o.refunded_cents),
         held_cents: sum(inYear.filter((o) => ['paid', 'shipped', 'delivered'].includes(o.status)), (o) => o.total_cents - o.refunded_cents),
         paid_to_sellers_cents: sum(out, (o) => o.seller_cents), fees_cents: sum(out, (o) => o.fee_cents), processing_cents: sum(out, (o) => o.stripe_fee_cents),
         stripe_fees_cents: sum(inYear, (o) => o.stripe_fee_actual_cents || 0), kept_cents: sum(out, (o) => o.fee_cents), absorbed_cents: 0, lost_cents: 0, test_orders: 0 },
       states: Object.values(byState).sort((x, y) => y.sales_cents - x.sales_cents),
       orders: list, sellers: mk.sellers, reports: mk.reports,
+      applications: mk.applications.slice().sort((x, y) => (y.status === 'pending') - (x.status === 'pending')),
     };
   };
+  api.vault_market_admin_application = ({ p_user, p_action, p_reason, p_reapply_days }) => {
+    const a = mk.applications.find((x) => x.id === p_user);
+    if (!a) return { ok: false, reason: 'not_found' };
+    const days = p_reapply_days == null ? 14 : p_reapply_days;
+    if (p_action === 'approve') Object.assign(a, { status: 'approved', decided_at: new Date().toISOString(), decline_reason: null, reapply_at: null });
+    else Object.assign(a, { status: 'declined', decided_at: new Date().toISOString(), decline_reason: p_reason || null, reapply_at: new Date(Date.now() + days * DAY).toISOString(), listings: 0 });
+    return { ok: true, status: a.status };
+  };
+  api.vault_market_admin_approval = ({ p_mode }) => { mk.settings.seller_approval = p_mode; return { ok: true, seller_approval: p_mode }; };
   api.vault_market_admin_order = ({ p_code, p_action }) => {
     const o = mk.orders.find((x) => x.code === p_code);
     if (!o) return { ok: false, reason: 'not_found' };
@@ -3242,6 +4341,224 @@ function makeDemo() {
     r.status = p_action === 'remove' ? 'actioned' : 'dismissed';
     if (p_action === 'remove' && r.listing) r.listing.status = 'removed';
     return { ok: true };
+  };
+
+  // Sell to Vault: cards Vault is buying from sellers, in every state an offer can be in.
+  const buyOffer = (o) => Object.assign({ live: true, rate: 0.7, tracked: o.market_cents >= 2000, offer_cents: Math.floor(o.market_cents * 0.7), mail_by: at(-4), mailed_at: null, carrier: null, tracking: null,
+    received_at: null, revised_cents: null, revise_note: null, revised_at: null, pay_cents: null, paid_at: null, return_note: null, return_carrier: null, return_tracking: null, returned_at: null,
+    cancel_reason: null, cancelled_at: null, pay_error: null, pay_tries: 0, transfer: null, can_pay: true, sold_before: 0, sent_back_before: 0, return_to: null }, o);
+  const vbuy = {
+    settings: { open: true, rate: 0.7, budget_cents: 40000, address: { name: 'Vault Cards', line1: 'PO Box 123', line2: '', city: 'Los Angeles', state: 'CA', zip: '90001' }, min_cents: 500, max_cents: 20000, tracked_from_cents: 2000, hold_days: 7 },
+    offers: [
+      buyOffer({ code: 'B-4KD82MXA', status: 'received', card: mkCard('sv3pt5-205'), market_cents: 6200, user: ana.id, handle: ana.handle, email: ana.email, accepted_at: at(4), mailed_at: at(3), carrier: 'USPS', tracking: '9400111899223300112233', received_at: at(0, 2), sold_before: 2 }),
+      buyOffer({ code: 'B-9QW3ZP1C', status: 'agreed', card: mkCard('swsh7-94'), market_cents: 980, user: ben.id, handle: ben.handle, email: ben.email, accepted_at: at(6), mailed_at: at(5), received_at: at(2), revised_cents: 500, revise_note: 'Whitening on two back corners, so it’s Lightly Played.', revised_at: at(2), pay_cents: 500, sold_before: 1 }),
+      buyOffer({ code: 'B-7HN5TR2E', status: 'returning', card: mkCard('sv1-245'), market_cents: 4810, user: cy.id, handle: cy.handle, email: cy.email, accepted_at: at(5), mailed_at: at(4), carrier: 'USPS', tracking: '9400111899223300445566', received_at: at(1), return_note: 'This copy isn’t a real card.', can_pay: false,
+        return_to: { name: 'Cy Park', line1: '48 Demo Ave', line2: 'Apt 2', city: 'Portland', state: 'OR', zip: '97201' } }),
+      buyOffer({ code: 'B-8RT4GH6Q', status: 'revised', card: mkCard('swsh12pt5-GG69'), market_cents: 14800, user: ana.id, handle: ana.handle, email: ana.email, accepted_at: at(5), mailed_at: at(4), carrier: 'UPS', tracking: '1Z999AA10123456784', received_at: at(1), revised_cents: 8000, revise_note: 'A light crease near the top edge.', revised_at: at(1), sold_before: 2 }),
+      buyOffer({ code: 'B-2LM6VB8D', status: 'mailed', card: mkCard('sv3-223'), market_cents: 7025, user: ben.id, handle: ben.handle, email: ben.email, accepted_at: at(2), mailed_at: at(1), carrier: 'USPS', tracking: '9400111899223300778899', sold_before: 1 }),
+      buyOffer({ code: 'B-5XC1JK9F', status: 'accepted', card: mkCard('sv3pt5-199'), market_cents: 11240, user: ana.id, handle: ana.handle, email: ana.email, accepted_at: at(1), mail_by: at(-6), sold_before: 2 }),
+      buyOffer({ code: 'B-1AA7PL3M', status: 'paid', card: mkCard('sv2-203'), market_cents: 14200, user: ana.id, handle: ana.handle, email: ana.email, accepted_at: at(12), mailed_at: at(11), carrier: 'USPS', tracking: '9400111899223300990011', received_at: at(8), pay_cents: 9940, paid_at: at(8), transfer: 'tr_demo_1AA7PL3M', sold_before: 2 }),
+      buyOffer({ code: 'B-6ZE2NW4T', status: 'paid', card: mkCard('sv3pt5-205'), market_cents: 6100, user: ben.id, handle: ben.handle, email: ben.email, accepted_at: at(20), mailed_at: at(19), received_at: at(16), pay_cents: 4270, paid_at: at(16), transfer: 'tr_demo_6ZE2NW4T', sold_before: 1 }),
+      buyOffer({ code: 'B-3YU9SD5K', status: 'cancelled', card: mkCard('swsh7-94'), market_cents: 990, user: cy.id, handle: cy.handle, email: cy.email, accepted_at: at(15), mail_by: at(8), cancel_reason: 'expired', cancelled_at: at(8), can_pay: false }),
+    ],
+  };
+  const buyOrder = { received: 0, agreed: 0, paying: 0, returning: 1, mailed: 2, revised: 3, accepted: 4 };
+  const buyJson = () => {
+    const paid = vbuy.offers.filter((o) => o.status === 'paid');
+    const week = vbuy.offers.filter((o) => NOW - new Date(o.accepted_at) < 7 * DAY && !['cancelled', 'returning', 'returned'].includes(o.status));
+    return {
+      settings: Object.assign({}, vbuy.settings, { week_cents: sum(week, (o) => (o.pay_cents != null ? o.pay_cents : o.offer_cents)), paid_cents: sum(paid, (o) => o.pay_cents), paid_cards: paid.length, live: true }),
+      offers: vbuy.offers.slice().sort((x, y) => ((buyOrder[x.status] != null ? buyOrder[x.status] : 5) - (buyOrder[y.status] != null ? buyOrder[y.status] : 5)) || new Date(y.accepted_at) - new Date(x.accepted_at)),
+    };
+  };
+  api.vault_buy_admin = () => buyJson();
+  api.vault_buy_admin_settings = ({ p_open, p_budget_cents, p_address, p_rate }) => {
+    if (p_budget_cents != null) { if (p_budget_cents < 0 || p_budget_cents > 10000000) return { ok: false, reason: 'budget' }; vbuy.settings.budget_cents = p_budget_cents; }
+    if (p_rate != null) { if (p_rate < 0.3 || p_rate > 0.9) return { ok: false, reason: 'rate' }; vbuy.settings.rate = Math.round(p_rate * 100) / 100; }
+    if (p_address != null) {
+      const e = {};
+      if (String(p_address.name || '').trim().length < 2) e.name = 'Enter the name for the label.';
+      if (String(p_address.line1 || '').trim().length < 4) e.line1 = 'Enter the street address.';
+      if (String(p_address.city || '').trim().length < 2) e.city = 'Enter the city.';
+      if (!/^[A-Z]{2}$/.test(String(p_address.state || ''))) e.state = 'Pick a state.';
+      if (!/^\d{5}(-\d{4})?$/.test(String(p_address.zip || ''))) e.zip = 'ZIP: 5 digits.';
+      if (Object.keys(e).length) return { ok: false, reason: 'address', errors: e };
+      vbuy.settings.address = p_address;
+    }
+    if (p_open != null) {
+      if (p_open && !vbuy.settings.address) return { ok: false, reason: 'address' };
+      if (p_open && !(vbuy.settings.budget_cents > 0)) return { ok: false, reason: 'budget' };
+      vbuy.settings.open = !!p_open;
+    }
+    return { ok: true, settings: buyJson().settings };
+  };
+  api.vault_buy_admin_offer = ({ p_code, p_action, p_cents, p_note, p_carrier, p_tracking }) => {
+    const o = vbuy.offers.find((x) => x.code === p_code), now = new Date().toISOString();
+    if (!o) return { ok: false, reason: 'not_found' };
+    const note = String(p_note == null ? '' : p_note).trim();
+    if (p_action === 'receive') {
+      if (!['accepted', 'mailed'].includes(o.status)) return { ok: false, reason: 'status' };
+      Object.assign(o, { status: 'received', received_at: now });
+    } else if (p_action === 'revise') {
+      if (o.status !== 'received') return { ok: false, reason: 'status' };
+      if (!(p_cents >= 1 && p_cents < o.offer_cents)) return { ok: false, reason: 'cents' };
+      if (!note || note.length > 300) return { ok: false, reason: 'note' };
+      Object.assign(o, { status: 'revised', revised_cents: p_cents, revise_note: note, revised_at: now });
+    } else if (p_action === 'return') {
+      if (!['received', 'revised', 'agreed'].includes(o.status)) return { ok: false, reason: 'status' };
+      if (!note || note.length > 300) return { ok: false, reason: 'note' };
+      Object.assign(o, { status: 'returning', return_note: note, pay_cents: null, return_to: o.return_to || { name: 'Demo Seller', line1: '12 Demo St', line2: '', city: 'Austin', state: 'TX', zip: '78701' } });
+    } else if (p_action === 'returned') {
+      if (o.status !== 'returning') return { ok: false, reason: 'status' };
+      if (p_tracking && !/^[A-Z0-9-]{5,40}$/.test(String(p_tracking).toUpperCase())) return { ok: false, reason: 'tracking' };
+      Object.assign(o, { status: 'returned', returned_at: now, return_carrier: p_tracking ? p_carrier || 'USPS' : null, return_tracking: p_tracking ? String(p_tracking).toUpperCase() : null });
+    } else if (p_action === 'cancel') {
+      if (!['accepted', 'mailed'].includes(o.status)) return { ok: false, reason: 'status' };
+      Object.assign(o, { status: 'cancelled', cancel_reason: 'vault', cancelled_at: now });
+    }
+    return { ok: true, offer: o };
+  };
+  // The pay function: in the demo the first try at the agreed offer is refused for a short balance, to show that.
+  api['fn:vault-market-buy'] = ({ action, code }) => {
+    const o = vbuy.offers.find((x) => x.code === code);
+    if (action !== 'pay' || !o) return { ok: false, reason: 'not_found' };
+    if (!['received', 'agreed', 'paying'].includes(o.status) || o.transfer) return { ok: false, reason: 'status' };
+    if (!o.can_pay) return { ok: false, reason: 'seller' };
+    if (o.status === 'agreed' && !o.pay_tries) {
+      Object.assign(o, { pay_tries: 1, pay_error: 'You have insufficient available funds in your Stripe account.' });
+      return { ok: false, reason: 'balance' };
+    }
+    Object.assign(o, { status: 'paid', pay_cents: o.pay_cents != null ? o.pay_cents : o.offer_cents, paid_at: new Date().toISOString(), transfer: 'tr_demo_' + o.code.slice(2), pay_error: null, pay_tries: o.pay_tries + 1 });
+    return { ok: true, offer: o };
+  };
+
+  // Art packs: a card list of made-up cards and artists (none of them real, and no pictures), and an order at every step.
+  const pkTiers = [{ key: 'floor', share: 75, min_cents: 350, max_cents: 450 }, { key: 'par', share: 12, min_cents: 900, max_cents: 1100 },
+    { key: 'plus', share: 8, min_cents: 1400, max_cents: 1600 }, { key: 'top', share: 5, min_cents: 1800, max_cents: 2000 }];
+  const pkCards = [
+    ['tdl-201', 'Lanternfin', 'Tidal Lanterns', 'Mira Okonjo', 365], ['tdl-204', 'Brinecap', 'Tidal Lanterns', 'Teo Halvard', 390], ['ebh-188', 'Cinderwisp', 'Ember Hollow', 'Suki Marlowe', 410],
+    ['ebh-191', 'Sootlark', 'Ember Hollow', 'Idris Vane', 372], ['glm-176', 'Pebblehog', 'Glass Meadow', 'Noor Castellan', 445], ['glm-179', 'Thistlefawn', 'Glass Meadow', 'Mira Okonjo', 428],
+    ['nor-210', 'Mossback Cub', 'Night Orchard', 'Pia Lindqvist', 356],
+    ['tdl-207', 'Driftkit', 'Tidal Lanterns', 'Odile Ferran', 940], ['ebh-194', 'Emberlynx', 'Ember Hollow', 'Teo Halvard', 1060], ['glm-182', 'Fernadillo', 'Glass Meadow', 'Suki Marlowe', 985],
+    ['nor-213', 'Hollowl', 'Night Orchard', 'Idris Vane', 1015], ['nor-215', 'Starnewt', 'Night Orchard', 'Noor Castellan', 1090],
+    ['tdl-209', 'Tidewhelp', 'Tidal Lanterns', 'Pia Lindqvist', 1420], ['ebh-197', 'Quillumbra', 'Ember Hollow', 'Odile Ferran', 1510], ['glm-185', 'Marblemink', 'Glass Meadow', 'Mira Okonjo', 1475],
+    ['nor-218', 'Bramblebat', 'Night Orchard', 'Teo Halvard', 1560], ['nor-220', 'Velvetoad', 'Night Orchard', 'Suki Marlowe', 1595],
+    ['tdl-212', 'Dewdrake', 'Tidal Lanterns', 'Idris Vane', 1820], ['ebh-199', 'Sunspout', 'Ember Hollow', 'Noor Castellan', 1890], ['glm-188', 'Frostferret', 'Glass Meadow', 'Pia Lindqvist', 1925],
+    ['nor-222', 'Rookfern', 'Night Orchard', 'Odile Ferran', 1960], ['nor-224', 'Paperwing', 'Night Orchard', 'Mira Okonjo', 1995],
+  ].map(([id, name, set_name, artist, cents]) => ({ price_cents: cents, tier: pkTiers.find((t) => cents >= t.min_cents && cents <= t.max_cents).key,
+    card: { id, name, set_name, number: id.split('-')[1], rarity: 'Illustration Rare', artist, image_small: null, image_large: null, url: 'https://example.com/cards/' + id } }));
+  const pkCard = (id) => pkCards.find((x) => x.card.id === id);
+  const pkCounts = () => { const n = {}; for (const t of pkTiers) n[t.key] = pkCards.filter((x) => x.tier === t.key).length; return n; };
+  const pkOrder = (code, cardId, o) => {
+    const c = cardId ? pkCard(cardId) : null;
+    return Object.assign({ code, status: 'paid', live: true, at: o.paid_at, product: 'ir-10', price_cents: 1000, postage_cents: 150, total_cents: 1150, paid_cents: 1150,
+      payment_intent: 'pi_demo_' + code.slice(2), charge: 'ch_demo_' + code.slice(2), stripe_fee_cents: 63, refunded_cents: 0, refund_reason: null, refunded_at: null, cancel_reason: null, list_version: 1,
+      tier: c ? c.tier : null, card: c ? c.card : null, card_cents: c ? c.price_cents : null, opened_at: null, buy_by: null, supplier: null, supplier_ref: null, supplier_cost_cents: null,
+      ordered_at: null, shipped_at: null, carrier: null, tracking: null, swapped: [], dispute: null }, o);
+  };
+  const pk = {
+    open: false, live: true, states: ['AK', 'CO', 'KS', 'ND', 'NH', 'RI', 'WI'], daily_limit: 10,
+    product: { id: 'ir-10', title: 'Illustration rare pack', price_cents: 1000, postage_cents: 150, active: true, tiers: pkTiers, list_version: 1, list_built_at: at(6) },
+    orders: [
+      pkOrder('P-4KQ7M2XA', 'ebh-188', { buyer: 'mayapulls', paid_at: at(0, 5), opened_at: at(0, 5), buy_by: at(-2), address: addr('Maya Thompson', '418 Alder St', 'Apt 3', 'Madison', 'WI', '53703') }),
+      pkOrder('P-9TD3B6RC', 'nor-224', { buyer: 'okafor_tcg', paid_at: at(4, 2), buy_by: at(1), address: addr('Daniel Okafor', '2207 Ridgewood Ave', null, 'Denver', 'CO', '80203') }),
+      pkOrder('P-2HW8N5LE', 'ebh-194', { buyer: 'Vault member', paid_at: at(1, 3), opened_at: at(1, 2), buy_by: at(-1), address: addr('Lucia Fernandez', '62 Prairie View Dr', null, 'Wichita', 'KS', '67202'),
+        swapped: [{ card: pkCard('tdl-207').card, card_cents: 940, tier: 'par', at: at(0, 8) }] }),
+      pkOrder('P-7LC1V9QF', 'tdl-204', { status: 'ordered', buyer: 'elenar', paid_at: at(2, 4), opened_at: at(2, 3), buy_by: at(0), ordered_at: at(1, 6), supplier: 'Corner Card Shop', supplier_ref: 'CCS-48213', supplier_cost_cents: 612,
+        address: addr('Elena Ruiz', '930 Granite St', null, 'Concord', 'NH', '03301') }),
+      pkOrder('P-5ZN4J8WD', 'ebh-197', { status: 'ordered', buyer: 'tombecker', paid_at: at(5), opened_at: at(5), buy_by: at(3), ordered_at: at(3, 2), supplier: 'Harbor Singles', supplier_cost_cents: 1688,
+        address: addr('Tom Becker', '15 Larkspur Ln', null, 'Providence', 'RI', '02903'), dispute: { id: 'dp_demo_pack', status: 'needs_response', reason: 'product_not_received', amount: 1150 } }),
+      pkOrder('P-8F0A1B3C', 'nor-210', { status: 'shipped', buyer: 'hschmidt', paid_at: at(9), opened_at: at(9), buy_by: at(7), ordered_at: at(8), shipped_at: at(7), supplier: 'Corner Card Shop', supplier_ref: 'CCS-47702', supplier_cost_cents: 588,
+        carrier: 'USPS', tracking: '9400111899223344556677', address: addr('Hannah Schmidt', '501 9th St N', 'Apt 2C', 'Fargo', 'ND', '58102') }),
+      pkOrder('P-C3A8E512', 'nor-215', { status: 'shipped', buyer: 'mreed', paid_at: at(12), opened_at: at(11), buy_by: at(10), ordered_at: at(11), shipped_at: at(9), supplier: 'Harbor Singles', supplier_ref: 'HS-90155', supplier_cost_cents: 1242,
+        address: addr('Marcus Reed', '88 Spruce St', null, 'Anchorage', 'AK', '99501') }),
+      pkOrder('P-6A3F9E21', 'glm-176', { status: 'refunded', buyer: 'noahk', paid_at: at(6), opened_at: at(6), buy_by: at(4), refunded_cents: 1150, refunded_at: at(5, 2), refund_reason: 'No shop had this card, or another one on the list.',
+        address: addr('Noah Kim', '8 Juniper Ct', null, 'Milwaukee', 'WI', '53202') }),
+      pkOrder('P-0B7D42C5', null, { status: 'turned_away', cancel_reason: 'account', buyer: 'Deleted account', paid_at: at(10), refunded_cents: 1150, refunded_at: at(10), address: { state: 'CO', zip: '80014' } }),
+      // Left over from testing before payments went live: still waiting, and tagged as a test payment.
+      pkOrder('P-3M6R0T8Y', 'tdl-201', { live: false, buyer: 'vaulttester', paid_at: at(15), opened_at: at(15), buy_by: at(13), address: addr('Vault Tester', '77 Sample Rd', null, 'Madison', 'WI', '53704') }),
+    ],
+  };
+  const pkJson = () => {
+    const pick = (statuses, when, newestFirst) => pk.orders.filter((o) => statuses.includes(o.status))
+      .sort((x, y) => (new Date(x[when]) - new Date(y[when])) * (newestFirst ? -1 : 1))
+      .map((o) => Object.assign({}, o, { late: o.status === 'paid' && new Date(o.buy_by) < Date.now() }));
+    // Cards to buy and to ship come from both Stripe modes; recent orders and the money are the current mode's only.
+    const mine = (o) => o.live === pk.live;
+    const sold = pk.orders.filter((o) => o.status !== 'turned_away' && mine(o)), byTier = {};
+    for (const o of sold) if (o.tier) byTier[o.tier] = (byTier[o.tier] || 0) + 1;
+    return {
+      open: pk.open, states: pk.states, daily_limit: pk.daily_limit, live: pk.live,
+      products: [Object.assign({}, pk.product, { counts: pkCounts() })],
+      to_buy: pick(['paid'], 'paid_at'), to_ship: pick(['ordered'], 'ordered_at'), recent: pick(['shipped', 'refunded', 'turned_away'], 'paid_at', true).filter(mine),
+      money: { packs: sold.length, taken_cents: sum(sold, (o) => o.paid_cents), stripe_fee_cents: sum(sold, (o) => o.stripe_fee_cents), card_cost_cents: sum(sold, (o) => o.supplier_cost_cents || 0),
+        refunded_cents: sum(sold, (o) => o.refunded_cents), by_tier: byTier },
+    };
+  };
+  const pkOpen = (code, statuses) => pk.orders.find((o) => o.code === code && statuses.includes(o.status));
+  api.vault_packs_admin = () => pkJson();
+  api.vault_pack_admin_ordered = ({ p_code, p_supplier, p_ref, p_cost_cents }) => {
+    if (p_cost_cents == null || p_cost_cents < 0 || p_cost_cents > 100000) return { ok: false, reason: 'cost' };
+    if (String(p_supplier || '').trim().length < 2) return { ok: false, reason: 'supplier' };
+    const o = pkOpen(p_code, ['paid', 'ordered']);
+    if (!o) return { ok: false, reason: 'order' };
+    Object.assign(o, { status: 'ordered', ordered_at: o.ordered_at || new Date().toISOString(), supplier: String(p_supplier).trim().slice(0, 80), supplier_ref: String(p_ref || '').trim().slice(0, 80) || null, supplier_cost_cents: p_cost_cents });
+    return { ok: true, order: o };
+  };
+  api.vault_pack_admin_shipped = ({ p_code, p_carrier, p_tracking }) => {
+    // Called again on an order already mailed, it only corrects the carrier and tracking number.
+    const o = pkOpen(p_code, ['ordered', 'shipped']);
+    if (!o) return { ok: false, reason: 'order' };
+    Object.assign(o, { status: 'shipped', shipped_at: o.shipped_at || new Date().toISOString(), carrier: String(p_carrier || '').trim().slice(0, 20) || null, tracking: String(p_tracking || '').trim().slice(0, 60) || null });
+    return { ok: true, order: o };
+  };
+  api.vault_pack_admin_swap = ({ p_code, p_card_id }) => {
+    const o = pkOpen(p_code, ['paid', 'ordered']), c = pkCard(p_card_id);
+    if (!o) return { ok: false, reason: 'order' };
+    if (!c || c.card.id === o.card.id) return { ok: false, reason: 'card' };
+    if (c.price_cents < o.card_cents) return { ok: false, reason: 'cheaper' };
+    Object.assign(o, { swapped: o.swapped.concat({ card: o.card, card_cents: o.card_cents, tier: o.tier, at: new Date().toISOString() }), tier: c.tier, card: c.card, card_cents: c.price_cents,
+      status: 'paid', ordered_at: null, supplier: null, supplier_ref: null, supplier_cost_cents: null, buy_by: new Date(Date.now() + 2 * DAY).toISOString() });
+    return { ok: true, order: o };
+  };
+  api.vault_pack_admin_set = ({ p_open, p_states, p_daily_limit }) => {
+    if (p_states != null) {
+      const codes = [...new Set(p_states.map((s) => String(s).trim().toUpperCase()).filter(Boolean))].sort();
+      if (codes.some((s) => !/^[A-Z]{2}$/.test(s))) return { ok: false, reason: 'state' };
+      pk.states = codes;
+    }
+    if (p_daily_limit != null) {
+      if (p_daily_limit < 1 || p_daily_limit > 100) return { ok: false, reason: 'limit' };
+      pk.daily_limit = p_daily_limit;
+    }
+    if (p_open != null) pk.open = !!p_open;
+    return { ok: true, open: pk.open, states: pk.states, daily_limit: pk.daily_limit };
+  };
+  api.vault_pack_admin_rebuild = ({ p_product }) => {
+    if (p_product !== pk.product.id) return { ok: false, reason: 'product' };
+    Object.assign(pk.product, { list_version: pk.product.list_version + 1, list_built_at: new Date().toISOString() });
+    return { ok: true, version: pk.product.list_version, counts: pkCounts() };
+  };
+  // The cards an order can be swapped to: the others on its list with the same list price or more, cheapest first.
+  // An empty list when there are none; nothing at all when the order isn't waiting to be bought or mailed.
+  api.vault_pack_admin_swaps = ({ p_code }) => {
+    const o = pkOpen(p_code, ['paid', 'ordered']);
+    if (!o) return null;
+    return pkCards.filter((x) => x.card.id !== o.card.id && x.price_cents >= o.card_cents)
+      .sort((x, y) => x.price_cents - y.price_cents || x.card.name.localeCompare(y.card.name))
+      .map((x) => Object.assign({}, x.card, { tier: x.tier, price_cents: x.price_cents }));
+  };
+  // The refund function, refusing only as the real one does: an order it can't find, one already refunded in full, and
+  // (in Stripe's words) a payment with a chargeback on it. It gives back whatever is left of the payment.
+  api['fn:vault-pack-pay'] = ({ action, code, reason }) => {
+    if (action !== 'refund') throw new AppError('The demo only refunds packs.');
+    const o = pk.orders.find((x) => x.code === String(code || '').trim().toUpperCase() && x.paid_at && x.payment_intent);
+    if (!o) return { ok: false, reason: 'not_found' };
+    if (o.refunded_cents >= o.paid_cents) return { ok: false, reason: 'status' };
+    if (o.dispute) return { ok: false, reason: 'dispute', message: 'Charge ' + o.charge + ' has been charged back; cannot issue a refund.' };
+    Object.assign(o, { status: ['paid', 'ordered', 'shipped'].includes(o.status) ? 'refunded' : o.status, refunded_cents: o.paid_cents, refunded_at: o.refunded_at || new Date().toISOString(),
+      refund_reason: String(reason || '').trim().slice(0, 200) || o.refund_reason });
+    return { ok: true, order: o.code, code: o.code, status: o.status, refunded_cents: o.refunded_cents };
   };
 
   return (fn, args) => new Promise((resolve, reject) => {
@@ -3279,6 +4596,8 @@ function init() {
   });
   $('signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
   $('denied-signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
+  $('mfa-form').addEventListener('submit', submitMfa);
+  $('mfa-signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
 
   /* Tabs */
   for (const t of TABS) $('tab-' + t).addEventListener('click', () => selectTab(t));
@@ -3323,6 +4642,11 @@ function init() {
   $('confirm-no').addEventListener('click', () => dlg.close(''));
   dlg.addEventListener('click', (ev) => { if (ev.target === dlg) dlg.close(''); });
   dlg.addEventListener('cancel', () => { dlg.returnValue = ''; });
+  const dec = $('decline');
+  $('decline-yes').addEventListener('click', () => dec.close('yes'));
+  $('decline-no').addEventListener('click', () => dec.close(''));
+  dec.addEventListener('click', (ev) => { if (ev.target === dec) dec.close(''); });
+  dec.addEventListener('cancel', () => { dec.returnValue = ''; });
 
   /* Stock */
   $('stock-refresh').addEventListener('click', loadStock);
@@ -3375,6 +4699,9 @@ function init() {
   $('market-export').addEventListener('click', exportMarketStates);
   $('market-refresh').addEventListener('click', loadMarket);
 
+  /* Packs */
+  $('packs-refresh').addEventListener('click', () => { PK.said = null; loadPacks(); });
+
   /* The sticky panels sit under the header, however tall it is */
   const top = $('top');
   const measure = () => document.documentElement.style.setProperty('--top-h', top.offsetHeight + 'px');
@@ -3386,7 +4713,12 @@ function init() {
     if (DEMO || ev.key !== STORE_KEY) return;
     const saved = store.get();
     if (!saved && session) endSession('You signed out in another tab.');
-    else if (saved && session) { session = saved; scheduleRefresh(); }
+    else if (saved && session) {
+      const passedCodeElsewhere = !$('view-mfa').hidden && tokenAal(saved.access_token) === 'aal2';
+      session = saved;
+      scheduleRefresh();
+      if (passedCodeElsewhere) startApp();   // the code was entered in another tab
+    }
     else if (saved && !$('view-signin').hidden) {   // signed in from another tab
       session = saved;
       $('signin-password').value = '';
