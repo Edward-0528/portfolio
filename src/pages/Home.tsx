@@ -115,7 +115,7 @@ const SHELF = [
     tilt: '-rotate-1',
     icon: <img src="/img/cmw-icon.webp" alt="" className="brut size-14 rounded-2xl" />,
     name: 'Cross My Words',
-    kind: 'Word game · iOS, Android soon',
+    kind: 'Word game · iOS + Android',
     tags: ['Flutter', 'Flame', 'Firebase'],
     shot: <img src="/img/cmw-find.webp" alt="" className="brut absolute -bottom-28 left-1/2 w-[190px] -translate-x-1/2 rounded-[1.6rem]" />,
   },
@@ -299,7 +299,7 @@ function CrossMyWordsCard() {
   return (
     <section id="crossmywords" aria-labelledby="crossmywords-title" className="wrap pt-20">
       <div className="brut shadow-hard-lg relative flex flex-wrap gap-11 rounded-[2rem] bg-sky p-6 sm:p-11">
-        <Badge className="left-8 -rotate-2">APP #3 · JUST LAUNCHED</Badge>
+        <Badge className="left-8 -rotate-2">APP #3 · LIVE</Badge>
         <div className="min-w-0 flex-[1_1_380px]">
           <div className="flex items-center gap-4">
             <img src="/img/cmw-icon.webp" alt="" className="brut size-[76px] rounded-[1.25rem]" />
@@ -311,11 +311,12 @@ function CrossMyWordsCard() {
             </div>
           </div>
           <p className="mt-5 text-lg leading-relaxed font-medium">
-            Swipe across the grid to trace hidden words, learn what each one means, and keep your daily streak alive. Live
-            on the App Store now, with Android arriving in {CROSS_MY_WORDS.androidLaunch}.
+            Swipe across the grid to trace hidden words, learn what each one means, and keep your daily streak alive. Free on
+            the App Store and Google Play.
           </p>
           <ul className="mt-6 flex flex-col gap-3">
             <Feature what="Trace hidden words in any direction" tech="Flame engine" tone="text-sky" />
+            <Feature what="Shifting levels that reshuffle after each find" tech="Dart" tone="text-sky" />
             <Feature what="A definition for all 574 words in the game" tech="Flutter + Riverpod" tone="text-sky" />
             <Feature what="Daily challenge and streak reminders" tech="Local notifications" tone="text-sky" />
             <Feature what="Cloud save, Game Center, Sign in with Apple" tech="Firebase" tone="text-sky" />
@@ -323,9 +324,7 @@ function CrossMyWordsCard() {
           </ul>
           <div className="mt-7 flex flex-wrap items-center gap-3.5">
             <a href={CROSS_MY_WORDS.appStore} className="btn-primary">App Store ↗</a>
-            <span className="brut inline-flex -rotate-2 items-center rounded-xl bg-white px-4 py-2.5 text-[15px] font-bold">
-              Android · {CROSS_MY_WORDS.androidLaunch}
-            </span>
+            <a href={CROSS_MY_WORDS.googlePlay} className="btn-ghost">Google Play ↗</a>
           </div>
         </div>
         <div className="flex min-w-0 flex-[1_1_440px] items-start justify-center gap-4 self-center" aria-hidden="true">

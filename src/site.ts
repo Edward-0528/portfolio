@@ -1,5 +1,5 @@
 // Facts used across pages. Numbers come from the project repos (git history,
-// test runs, docs) as of October 2026 and the App Store listing as of November 2026;
+// test runs, docs) as of October 2026 and the store listings as of December 2026;
 // update them here, not inline.
 
 export const PERSON = {
@@ -21,7 +21,7 @@ export const CORE_PLUS = {
   releases: '80+',
   /** App Store average and rating count. */
   rating: '5.0',
-  ratings: '12',
+  ratings: '15',
 }
 
 export const COSMIC = {
@@ -30,13 +30,12 @@ export const COSMIC = {
   levels: '500',
   googlePlay: 'https://play.google.com/store/apps/details?id=com.cosmiccuties.cosmic_cuties',
   /** Leave empty until the App Store listing is live; the site then shows an "in review" note instead of a link. */
-  appStore: '',
+  appStore: 'https://apps.apple.com/us/app/cosmic-cuties-match-3-puzzle/id6818844800',
 }
 
 export const CROSS_MY_WORDS = {
   appStore: 'https://apps.apple.com/us/app/cross-my-words/id6766165878',
-  /** Shown until the Android build is out; then add the Play link here and drop this. */
-  androidLaunch: 'December 2026',
+  googlePlay: 'https://play.google.com/store/apps/details?id=com.crossywords.app',
 }
 
 export const ONCE_A_LIAR = {
