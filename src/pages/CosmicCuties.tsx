@@ -76,7 +76,7 @@ export function CosmicCuties() {
         <div className="mx-auto max-w-5xl px-5 sm:px-8">
           <img
             src="/img/cc-banner.webp"
-            alt="Cosmic Cuties banner: a smiling ringed planet and the words 'a very relaxing match-3'"
+            alt="Cosmic Cuties banner: a winking ringed planet with a star, sun, moon and rocket, and the words 'a very relaxing match-3'"
             className="w-full rounded-3xl"
           />
         </div>
