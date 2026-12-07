@@ -668,7 +668,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
         </div>
       </div>
       <div id="packs-body"></div>
-      <p class="note">A buyer pays for a pack and one card is picked for them at random from the pack’s list, once, when the payment arrives. You then buy that card from a card shop and have it mailed straight to the buyer, within two working days. If no shop can supply it, swap it for another card from the same list with the same list price or higher, or refund the buyer. Nothing here moves money except Refund.</p>
+      <p class="note">A buyer pays for a pack and one card is picked for them at random from the pack’s list, once, when the payment arrives. You then buy that card from a card shop and have it mailed straight to the buyer, within two working days. If no shop can supply it, swap it for another card from the same list with the same list price or higher. Art packs aren’t refunded, and nothing here moves money.</p>
     </section>
 
     <section id="panel-vault" class="tabpanel" role="tabpanel" aria-labelledby="tab-vault" hidden>
@@ -3240,7 +3240,8 @@ function exportMarketStates() {
 }
 
 /* ---- Packs: art packs. A buyer pays, one card is picked for them from the pack's list, and you buy that card from a
-   card shop and have it mailed to them. Each step is marked here by hand; only Refund moves money. ---- */
+   card shop and have it mailed to them. Each step is marked here by hand. Art packs aren't refunded by hand, so nothing
+   here moves money. ---- */
 const PK = S.packs;
 const loadPacks = () => load(PK.st, () => rpc('vault_packs_admin', {}), renderPacks);
 const PACK_STATUS = { awaiting_payment: 'Not paid', paid: 'To buy', ordered: 'Bought, not mailed yet', shipped: 'Mailed', refunded: 'Refunded', turned_away: 'Payment sent back', cancelled: 'Cancelled' };
@@ -3252,22 +3253,6 @@ const PACK_REFUSE = {
   state: 'One of those isn’t a US state. Use two-letter codes, like WI.', limit: 'The daily limit has to be between 1 and 100.',
   product: 'That pack wasn’t found.',
 };
-/* What the refund function answers when it refuses. Anything else it says is shown as it came. */
-const PACK_REFUND_REFUSE = {
-  signin: 'Your session ended. Sign in again.', not_allowed: 'Only a developer account can refund packs.', not_found: 'That order wasn’t found.',
-  status: 'That pack has already been refunded in full. Press Refresh to see where it is now.', dispute: 'There’s a chargeback on this order, so Stripe decides that money.',
-  stripe: 'Stripe refused the refund.', not_configured: 'The Stripe key for this mode isn’t set on the server.',
-  record: 'Refunded in Stripe, but it couldn’t be saved here. Press Refund again to record it: it won’t refund twice.',
-};
-/* The page's own words for a refusal it knows; Stripe's follow only when the function passes them on (`message` on
-   'stripe' and 'dispute'). The function's `error` text is shown only when the page has no words of its own. */
-function packRefundSaid(r) {
-  r = r || {};
-  const words = (x) => (typeof x === 'string' ? x.trim() : '');
-  const known = own(PACK_REFUND_REFUSE, r.reason);
-  if (known) return (r.reason === 'stripe' || r.reason === 'dispute') && words(r.message) ? known + ' Stripe said: ' + words(r.message) : known;
-  return words(r.message) || words(r.error) || 'The refund didn’t go through' + (words(r.reason) ? ': ' + words(r.reason).replace(/_/g, ' ') + '.' : '.');
-}
 /* Why a payment was turned away (it is then refunded automatically). */
 const PACK_TURNED = { amount: 'The payment didn’t match its order.', list: 'The pack had no card list to pick from.', account: 'The account was deleted before the payment arrived.', order: 'There was no order for this payment.' };
 /* The server sends the buyer's handle, or a few words when there isn't one. */
@@ -3366,7 +3351,7 @@ function renderPacks() {
       { label: 'Paid to the shop', num: true, cell: (o) => (o.supplier_cost_cents != null ? fmtCents(o.supplier_cost_cents) : '') },
       { label: 'Tracking', cell: (o) => (o.status === 'shipped' ? h('span', null, o.carrier ? o.carrier + ' ' : '', trackingNode(o.carrier, o.tracking)) : '') },
       { label: 'Actions', act: true, cell: (o) => (o.status === 'shipped' ? h('div', { class: 'acts' },
-          recentAct(o, 'Change tracking', '', 'shipped'), packLeft(o) > 0 ? recentAct(o, 'Refund', 'danger', 'refund') : null) : '') },
+          recentAct(o, 'Change tracking', '', 'shipped')) : '') },
     ], recent, { caption: 'Pack orders mailed, refunded or sent back' }));
     if (recent.length >= 50) box.append(h('p', { class: 'hint' }, 'Showing the last 50.'));
   }
@@ -3428,12 +3413,11 @@ function packOrderCard(o, form, live) {
     dsp ? h('div', { class: 'mk-flag' },
       h('strong', null, 'Chargeback: ' + String(dsp.reason || 'no reason given').replace(/_/g, ' ') + (dsp.status ? ' · ' + String(dsp.status).replace(/_/g, ' ') : '')),
       h('p', null, 'The buyer asked their bank for this money back. Answer it in Stripe' + (bought ? '.' : ' before you buy the card.') + ' Stripe decides who keeps the money.')) : null,
-    mine === 'bought' ? packBoughtForm(o) : mine === 'swap' ? packSwapForm(o, form.swaps) : mine === 'refund' ? packRefundForm(o) : mine === 'shipped' ? packShippedForm(o) : null,
+    mine === 'bought' ? packBoughtForm(o) : mine === 'swap' ? packSwapForm(o, form.swaps) : mine === 'shipped' ? packShippedForm(o) : null,
     mine ? null : h('div', { class: 'acts' },
       mailed ? act('Change tracking', '', 'shipped') : bought ? act('Mark shipped', 'primary', 'shipped') : act('I bought it', 'primary', 'bought'),
       bought && !mailed ? act('Change what you entered', '', 'bought') : null,
       mailed ? null : h('button', { type: 'button', class: 'btn small', onclick: (ev) => packSwapOpen(o, ev.currentTarget) }, 'Swap card'),
-      act('Refund', 'danger', 'refund'),
       !bought && lines.length ? h('button', { type: 'button', class: 'btn small', onclick: async () => {
         const ok = await copyText(lines.join('\n'));
         toast(ok ? 'Address copied.' : 'Could not copy. Select the address and copy it by hand.', !ok);
@@ -3539,8 +3523,8 @@ function packSwapForm(o, swaps) {
   const c = o.card || {}, name = c.name || 'this card';
   if (Array.isArray(swaps) && !swaps.length) {
     return packInline('No card to send instead of ' + name,
-      'No other card on this order’s list sold for as much. Refund it instead.', [],
-      'Refund', () => { packForm(o.code, 'refund'); return null; });
+      'No other card on this order’s list sold for as much. Keep looking for ' + name + ' at other shops: art packs aren’t refunded.', [],
+      'Close', () => { packForm(null, null); return null; });
   }
   const about = 'For when no shop can supply ' + name + '. The new card has to be on the list this pack was sold from, with a list price of ' + fmtCents(o.card_cents) + ' or more. The buyer is told which card is coming instead, and you get two more working days to buy it.' +
     (o.status === 'ordered' ? ' What you entered about buying ' + name + ' is cleared: cancel that order with the shop yourself.' : '');
@@ -3557,17 +3541,6 @@ function packSwapForm(o, swaps) {
   return packInline('Send a different card instead of ' + name, about,
     [packField('pack-swap', 'Card to send instead (' + plural(swaps.length, 'card') + ' to choose from, cheapest first)', pick)],
     'Swap card', (btn) => (pick.value ? swap(pick.value, btn) : 'Choose the card to send instead.'));
-}
-function packRefundForm(o) {
-  const back = fmtCents(packLeft(o)), mailed = o.status === 'shipped';
-  const why = h('textarea', { id: 'pack-why', maxlength: 200, placeholder: mailed ? 'For example: lost in the mail.' : 'For example: no shop had this card, or another one on the list.' });
-  return packInline('Refund ' + back + ' to ' + packWho(o),
-    'The buyer gets ' + back + ' back to the bank card they paid with, ' + (num(o.refunded_cents) ? 'the rest of what they paid' : 'the pack and its postage') + ', and is told. The order is closed.' +
-      (mailed ? ' The card has already been mailed: this is for one that was lost in the mail or arrived damaged. What you paid the shop' + (o.supplier_cost_cents != null ? ', ' + fmtCents(o.supplier_cost_cents) + ',' : '') + ' doesn’t come back.'
-        : o.status === 'ordered' ? ' You’ve already paid the shop' + (o.supplier_cost_cents != null ? ' ' + fmtCents(o.supplier_cost_cents) : '') + ' for the card: cancel that with the shop yourself.' : '') +
-      (o.live ? ' This is real money and can’t be undone.' : ' This is a test payment: no real money moves.'),
-    [packField('pack-why', 'Why (optional, kept with the order)', why)],
-    'Refund ' + back, (btn) => packRefund(o, why.value.trim(), btn), true);
 }
 function packSettingsForm(d) {
   const states = h('input', { id: 'pack-states', type: 'text', autocomplete: 'off', autocapitalize: 'characters', maxlength: 400, placeholder: 'WI, CO, KS', value: (Array.isArray(d.states) ? d.states : []).join(', ') });
@@ -3612,31 +3585,11 @@ async function packAct(fn, args, btn, doneText) {
   return said;
 }
 
-/* Refunds a pack through the payment function. What it answers when it refuses is shown in the form. */
-async function packRefund(o, reason, btn) {
-  let said = null;
-  await during(btn, async () => {
-    try {
-      const r = await callFn('vault-pack-pay', { action: 'refund', code: o.code, reason: reason || null });
-      if (r && r.ok) {
-        toast('Refunded ' + fmtCents(packLeft(o)) + ' to ' + packWho(o) + '.');
-        PK.form = null;
-        await loadPacks();
-      } else {
-        said = packRefundSaid(r);
-      }
-    } catch (e) {
-      if (!(e && e.handled)) said = (e && e.message) || 'Something went wrong. Refresh before refunding again.';
-    }
-  });
-  return said;
-}
-
 /* Opens packs to buyers, or closes them. Opening is what starts real sales, so it is asked in full first. */
 async function packOpen(on, d, btn) {
   const states = Array.isArray(d.states) ? d.states : [];
   const who = states.length ? 'any member whose account and shipping address are both in ' + states.join(', ') + ' can buy packs with real money, up to ' + plural(d.daily_limit, 'pack') + ' each in 24 hours' : '';
-  const kept = ' Packs already paid for stay on this page: their cards still have to be bought and mailed, or refunded.';
+  const kept = ' Packs already paid for stay on this page: their cards still have to be bought and mailed.';
   const ok = await confirmBox(on
     ? {
         title: d.live ? 'Start selling packs to buyers?' : 'Open packs to buyers?',
@@ -4820,19 +4773,6 @@ function makeDemo() {
       .sort((x, y) => x.price_cents - y.price_cents || x.card.name.localeCompare(y.card.name))
       .map((x) => Object.assign({}, x.card, { tier: x.tier, price_cents: x.price_cents }));
   };
-  // The refund function, refusing only as the real one does: an order it can't find, one already refunded in full, and
-  // (in Stripe's words) a payment with a chargeback on it. It gives back whatever is left of the payment.
-  api['fn:vault-pack-pay'] = ({ action, code, reason }) => {
-    if (action !== 'refund') throw new AppError('The demo only refunds packs.');
-    const o = pk.orders.find((x) => x.code === String(code || '').trim().toUpperCase() && x.paid_at && x.payment_intent);
-    if (!o) return { ok: false, reason: 'not_found' };
-    if (o.refunded_cents >= o.paid_cents) return { ok: false, reason: 'status' };
-    if (o.dispute) return { ok: false, reason: 'dispute', message: 'Charge ' + o.charge + ' has been charged back; cannot issue a refund.' };
-    Object.assign(o, { status: ['paid', 'ordered', 'shipped'].includes(o.status) ? 'refunded' : o.status, refunded_cents: o.paid_cents, refunded_at: o.refunded_at || new Date().toISOString(),
-      refund_reason: String(reason || '').trim().slice(0, 200) || o.refund_reason });
-    return { ok: true, order: o.code, code: o.code, status: o.status, refunded_cents: o.refunded_cents };
-  };
-
   // The Vault store: a few cards and two orders, one to buy and one mailed. Test payments.
   const vsDays = (n) => new Date(Date.now() + n * 86400000).toISOString();
   const vsC = (product, name, set_name, number, market, price, cost, ok, reason) => ({ product, name, set_name, number, finish: 'Normal', rarity: 'Common',
