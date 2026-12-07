@@ -165,7 +165,7 @@ export function CorePlus() {
             </>
           }
           result="A one-screen change, decided by data, that puts the paid product in front of every new user."
-          media={<Phone src="/img/cp-home.webp" alt="Core+ home screen on Android showing the Train tab" caption="New accounts now land on Train" />}
+          media={<Phone src="/img/cp-home.webp" alt="Core+ home screen showing the Train tab with a six-minute starter workout and this week's plan" caption="New accounts now land on Train" />}
           tags={['Product thinking', 'Funnel analysis', 'React Native']}
         />
 
@@ -258,7 +258,7 @@ export function CorePlus() {
             moves unlock, weights go up, and streaks keep the habit going.
           </p>
           <div className="rail mt-10 flex gap-6 overflow-x-auto pb-4">
-            <Phone src="/img/cp-preview.webp" alt="Workout preview with exercise list and warm-up toggle" caption="Workout preview" className="w-[220px]" />
+            <Phone src="/img/cp-preview.webp" alt="Preview of the Power Core Pilates class with its exercise list and warm-up and cool-down toggles" caption="Workout preview" className="w-[220px]" />
             <Phone src="/img/cp-complete.webp" alt="Workout complete screen asking how the workout felt" caption="Rate it, plan adapts" className="w-[220px]" />
             <Phone src="/img/cp-week1.webp" alt="Week 1 complete summary with next week's sessions" caption="Week 1 complete" className="w-[220px]" />
             <Phone src="/img/cp-week4.webp" alt="Week 4 summary listing unlocked and heavier moves" caption="What got stronger" className="w-[220px]" />
