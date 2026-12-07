@@ -445,6 +445,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <button type="button" class="tab" role="tab" id="tab-sellers" aria-controls="panel-sellers" aria-selected="false" tabindex="-1">Sellers</button>
       <button type="button" class="tab" role="tab" id="tab-market" aria-controls="panel-market" aria-selected="false" tabindex="-1">Market<span class="count" id="market-count" hidden></span></button>
       <button type="button" class="tab" role="tab" id="tab-packs" aria-controls="panel-packs" aria-selected="false" tabindex="-1">Packs<span class="count" id="packs-count" hidden></span></button>
+      <button type="button" class="tab" role="tab" id="tab-vault" aria-controls="panel-vault" aria-selected="false" tabindex="-1">Vault store<span class="count" id="vault-count" hidden></span></button>
     </div>
   </div>
 
@@ -669,6 +670,16 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <div id="packs-body"></div>
       <p class="note">A buyer pays for a pack and one card is picked for them at random from the pack’s list, once, when the payment arrives. You then buy that card from a card shop and have it mailed straight to the buyer, within two working days. If no shop can supply it, swap it for another card from the same list with the same list price or higher, or refund the buyer. Nothing here moves money except Refund.</p>
     </section>
+
+    <section id="panel-vault" class="tabpanel" role="tabpanel" aria-labelledby="tab-vault" hidden>
+      <div class="bar">
+        <div class="end">
+          <button type="button" class="btn" id="vault-refresh">Refresh</button>
+        </div>
+      </div>
+      <div id="vault-body"></div>
+      <p class="note">Vault sells popular, easy-to-get cards itself, at market price plus a markup and never under the minimum. A buyer pays in the app; you then buy the card on TCGplayer and have it mailed straight to the buyer, within two working days. Only cards that break even or better are sold: a card whose price is too old, or whose cost would be more than it brings in, drops off by itself. Nothing here moves money except Refund.</p>
+    </section>
   </main>
 </div>
 
@@ -755,7 +766,7 @@ const STOCK_REASONS = {
   adjust_down: { reason: 'adjust', sign: -1 }, lost: { reason: 'lost', sign: -1 },
 };
 const EMPTY_ORDERS = { open: 'No orders waiting.', unpaid: 'No orders waiting for the buyer to pay postage.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
-const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers', 'market', 'packs'];
+const TABS = ['overview', 'orders', 'stock', 'money', 'taxes', 'sellers', 'market', 'packs', 'vault'];
 const PAYOUT_METHODS = ['PayPal', 'Venmo', 'Zelle', 'Bank transfer', 'Check', 'Other'];
 const CODE_RE = /^[A-Za-z0-9]{3,24}$/;
 /* Looks a word from the server up in one of the fixed lists above, and nothing else. */
@@ -1220,6 +1231,9 @@ const S = {
   // form: the one small form showing: { code, kind: 'bought' | 'swap' | 'refund' | 'shipped' } or { kind: 'settings' }.
   // said: a refusal to show beside the switch or one pack's Rebuild list: { at, text }.
   packs: { st: slot(), form: null, said: null },
+  // show: 'open' or 'all' orders. form: the one small form showing: { code, kind: 'ordered' | 'shipped' | 'refund' } or
+  // { kind: 'settings' } or { kind: 'add' }. q: the card list's filter.
+  vault: { st: slot(), show: 'open', form: null, q: '' },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -3684,8 +3698,262 @@ async function packRebuild(p, btn) {
   });
 }
 
+/* ---- Vault store: cards Vault sells itself, at market plus a markup. A buyer pays in the app; you buy the card on
+   TCGplayer and have it mailed to them, and mark each step here. Only Refund moves money. ---- */
+function loadVault() { return load(S.vault.st, () => rpc('vault_store_admin', { p_show: S.vault.show }), renderVault); }
+const VS_STATUS = { awaiting_payment: 'Not paid', paid: 'To buy', ordered: 'Bought, not mailed yet', shipped: 'Mailed', delivered: 'Delivered', refunded: 'Refunded', turned_away: 'Payment sent back', cancelled: 'Cancelled' };
+const VS_REFUSE = {
+  not_found: 'That wasn’t found. Press Refresh.', status: 'That order has moved on since. Press Refresh.',
+  tcg_order: 'Enter TCGplayer’s order number.', cost: 'Enter what it cost you, like 2.45.', action: 'That didn’t work.',
+  value: 'One of the numbers is outside what’s allowed.',
+};
+const VS_REFUND_REFUSE = {
+  not_allowed: 'Only a developer account with two-step sign-in can refund.', not_found: 'That order wasn’t found.',
+  status: 'Nothing is left to refund on that order. Press Refresh.', dispute: 'There’s a chargeback on this order, so Stripe decides that money.',
+  stripe: 'Stripe refused the refund.', not_configured: 'The Stripe key for this mode isn’t set on the server.',
+  record: 'Refunded in Stripe, but it couldn’t be saved here. Press Refund again to record it: it won’t refund twice.',
+};
+const VS_WHY = { off: 'Switched off', no_price: 'Price too old', loss: 'Would lose money' };
+const vsCard = (c) => Object.assign({}, c || {}, { image_small: (c && c.image) || '' });
+const vsForm = (code, kind) => { S.vault.form = code || kind ? { code, kind } : null; renderVault(); const f = document.querySelector('#vault-body .inline-form input'); if (f) f.focus(); };
+const vsField = (id, label, input) => h('div', { class: 'field' }, h('label', { for: id }, label), input);
+function vsInline(title, hint, fields, okText, run, danger) {
+  const msg = h('p', { class: 'form-msg', role: 'alert', hidden: true });
+  const save = h('button', { type: 'submit', class: 'btn ' + (danger ? 'danger-solid' : 'primary') }, okText);
+  const form = h('form', { class: 'inline-form', novalidate: true, 'aria-label': title },
+    h('h3', null, title), h('p', { class: 'hint lead' }, hint), fields, msg,
+    h('div', { class: 'acts' }, save, h('button', { type: 'button', class: 'btn', onclick: () => vsForm(null, null) }, 'Cancel')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    msg.hidden = true;
+    const said = await run(save);
+    if (said) { msg.textContent = said; msg.hidden = false; }
+  });
+  return form;
+}
+async function vsAct(fn, args, btn, doneText) {
+  let said = null;
+  await during(btn, async () => {
+    try {
+      const r = await rpc(fn, args);
+      if (r && r.ok) { toast(doneText); S.vault.form = null; await loadVault(); }
+      else said = own(VS_REFUSE, r && r.reason) || 'That didn’t work.';
+    } catch (e) {
+      if (!(e && e.handled)) said = (e && e.message) || 'Something went wrong.';
+    }
+  });
+  return said;
+}
+
+function renderVault() {
+  const V = S.vault, st = V.st, d = st.data, box = clear($('vault-body'));
+  busy('vault', st.loading);
+  $('vault-refresh').disabled = st.loading;
+  if (st.error) box.append(errorBox(st.error, loadVault));
+  if (!d) {
+    if (st.loading) box.append(loadingBox('Loading the Vault store'));
+    return;
+  }
+  const list = (x) => (Array.isArray(x) ? x : []);
+  const open = !!d.open, live = !!d.live, set = d.settings || {}, c = d.counts || {}, m = d.money || {}, form = V.form;
+  const orders = list(d.orders), cards = list(d.cards);
+  const waiting = num(c.to_buy) + num(c.to_ship);
+  const badge = $('vault-count');
+  badge.hidden = !waiting;
+  badge.textContent = waiting ? String(waiting) : '';
+  const selling = cards.filter((x) => x.ok).length;
+
+  add(box, [
+    h('div', { class: 'panel mode' },
+      h('div', { class: 'mode-text' },
+        h('strong', null, !open ? 'The Vault store is closed to buyers' : live ? 'Vault is selling cards' : 'The store is open, but buyers don’t see it yet'),
+        h('p', null, !open
+          ? 'Only developer accounts see Vault’s cards and can buy them, ' + (live ? 'with real money.' : 'with test payments.') + ' Turn this on to sell to buyers.'
+          : live ? 'Members see Vault’s offer first on a card’s Buy tab and can buy with real money. Turn this off to stop new sales.'
+            : 'Payments are in test mode, so only developer accounts see Vault’s cards. Buyers see them when payments go live.')),
+      h('div', { class: 'switch-wrap' },
+        h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': open ? 'true' : 'false', 'aria-label': 'Sell Vault’s cards to buyers',
+          onclick: (ev) => vsOpen(!open, live, ev.currentTarget) }),
+        h('span', { class: 'sub' }, open ? 'Open' : 'Closed'))),
+    h('div', { class: 'tiles' },
+      tile('Price', 'Market + ' + fmtInt(set.markup_pct) + '%', ['Never under ' + fmtCents(set.min_cents) + '.', 'Postage: ' + fmtCents(150) + ', or ' + fmtCents(500) + ' tracked from ' + fmtCents(2000) + ' or more than 4 cards.'],
+        { action: ['Change settings', () => vsForm(null, 'settings')] }),
+      tile('Cards on sale', fmtInt(selling) + ' of ' + fmtInt(cards.length), ['Cards drop off by themselves when their price is over ' + plural(set.stale_days, 'day') + ' old or they’d lose money.']),
+      tile('Waiting on you', fmtInt(waiting), [plural(c.to_buy, 'order') + ' to buy' + (num(c.late) ? ', ' + fmtInt(c.late) + ' late' : '') + '.', plural(c.to_ship, 'order') + ' bought, not mailed yet.'], { hot: !!num(c.late) })),
+    form && form.kind === 'settings' ? vsSettingsForm(set) : null]);
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Orders'),
+    h('div', { class: 'acts' },
+      h('button', { type: 'button', class: 'btn small' + (V.show === 'open' ? ' primary' : ''), onclick: () => { V.show = 'open'; loadVault(); } }, 'Waiting'),
+      h('button', { type: 'button', class: 'btn small' + (V.show === 'all' ? ' primary' : ''), onclick: () => { V.show = 'all'; loadVault(); } }, 'All'))));
+  box.append(h('p', { class: 'hint lead' }, 'Buy each card on TCGplayer with the buyer’s address as the shipping address, then press I bought it. When TCGplayer says it’s shipped, press Mark shipped.'));
+  if (!orders.length) box.append(emptyBox(V.show === 'open' ? 'No orders waiting.' : 'No orders yet.'));
+  else box.append(h('div', { class: 'mk-orders' }, orders.map((o) => vsOrderCard(o, form))));
+
+  const costs = num(m.refunded_cents) + num(m.stripe_cents) + num(m.cost_cents);
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Money so far'), h('span', { class: 'muted' }, live ? 'Real money' : 'Test payments, not real money')));
+  box.append(h('div', { class: 'tiles' },
+    tile('Orders paid', fmtInt(m.orders), ['Refunded orders are counted too.']),
+    tile('Taken', fmtCents(m.paid_cents), ['Cards and postage, before anything comes off.'],
+      { rows: [['Refunded to buyers', '−' + fmtCents(m.refunded_cents)], ['Stripe’s fees', '−' + fmtCents(m.stripe_cents)], ['Paid to TCGplayer', '−' + fmtCents(m.cost_cents)]] }),
+    tile('Left after costs', fmtCents(m.kept_cents != null ? m.kept_cents : num(m.paid_cents) - costs),
+      ['Uses the expected cost for orders you haven’t entered a cost for yet.', num(m.cost_missing) ? plural(m.cost_missing, 'order') + ' with no cost entered.' : null])));
+
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Cards'),
+    h('button', { type: 'button', class: 'btn small', onclick: () => vsForm(null, 'add') }, 'Add a card')));
+  if (form && form.kind === 'add') box.append(vsAddForm());
+  const q = h('input', { type: 'search', placeholder: 'Filter by name', value: V.q, 'aria-label': 'Filter cards by name' });
+  q.addEventListener('input', () => { V.q = q.value; renderVaultCards(); });
+  box.append(h('div', { class: 'field' }, q), h('div', { id: 'vault-cards' }));
+  renderVaultCards();
+}
+
+function renderVaultCards() {
+  const d = S.vault.st.data, at = $('vault-cards');
+  if (!d || !at) return;
+  clear(at);
+  const term = S.vault.q.trim().toLowerCase();
+  const rows = (Array.isArray(d.cards) ? d.cards : []).filter((x) => !term || String(x.name || '').toLowerCase().includes(term));
+  if (!rows.length) { at.append(emptyBox('No cards.')); return; }
+  at.append(table([
+    { label: 'Card', main: true, cell: (x) => cardCell(vsCard(x), [x.ok ? null : tag(own(VS_WHY, x.reason) || 'Not sold', x.reason === 'loss' ? 'bad' : ''), x.finish && x.finish !== 'Normal' ? tag(x.finish, '') : null]) },
+    { label: 'Market', num: true, cell: (x) => (x.market_cents != null ? fmtCents(x.market_cents) : '') },
+    { label: 'Vault price', num: true, cell: (x) => (x.price_cents != null ? fmtCents(x.price_cents) : '') },
+    { label: 'Expected cost', num: true, cell: (x) => (x.est_cost_cents != null ? fmtCents(x.est_cost_cents) : '') },
+    { label: 'Kept per card', num: true, cell: (x) => (x.est_profit_cents != null ? fmtCents(x.est_profit_cents) : '') },
+    { label: 'TCGplayer', cell: (x) => (typeof x.url === 'string' && x.url.startsWith('https://') ? extLink(x.url, 'Open') : '') },
+    { label: 'Actions', act: true, cell: (x) => h('div', { class: 'acts' },
+        h('button', { type: 'button', class: 'btn small', onclick: (ev) => vsCardAct(x, x.active ? 'off' : 'on', ev.currentTarget) }, x.active ? 'Switch off' : 'Switch on')) },
+  ], rows.slice(0, 400), { caption: 'Cards Vault sells' }));
+}
+
+function vsOrderCard(o, form) {
+  const mine = form && form.code === o.code ? form.kind : null;
+  const items = Array.isArray(o.items) ? o.items : [];
+  const bought = ['ordered', 'shipped', 'delivered'].includes(o.status), mailed = o.status === 'shipped' || o.status === 'delivered';
+  const openNow = ['paid', 'ordered', 'shipped', 'delivered'].includes(o.status);
+  const left = Math.max(0, num(o.total_cents) - num(o.refunded_cents));
+  const lines = addressLines(o.address);
+  const act = (text, cls, kind) => h('button', { type: 'button', class: 'btn small' + (cls ? ' ' + cls : ''), onclick: () => vsForm(o.code, kind) }, text);
+  return h('article', { class: 'panel mk-order mk-buy' + (o.late || o.dispute ? ' mk-hot' : ''), 'aria-label': 'Vault order ' + o.code },
+    h('div', { class: 'mk-top' },
+      h('div', null, items.map((i) => cardCell(vsCard(i.card), [i.qty > 1 ? tag('× ' + i.qty, '') : null,
+        i.card && i.card.finish && i.card.finish !== 'Normal' ? tag(i.card.finish, '') : null,
+        i.card && typeof i.card.url === 'string' && i.card.url.startsWith('https://') ? extLink(i.card.url, 'TCGplayer') : null]))),
+      h('span', { class: 'status' }, own(VS_STATUS, o.status) || String(o.status || ''), o.late ? tag('Late', 'bad') : null, o.dispute ? tag('Chargeback', 'bad') : null,
+        o.live ? null : tag('Test payment', 'test'))),
+    h('div', { class: 'mk-cols' },
+      facts([
+        ['Order', h('span', { class: 'mono' }, o.code)],
+        ['Buyer', o.buyer || 'Vault member'],
+        ['Ships to', lines.length ? lines.join(', ') : null],
+        ['Buy by', o.status === 'paid' ? fmtDateTime(o.buy_by) : null],
+        ['TCGplayer order', o.tcg_order],
+        ['Mailed', mailed ? fmtDateTime(o.shipped_at) : null],
+        ['Tracking', o.tracking ? h('span', null, o.carrier ? o.carrier + ' ' : '', trackingNode(o.carrier, o.tracking)) : null],
+      ]),
+      facts([
+        ['Paid', fmtCents(o.total_cents) + ' (' + fmtCents(o.cards_cents) + ' cards + ' + fmtCents(o.ship_cents) + ' postage)' + (o.paid_at ? ' · ' + fmtDateTime(o.paid_at) : '')],
+        ['Expected cost', fmtCents(o.est_cost_cents)],
+        ['Paid to TCGplayer', o.cost_cents != null ? fmtCents(o.cost_cents) : bought ? 'Not entered' : null],
+        ['Stripe’s fee', o.stripe_fee_cents != null ? fmtCents(o.stripe_fee_cents) : null],
+        ['Kept', o.kept_cents != null ? fmtCents(o.kept_cents) : null],
+        ['Refunded', num(o.refunded_cents) ? fmtCents(o.refunded_cents) + (o.refund_reason ? ' · “' + o.refund_reason + '”' : '') : null],
+        ['Checkout', o.checkout ? h('span', { class: 'mono' }, o.checkout) : null],
+      ])),
+    mine === 'ordered' ? vsOrderedForm(o) : mine === 'shipped' ? vsShippedForm(o) : mine === 'refund' ? vsRefundForm(o, left) : null,
+    mine || !openNow ? null : h('div', { class: 'acts' },
+      o.status === 'paid' ? act('I bought it', 'primary', 'ordered') : null,
+      o.status === 'ordered' ? act('Mark shipped', 'primary', 'shipped') : null,
+      o.status === 'ordered' ? act('Change what you entered', '', 'ordered') : null,
+      o.status === 'shipped' ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => vsAct('vault_store_admin_order', { p_code: o.code, p_action: 'delivered', p: {} }, ev.currentTarget, 'Marked delivered.') }, 'Mark delivered') : null,
+      o.status === 'shipped' ? act('Change tracking', '', 'shipped') : null,
+      left > 0 ? act('Refund', 'danger', 'refund') : null,
+      o.status === 'paid' && lines.length ? h('button', { type: 'button', class: 'btn small', onclick: async () => {
+        const ok = await copyText(lines.join('\n'));
+        toast(ok ? 'Address copied.' : 'Could not copy. Select the address and copy it by hand.', !ok);
+      } }, 'Copy address') : null));
+}
+
+function vsOrderedForm(o) {
+  const ref = h('input', { id: 'vs-ref', type: 'text', autocomplete: 'off', maxlength: 60, value: o.tcg_order || '' });
+  const cost = h('input', { id: 'vs-cost', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', value: o.cost_cents != null ? centsText(o.cost_cents) : '' });
+  return vsInline('You bought ' + plural(o.cards, 'card') + ' on TCGplayer', 'Ship them to the address on this order. Expected cost: ' + fmtCents(o.est_cost_cents) + '.',
+    [h('div', { class: 'row' }, vsField('vs-ref', 'TCGplayer order number', ref), vsField('vs-cost', 'What it cost you, with shipping and tax ($)', cost))],
+    'I bought it', (btn) => {
+      const cents = parseMoney(cost.value);
+      if (!ref.value.trim()) return VS_REFUSE.tcg_order;
+      if (cents == null || cents > 1000000) return VS_REFUSE.cost;
+      return vsAct('vault_store_admin_order', { p_code: o.code, p_action: 'ordered', p: { tcg_order: ref.value.trim(), cost_cents: String(cents) } }, btn, 'Marked as bought.');
+    });
+}
+function vsShippedForm(o) {
+  const carrier = h('input', { id: 'vs-carrier', type: 'text', autocomplete: 'off', maxlength: 40, value: o.carrier || 'USPS' });
+  const tracking = h('input', { id: 'vs-tracking', type: 'text', autocomplete: 'off', maxlength: 60, value: o.tracking || '' });
+  return vsInline('Mailed by TCGplayer', 'Tracking is optional: cheap cards often go without it. The buyer sees it in the app.',
+    [h('div', { class: 'row' }, vsField('vs-carrier', 'Carrier', carrier), vsField('vs-tracking', 'Tracking number (optional)', tracking))],
+    'Mark shipped', (btn) => vsAct('vault_store_admin_order', { p_code: o.code, p_action: 'shipped', p: { carrier: carrier.value.trim(), tracking: tracking.value.trim() } }, btn, 'Marked shipped.'));
+}
+function vsRefundForm(o, left) {
+  const why = h('input', { id: 'vs-why', type: 'text', autocomplete: 'off', maxlength: 200, placeholder: 'For example: out of stock everywhere' });
+  return vsInline('Refund ' + fmtCents(left) + '?', 'This gives the buyer back what is left of this order, in Stripe, right away. Cards from other sellers paid with the same payment aren’t touched.',
+    [vsField('vs-why', 'Why (only you see this)', why)], 'Refund ' + fmtCents(left), async (btn) => {
+      let said = null;
+      await during(btn, async () => {
+        try {
+          const r = await callFn('vault-store', { action: 'refund', code: o.code, reason: why.value.trim() || null });
+          if (r && r.ok) { toast('Refunded ' + fmtCents(left) + '.'); S.vault.form = null; await loadVault(); }
+          else {
+            const known = own(VS_REFUND_REFUSE, r && r.reason);
+            said = known ? known + ((r.reason === 'stripe' || r.reason === 'dispute') && r.message ? ' Stripe said: ' + r.message : '') : (r && (r.message || r.error)) || 'The refund didn’t go through.';
+          }
+        } catch (e) {
+          if (!(e && e.handled)) said = (e && e.message) || 'Something went wrong. Refresh before refunding again.';
+        }
+      });
+      return said;
+    }, true);
+}
+function vsSettingsForm(set) {
+  const f = (id, label, v) => { const i = h('input', { id, type: 'text', inputmode: 'numeric', autocomplete: 'off', value: v != null ? String(v) : '' }); return [i, vsField(id, label, i)]; };
+  const [mk, mkF] = f('vs-markup', 'Markup over market (%)', set.markup_pct);
+  const [mn, mnF] = f('vs-min', 'Lowest price ($)', set.min_cents != null ? centsText(set.min_cents) : '');
+  const [mq, mqF] = f('vs-maxqty', 'Most of one card per order', set.max_qty);
+  const [sd, sdF] = f('vs-stale', 'Stop selling when the price is older than (days)', set.stale_days);
+  return vsInline('Vault store settings', 'Prices change at once for anything not yet paid for. Every card still has to break even to be sold.',
+    [h('div', { class: 'row' }, mkF, mnF), h('div', { class: 'row' }, mqF, sdF)], 'Save', (btn) => {
+      const minC = parseMoney(mn.value);
+      if (minC == null) return 'Enter the lowest price, like 1.00.';
+      return vsAct('vault_store_admin_settings', { p: { markup_pct: mk.value.trim(), min_cents: String(minC), max_qty: mq.value.trim(), stale_days: sd.value.trim() } }, btn, 'Settings saved.');
+    });
+}
+function vsAddForm() {
+  const id = h('input', { id: 'vs-add', type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: '684332' });
+  return vsInline('Add a card', 'Paste the TCGplayer product number (in the card’s address, after /product/). A card added by hand is costed in full with TCGplayer’s shipping, so cheap ones may show as losing money.',
+    [vsField('vs-add', 'TCGplayer product number or link', id)], 'Add', (btn) => {
+      const m = /(?:product\/)?(\d{1,9})/.exec(id.value.trim());
+      if (!m) return 'Enter the product number.';
+      return vsAct('vault_store_admin_card', { p_product: parseInt(m[1], 10), p_action: 'add' }, btn, 'Card added.');
+    });
+}
+async function vsCardAct(x, action, btn) {
+  const said = await vsAct('vault_store_admin_card', { p_product: x.product, p_action: action }, btn, action === 'off' ? x.name + ' switched off.' : x.name + ' switched on.');
+  if (said) toast(said, true);
+}
+async function vsOpen(on, live, btn) {
+  const ok = await confirmBox(on
+    ? { title: live ? 'Start selling Vault’s cards?' : 'Open the Vault store?',
+        body: (live ? 'This starts real sales: members see Vault’s offer first on a card’s Buy tab and can buy it.' : 'Payments are in test mode, so nothing changes for buyers yet. The moment payments go live, real sales start.') +
+          ' Every order is cards you have to buy on TCGplayer within two working days. You can stop again at any time.',
+        ok: live ? 'Start selling' : 'Open the store' }
+    : { title: 'Close the Vault store?', body: 'From now on only developer accounts see Vault’s cards. Orders already paid for stay here: they still have to be bought and mailed, or refunded.', ok: 'Close it' });
+  if (!ok) return;
+  const said = await vsAct('vault_store_admin_settings', { p: { open: on } }, btn, on ? 'The Vault store is open.' : 'The Vault store is closed.');
+  if (said) toast(said, true);
+}
+
 /* ---- Tabs ---- */
-const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket, packs: loadPacks };
+const LOADERS = { overview: loadOverview, orders: loadOrders, stock: loadStock, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket, packs: loadPacks, vault: loadVault };
 function selectTab(name, focus) {
   if (!TABS.includes(name)) name = 'overview';
   S.tab = name;
@@ -4565,6 +4833,58 @@ function makeDemo() {
     return { ok: true, order: o.code, code: o.code, status: o.status, refunded_cents: o.refunded_cents };
   };
 
+  // The Vault store: a few cards and two orders, one to buy and one mailed. Test payments.
+  const vsDays = (n) => new Date(Date.now() + n * 86400000).toISOString();
+  const vsC = (product, name, set_name, number, market, price, cost, ok, reason) => ({ product, name, set_name, number, finish: 'Normal', rarity: 'Common',
+    image: '', url: 'https://www.tcgplayer.com/product/' + product + '/x', market_cents: market, price_cents: price, est_cost_cents: cost,
+    est_profit_cents: price + 150 - Math.ceil((price + 150) * 0.029) - 30 - cost, ok, reason: ok ? null : reason, active: reason !== 'off' });
+  const vs = { open: false, live: false, settings: { markup_pct: 10, min_cents: 100, tcg_ship_cents: 149, free_ship_from_cents: 500, buy_tax_pct: 8, max_qty: 4, stale_days: 4 },
+    cards: [vsC(684332, 'Poke Pad - 081/088', 'Perfect Order', '081/088', 26, 100, 171, true), vsC(716228, 'Maushold - 146/128', '30th Celebration', '146/128', 626, 689, 640, true),
+      vsC(684340, 'Meowth ex', 'Perfect Order', '062/088', 146, 161, 319, false, 'loss'), vsC(676008, 'Night Stretcher', 'Mega Evolution', '196/217', 22, 100, 160, false, 'no_price')],
+    orders: [
+      { code: 'V-8A88FAA3', status: 'paid', live: false, buyer: 'ashk', cards: 4, cards_cents: 989, ship_method: 'envelope', ship_cents: 150, total_cents: 1139, refunded_cents: 0,
+        paid_at: vsDays(-1), buy_by: vsDays(1), est_cost_cents: 1153, stripe_fee_cents: 63, kept_cents: -77, checkout: 'C-1A2B3C4D',
+        address: { name: 'Ash K', line1: '1 Pallet Rd', city: 'Austin', state: 'TX', zip: '73301' },
+        items: [{ product: 684332, qty: 3, price_cents: 100, card: { name: 'Poke Pad - 081/088', set_name: 'Perfect Order', number: '081/088', url: 'https://www.tcgplayer.com/product/684332/x' } },
+          { product: 716228, qty: 1, price_cents: 689, card: { name: 'Maushold - 146/128', set_name: '30th Celebration', number: '146/128', url: 'https://www.tcgplayer.com/product/716228/x' } }] },
+      { code: 'V-1B2C3D4E', status: 'shipped', live: false, buyer: 'misty', cards: 1, cards_cents: 100, ship_method: 'envelope', ship_cents: 150, total_cents: 250, refunded_cents: 0,
+        paid_at: vsDays(-6), shipped_at: vsDays(-3), carrier: 'USPS', tracking: '9400111899223', tcg_order: 'ABC-123', cost_cents: 171, est_cost_cents: 171, stripe_fee_cents: 38, kept_cents: 41,
+        address: { name: 'Misty W', line1: '2 Cerulean St', city: 'Reno', state: 'NV', zip: '89501' },
+        items: [{ product: 684332, qty: 1, price_cents: 100, card: { name: 'Poke Pad - 081/088', set_name: 'Perfect Order', number: '081/088', url: 'https://www.tcgplayer.com/product/684332/x' } }] }] };
+  api.vault_store_admin = ({ p_show }) => {
+    const paid = vs.orders.filter((o) => o.status !== 'turned_away');
+    return { open: vs.open, live: vs.live, settings: vs.settings,
+      counts: { to_buy: paid.filter((o) => o.status === 'paid').length, late: 0, to_ship: paid.filter((o) => o.status === 'ordered').length, on_the_way: paid.filter((o) => o.status === 'shipped').length },
+      money: { orders: paid.length, paid_cents: sum(paid, (o) => o.total_cents), refunded_cents: sum(paid, (o) => o.refunded_cents), stripe_cents: sum(paid, (o) => o.stripe_fee_cents),
+        cost_cents: sum(paid, (o) => o.cost_cents || 0), cost_missing: paid.filter((o) => o.cost_cents == null).length, kept_cents: sum(paid, (o) => o.kept_cents) },
+      orders: vs.orders.filter((o) => p_show === 'all' || ['paid', 'ordered', 'shipped'].includes(o.status)), cards: vs.cards };
+  };
+  api.vault_store_admin_order = ({ p_code, p_action, p }) => {
+    const o = vs.orders.find((x) => x.code === p_code);
+    if (!o) return { ok: false, reason: 'not_found' };
+    if (p_action === 'ordered') Object.assign(o, { status: 'ordered', tcg_order: p.tcg_order, cost_cents: parseInt(p.cost_cents, 10) });
+    else if (p_action === 'shipped') Object.assign(o, { status: 'shipped', carrier: p.carrier, tracking: p.tracking, shipped_at: new Date().toISOString() });
+    else if (p_action === 'delivered') Object.assign(o, { status: 'delivered' });
+    return { ok: true, order: o };
+  };
+  api.vault_store_admin_card = ({ p_product, p_action }) => {
+    const c = vs.cards.find((x) => x.product === p_product);
+    if (!c) return { ok: false, reason: 'not_found' };
+    c.active = p_action === 'on'; c.ok = c.active && !c.reason; if (!c.active) c.reason = 'off'; else if (c.reason === 'off') { c.reason = null; c.ok = true; }
+    return { ok: true };
+  };
+  api.vault_store_admin_settings = ({ p }) => {
+    if (typeof p.open === 'boolean') vs.open = p.open;
+    for (const k of ['markup_pct', 'min_cents', 'max_qty', 'stale_days']) if (p[k] != null) vs.settings[k] = parseInt(p[k], 10);
+    return { ok: true, open: vs.open, settings: vs.settings };
+  };
+  api['fn:vault-store'] = ({ code }) => {
+    const o = vs.orders.find((x) => x.code === code);
+    if (!o) return { ok: false, reason: 'not_found' };
+    Object.assign(o, { status: 'refunded', refunded_cents: o.total_cents });
+    return { ok: true, order: o.code, status: o.status, refunded_cents: o.refunded_cents };
+  };
+
   return (fn, args) => new Promise((resolve, reject) => {
     setTimeout(() => {
       try {
@@ -4705,6 +5025,9 @@ function init() {
 
   /* Packs */
   $('packs-refresh').addEventListener('click', () => { PK.said = null; loadPacks(); });
+
+  /* Vault store */
+  $('vault-refresh').addEventListener('click', () => loadVault());
 
   /* The sticky panels sit under the header, however tall it is */
   const top = $('top');
