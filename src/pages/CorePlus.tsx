@@ -79,11 +79,12 @@ export function CorePlus() {
 
         <div className="rail flex gap-5 overflow-x-auto px-5 pb-14 sm:px-8 lg:justify-center" aria-label="Core+ App Store screenshots">
           {[
-            ['cp-listing-1', 'Workouts that fit your day: 15 to 45 minute plans for home or gym, no equipment needed'],
-            ['cp-listing-2', 'Every move shown, with real video demos and hands-free cues'],
-            ['cp-listing-3', 'Keep your streak alive: the flame turns blue at 30 days and gold at 100'],
-            ['cp-listing-4', 'Level up every week, with harder moves unlocked as you progress'],
-            ['cp-listing-5', 'A plan that adapts: rate a session too easy or too hard and the next one adjusts'],
+            ['cp-listing-1', 'Pilates that fits your day: a library of Pilates classes filtered by level, length and focus'],
+            ['cp-listing-2', 'Your week, planned: the home screen with a short starter workout and this week\'s plan'],
+            ['cp-listing-3', 'Every move, shown: a workout preview with video demos and a warm-up and cool-down'],
+            ['cp-listing-4', 'Start with 7 minutes: a first workout of three core moves, no equipment needed'],
+            ['cp-listing-5', 'Scan a meal and it is counted: the meals screen with calories and macros for the day'],
+            ['cp-listing-6', 'Keep the streak alive: a seven-day streak celebration'],
           ].map(([file, alt]) => (
             <Phone key={file} src={`/img/${file}.webp`} alt={alt} framed={false} className="w-[200px] sm:w-[220px]" />
           ))}
