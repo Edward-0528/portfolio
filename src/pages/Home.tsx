@@ -95,7 +95,7 @@ const SHELF = [
     tilt: '-rotate-2',
     icon: <img src="/img/cp-icon-2026.webp" alt="" className="brut size-14 rounded-2xl" />,
     name: 'Core+',
-    kind: 'Fitness · iOS + Android',
+    kind: 'Pilates & workouts · iOS + Android',
     tags: ['React Native', 'Swift', 'Kotlin', 'Supabase'],
     shot: <img src="/img/cp-preview.webp" alt="" className="brut absolute -bottom-28 left-1/2 w-[190px] -translate-x-1/2 rounded-[1.6rem]" />,
   },
@@ -216,7 +216,7 @@ function CorePlusCard() {
             </div>
           </div>
           <p className="mt-5 text-lg leading-relaxed font-medium">
-            Workout plans that adapt every week, real exercise demos, streaks, and meals logged from a photo. I'm the only
+            Pilates classes and workout plans that adapt every week, real exercise demos, streaks, and meals logged from a photo. I'm the only
             engineer, so I own the design, code, data, releases and growth.
           </p>
           <ul className="mt-6 flex flex-col gap-3">

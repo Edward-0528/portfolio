@@ -52,10 +52,10 @@ export function CorePlus() {
                 <p className="eyebrow !text-core-mint">Case study · Live on iOS and Android</p>
               </div>
               <h1 className="display mt-6 text-5xl leading-[1.05] sm:text-7xl">
-                Core+: a workout app I built, shipped, and <em className="text-core-mint">kept fixing</em>
+                Core+: a Pilates and workout app I built, shipped, and <em className="text-core-mint">kept fixing</em>
               </h1>
               <p className="mt-6 max-w-xl text-lg text-white/75">
-                Weekly workout plans built around the days you can train, starting from a five-minute baseline and
+                Pilates classes and weekly workout plans built around the days you can train, starting from a five-minute baseline and
                 adapting every week, plus photo-based meal tracking. I'm the only engineer, so every decision on this page
                 was mine, including the wrong ones I later corrected.
               </p>
