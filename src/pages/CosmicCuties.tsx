@@ -27,7 +27,7 @@ const SPEC_SECTIONS = [
   ['Design', 'Rules, numbers, state machine. Anything tunable goes in a config, not inline.'],
   ['Tests', 'Unit, timing and screen tests, named before the code exists.'],
   ['Exit criteria', 'Analyzer clean, full suite green, reviewed on a device.'],
-  ['Not doing', 'What is out of scope, so neither I nor the AI wanders.'],
+  ['Not doing', 'What is out of scope, so the scope never wanders.'],
 ]
 
 export function CosmicCuties() {
@@ -51,7 +51,7 @@ export function CosmicCuties() {
               </h1>
               <p className="mt-6 max-w-xl text-lg text-white/75">
                 A relaxing match-3 puzzle game with 500 levels, power-ups, live events and in-app purchases, built in
-                Flutter. I built it to prove a process: write a spec, pair with AI, verify everything, and get
+                Flutter. I built it to prove a process: write a spec, build in small steps, verify everything, and get
                 every merged change into testers' hands automatically.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
@@ -205,9 +205,9 @@ export function CosmicCuties() {
         <div className="wrap grid gap-12 py-16 lg:grid-cols-[1fr_1.3fr]">
           <div>
             <p className="eyebrow !text-cosmic-gold">The process</p>
-            <h2 className="display mt-3 text-4xl">How a spec keeps AI on track</h2>
+            <h2 className="display mt-3 text-4xl">How a spec keeps a project on track</h2>
             <p className="mt-4 text-white/75">
-              77 of the 79 commits were paired with Claude Code. Speed wasn't the hard part; scope was. Every feature
+              Speed wasn't the hard part; scope was. Every feature
               began with the same short template, and a feature wasn't done until its exit criteria were checked.
             </p>
           </div>

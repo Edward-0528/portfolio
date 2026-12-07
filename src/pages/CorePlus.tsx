@@ -11,7 +11,7 @@ const TIMELINE = [
   { when: 'Late 2025 – early 2026', what: 'Dozens of releases: Apple Health and Health Connect sync, water tracking, polish.' },
   {
     when: 'Jul 2026',
-    what: 'Fitness rebuild: a workout engine, plans that adapt every week, and weigh-ins. I moved my workflow to Claude Code.',
+    what: 'Fitness rebuild: a workout engine, plans that adapt every week, and weigh-ins.',
   },
   { when: 'Aug 2026', what: 'Found the analytics gap and instrumented the core loop. Cut bundled art from 41 MB to 7 MB.' },
   { when: 'Sep 2026', what: 'Data-driven first-run change. Test suite grows from zero. iOS home-screen widget.' },
@@ -299,7 +299,7 @@ export function CorePlus() {
             Next: Cosmic Cuties →
           </Link>
           <Link to="/#process" className="text-sm underline underline-offset-4">
-            How I use AI to ship faster
+            How I build and ship
           </Link>
         </div>
       </section>

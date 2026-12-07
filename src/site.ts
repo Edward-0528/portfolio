@@ -74,5 +74,5 @@ export const STACK = [
   { title: 'Mobile', items: ['React Native', 'Expo', 'Flutter', 'Flame', 'Dart', 'Swift', 'Kotlin'] },
   { title: 'Web', items: ['React', 'TypeScript', 'Tailwind', 'Vite'] },
   { title: 'Backend + data', items: ['Supabase', 'PostgreSQL', 'Firebase', 'Node', 'Express', 'Socket.IO', 'Stripe'] },
-  { title: 'Ship it', items: ['Claude Code', 'Gemini', 'HealthKit', 'App Store Connect', 'Play Console', 'Netlify'] },
+  { title: 'Ship it', items: ['Gemini', 'HealthKit', 'App Store Connect', 'Play Console', 'Netlify'] },
 ]

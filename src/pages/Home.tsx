@@ -186,7 +186,7 @@ function Shelf() {
   )
 }
 
-const MARQUEE = ['React Native', 'Flutter', 'Flame', 'Swift', 'Kotlin', 'TypeScript', 'Socket.IO', 'Supabase', 'Firebase', 'Claude Code']
+const MARQUEE = ['React Native', 'Flutter', 'Flame', 'Swift', 'Kotlin', 'TypeScript', 'Socket.IO', 'Supabase', 'Firebase']
 
 function Marquee() {
   const row = MARQUEE.map((t) => `${t.toUpperCase()} ✦ `).join('')
@@ -276,7 +276,7 @@ function CosmicCard() {
             <Feature what="A bot that plays like a person to tune levels" tech="Dart" tone="text-lilac" />
             <Feature what="Tests that fail if one tile teleports" tech={`${COSMIC.tests} tests`} tone="text-lilac" />
             <Feature what="Live events without an app update" tech="Server config" tone="text-lilac" />
-            <Feature what="Built from 15 written specs" tech="Claude Code" tone="text-lilac" />
+            <Feature what="Built from 15 written specs" tech="Spec-driven" tone="text-lilac" />
           </ul>
           <div className="mt-7 flex flex-wrap items-center gap-3.5">
             <a href={COSMIC.googlePlay} className="btn-primary">Google Play ↗</a>
@@ -363,7 +363,7 @@ function OnceALiarCard() {
             </div>
           </div>
           <p className="mt-5 text-lg leading-relaxed font-medium">
-            A real-time social deduction game for 3 to 18 players. Everyone gets the secret word except the liar: give
+            A real-time social deduction game for 3 to 12 players. Everyone gets the secret word except the liar: give
             clues, argue, vote, and unmask them. No install, just phones and a room code.
           </p>
           <ul className="mt-6 flex flex-col gap-3">
@@ -501,7 +501,7 @@ function StickerSheet() {
 const STEPS = [
   { title: 'Look at the data', body: 'One SQL query across 83 accounts changed Core+ more than any hunch.', tilt: '-rotate-[1.5deg]' },
   { title: 'Write the spec', body: 'Goal, rules, tests and what we are not doing, before any code.', tilt: 'rotate-1' },
-  { title: 'Pair with AI', body: 'Claude Code drafts, one task per git worktree, one change per commit.', tilt: '-rotate-1' },
+  { title: 'Build in small steps', body: 'One task per git worktree, one change per commit.', tilt: '-rotate-1' },
   { title: 'Prove it works', body: 'Read every diff, run the full suite, test on a real device.', tilt: 'rotate-2' },
 ]
 
@@ -535,7 +535,7 @@ function SayHi() {
           </h2>
           <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-white/90">
             Junior or associate engineering roles in React, React Native or full-stack. Orange County, or remote in the
-            US. Before code, eight years leading a team of 15+ at T-Mobile.
+            US. Before code, eight years leading a team of 6+ at T-Mobile.
           </p>
         </div>
         <div className="flex flex-[1_1_260px] flex-col gap-3">
