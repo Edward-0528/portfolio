@@ -2576,7 +2576,7 @@ const loadMarket = () => { ordersAside(); return load(MK.st, async () => {
   return Object.assign(d || {}, { buy });
 }, renderMarket); };
 const MSTATUS = { paid: 'To ship', shipped: 'On the way', delivered: 'Buyer has it', released: 'Paid out', cancelled: 'Cancelled', refunded: 'Refunded' };
-const ATTN_TEXT = { problem: 'Problem reported', dispute: 'Chargeback', late: 'Ships late', payout_failed: 'Payout failing', refund_failed: 'Refund failing', seller_not_payable: 'Seller can’t be paid yet', unmatched_refund: 'Refund to check', cancel: 'Buyer asked to cancel' };
+const ATTN_TEXT = { problem: 'Problem reported', dispute: 'Chargeback', late: 'Ships late', payout_failed: 'Payout failing', refund_failed: 'Refund failing', seller_not_payable: 'Seller can’t be paid yet', unmatched_refund: 'Refund to check', cancel: 'Buyer asked to cancel', part_refund_failed: 'Part refund failing' };
 const APP_STATUS = { pending: 'Waiting for you', approved: 'Approved', declined: 'Declined' };
 const VOLUME_TEXT = { few: 'Under 20 cards', some: '20 to 100 cards', many: 'More than 100 cards' };
 const GAME_TEXT = { pokemon: 'Pokémon', onepiece: 'One Piece', yugioh: 'Yu-Gi-Oh!', mtg: 'Magic', riftbound: 'Riftbound', lorcana: 'Lorcana', dbsfw: 'Dragon Ball Fusion World', pokemonjp: 'Pokémon Japan', digimon: 'Digimon', gundam: 'Gundam', swu: 'Star Wars: Unlimited', fab: 'Flesh and Blood', unionarena: 'Union Arena', dbsmasters: 'Dragon Ball Masters', weiss: 'Weiss Schwarz', vanguard: 'Cardfight!! Vanguard', grandarchive: 'Grand Archive', sorcery: 'Sorcery', shadowverse: 'Shadowverse: Evolve', fftcg: 'Final Fantasy', battlespirits: 'Battle Spirits Saga', metazoo: 'MetaZoo', alphaclash: 'Alpha Clash', swdestiny: 'Star Wars: Destiny', mlp: 'My Little Pony', dbz: 'Dragon Ball Z' };
@@ -2584,7 +2584,20 @@ const PROBLEM_TEXT = { not_arrived: 'It didn’t arrive', not_as_listed: 'Not as
 const CANCEL_TEXT = { expired: 'Checkout expired', not_shipped: 'Not shipped within 4 days', seller: 'The seller cancelled', sold: 'Someone else paid first', amount: 'Payment didn’t match', chargeback: 'Chargeback', vault: 'Refunded by Vault' };
 const REPORT_TEXT = { fake: 'Fake', wrong_card: 'Wrong card', photos: 'Photos aren’t this card', condition: 'Condition is wrong', offensive: 'Offensive', scam: 'Scam', other: 'Other' };
 const MSELLER_TEXT = { onboarding: 'Setting up', active: 'Can be paid', restricted: 'Stripe needs details', paused: 'Paused', banned: 'Banned' };
-const MREFUSE = { not_found: 'That wasn’t found.', status: 'That order has moved on since. The list is refreshed.', dispute: 'There’s a chargeback on this order, so Stripe decides that money.' };
+const MREFUSE = { not_found: 'That wasn’t found.', status: 'That order has moved on since. The list is refreshed.', dispute: 'There’s a chargeback on this order, so Stripe decides that money.',
+  part_refund_pending: 'A part refund on this order is still going through. Wait for it (within 10 minutes), then try again.' };
+const PART_REFUSE = Object.assign({}, MREFUSE, {
+  amount: 'Enter an amount of at least $0.01.',
+  too_much: 'That’s more than is left to refund on this order.',
+  paid_out_full: 'The seller has been paid, so everything that’s left can’t be refunded here. Refund less, or settle it in Stripe.',
+});
+/* What a part refund of `cents` takes off Vault's 8% fee and off the seller's payout (the rest): as the database works it out. */
+function partRefundPlan(o, cents) {
+  const fee = Math.min(Math.round(cents * 8 / 100), Math.max(num(o.fee_cents), 0));
+  const left = o.transfer ? num(o.seller_cents) - num(o.transfer_reversed_cents) : num(o.seller_cents);
+  return { fee, seller: Math.max(Math.min(cents - fee, left), 0) };
+}
+const PART_STATE = { pending: 'going through', refunded: 'buyer refunded, taking it back from the seller', done: 'done' };
 
 const mCard = (c) => { c = c || {}; return { name: c.name, set_name: c.setName, number: c.number, image_small: c.image }; };
 const mWho = (p) => (p && (p.handle ? '@' + p.handle : p.email)) || 'Deleted account';
@@ -3006,13 +3019,66 @@ function mkTrackingForm(o) {
     }, () => mkForm(null, null));
 }
 
+/* Part of a marketplace order back to the buyer. It comes off the seller's payout, less Vault's 8% of it; card processing
+   stays. Everything that's left is the full refund (only before the seller is paid). The cron moves the money. */
+function mkPartRefundForm(o) {
+  const left = num(o.total_cents) - num(o.refunded_cents);
+  const why = h('input', { id: 'mk-why', type: 'text', autocomplete: 'off', maxlength: 200, placeholder: 'For example: one card arrived with a bent corner' });
+  const amount = h('input', { id: 'mk-amount', type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00' });
+  return orderInline('Part refund on ' + o.code,
+    'The buyer gets it back on their card within 10 minutes and is notified. It comes off ' + mWho(o.seller) + '’s payout, less Vault’s 8% of it; card processing stays as it was. '
+      + (o.transfer ? 'They were already paid, so their share is taken back from their Stripe balance. ' : 'They aren’t paid yet, so they’ll be paid less. ')
+      + 'Up to ' + fmtCents(left) + ' is left to refund.',
+    [h('div', { class: 'row' },
+      h('div', { class: 'field' }, h('label', { for: 'mk-amount' }, 'Amount ($)'), amount),
+      h('div', { class: 'field' }, h('label', { for: 'mk-why' }, 'Why (only you see this)'), why))],
+    'Part refund', async (btn) => {
+      const cents = parseMoney(amount.value);
+      if (cents == null || cents < 1 || cents > left) return 'Enter an amount from $0.01 to ' + fmtCents(left) + '.';
+      const all = cents === left;
+      if (all && o.transfer) return PART_REFUSE.paid_out_full;
+      const plan = partRefundPlan(o, cents);
+      const ok = await confirmBox(all ? {
+        title: 'Refund everything that’s left, ' + fmtCents(cents) + '?',
+        body: 'That’s a full refund: order ' + o.code + ' is cancelled and the buyer gets ' + fmtCents(cents) + ' back within 10 minutes. The seller isn’t paid. This can’t be undone.',
+        ok: 'Refund in full', danger: true,
+      } : {
+        title: 'Part refund of ' + fmtCents(cents) + ' on ' + o.code + '?',
+        body: 'The buyer gets ' + fmtCents(cents) + ' back. ' + mWho(o.seller) + '’s payout drops ' + fmtCents(plan.seller)
+          + (o.transfer ? ', taken back from the transfer they were paid' : '') + ' (Vault’s fee drops ' + fmtCents(plan.fee) + '; card processing stays). '
+          + fmtCents(left - cents) + ' stays paid. This can’t be undone.',
+        ok: 'Refund ' + fmtCents(cents), danger: true,
+      });
+      if (!ok) return null;
+      let said = null;
+      await during(btn, async () => {
+        try {
+          const r = await rpc('vault_market_admin_order', { p_code: o.code, p_action: 'part_refund', p: { cents: String(cents), reason: why.value.trim() || null } });
+          if (r && r.ok) {
+            toast(r.full ? 'Refund on its way. The buyer is notified when it’s done.' : 'Part refund of ' + fmtCents(cents) + ' on its way. The buyer and seller are notified when it’s done.');
+            MK.form = null;
+            await loadMarket();
+          } else said = own(PART_REFUSE, r && r.reason) || 'That didn’t work.';
+        } catch (e) {
+          if (!(e && e.handled)) said = (e && e.message) || 'Something went wrong. Refresh before trying again.';
+        }
+      });
+      return said;
+    }, () => mkForm(null, null), true);
+}
+
 function marketOrderCard(o) {
   const p = o.problem, dsp = o.dispute, addr = o.address || {}, attn = Array.isArray(o.attention) ? o.attention : [];
   const items = orderItems(o), many = items.length > 1;
   const openProblem = p && !p.resolved_at && ['paid', 'shipped', 'delivered'].includes(o.status);
   const canRelease = ['shipped', 'delivered'].includes(o.status) && !o.transfer && (!dsp || ['won', 'warning_closed'].includes(dsp.status));
   const canRefund = ['paid', 'shipped', 'delivered'].includes(o.status) && !o.transfer && !dsp;
-  const failing = attn.includes('payout_failed') || attn.includes('refund_failed');
+  const parts = Array.isArray(o.part_refunds) ? o.part_refunds : [];
+  const partOpen = parts.some((r) => r.status !== 'done');
+  const leftToRefund = num(o.total_cents) - num(o.refunded_cents);
+  const canPartRefund = ['paid', 'shipped', 'delivered', 'released'].includes(o.status) && !dsp && !partOpen && leftToRefund > 0 && !!o.payment_intent;
+  const partFailing = attn.includes('part_refund_failed') ? parts.find((r) => r.status !== 'done' && r.error) : null;
+  const failing = attn.includes('payout_failed') || attn.includes('refund_failed') || !!partFailing;
   const seller = o.seller || {}, buyer = o.buyer || {};
   const canTrack = ['shipped', 'delivered'].includes(o.status);
   const mine = MK.form && MK.form.code === o.code ? MK.form.kind : null;
@@ -3032,14 +3098,18 @@ function marketOrderCard(o) {
       ]),
       facts([
         ['Paid', fmtCents(o.total_cents) + ' (' + fmtCents(o.price_cents) + ' + ' + fmtCents(o.ship_cents) + ' ' + (o.ship_method === 'tracked' ? 'tracked' : 'envelope') + ')'],
-        ['Seller gets', fmtCents(o.seller_cents) + ' (8% fee ' + fmtCents(o.fee_cents) + ', processing ' + fmtCents(o.stripe_fee_cents) + ')'],
+        ['Seller gets', fmtCents(num(o.seller_cents) - num(o.part_refund_reversed_cents)) + ' (8% fee ' + fmtCents(o.fee_cents) + ', processing ' + fmtCents(o.stripe_fee_cents)
+          + (num(o.part_refund_seller_cents) ? ', part refunds −' + fmtCents(o.part_refund_seller_cents) : '') + ')'],
         ['Paid on', fmtDateTime(o.paid_at)],
         [o.shipped_at ? 'Shipped' : 'Ship by', o.shipped_at ? fmtDateTime(o.shipped_at) : fmtDateTime(o.ship_by)],
         ['Tracking', o.shipped_at ? h('span', null, (o.carrier ? o.carrier + ' ' : ''), trackingNode(o.carrier, o.tracking)) : null],
         ['Buyer got it', fmtDateTime(o.delivered_at)],
         [o.released_at ? 'Paid out' : 'Pays out', o.released_at ? fmtDateTime(o.released_at) : o.release_at && !o.cancelled_at ? fmtDateTime(o.release_at) : null],
         ['Cancelled', o.cancelled_at ? fmtDateTime(o.cancelled_at) + ' · ' + (own(CANCEL_TEXT, o.cancel_reason) || o.cancel_reason || '') : null],
-        ['Refunded', num(o.refunded_cents) ? fmtCents(o.refunded_cents) + (o.refunded_at ? ' · ' + fmtDateTime(o.refunded_at) : '') : null],
+        ['Refunded', num(o.refunded_cents) ? fmtCents(o.refunded_cents) + (num(o.refunded_cents) < num(o.total_cents) ? ' of ' + fmtCents(o.total_cents) : '') + (o.refunded_at ? ' · ' + fmtDateTime(o.refunded_at) : '') : null],
+        ['Part refunds', parts.length ? h('span', null, parts.map((r, i) => h('span', { class: 'sub' },
+          fmtCents(r.cents) + ' to the buyer · seller −' + fmtCents(r.seller_cents) + ' · ' + (own(PART_STATE, r.status) || r.status) + (r.via === 'reversal' ? ' (taken back from the transfer)' : '')
+          + ' · ' + fmtDateTime(r.at) + (r.reason ? ' · “' + r.reason + '”' : '')))) : null],
         ['Stripe payment', stripeLink('payments', o.payment_intent, o.live)],
         ['Transfer', o.transfer ? stripeLink('connect/transfers', o.transfer, o.live) : null],
         noteFact(o),
@@ -3062,13 +3132,15 @@ function marketOrderCard(o) {
       h('strong', null, 'Chargeback: ' + String(dsp.reason || 'no reason given').replace(/_/g, ' ') + ' · ' + String(dsp.status || '').replace(/_/g, ' ')),
       h('p', null, fmtCents(dsp.amount) + ' since ' + fmtDate(dsp.at) + '. Answer it in Stripe. If it’s lost after the seller was paid, their payout is taken back automatically.')) : null,
     failing ? h('div', { class: 'mk-flag' },
-      h('strong', null, attn.includes('payout_failed') ? 'Stripe refused the payout ' + plural(o.release_tries, 'time') : 'Stripe refused the refund ' + plural(o.refund_tries, 'time')),
-      h('p', null, o.release_error || o.refund_error || '')) : null,
+      h('strong', null, attn.includes('payout_failed') ? 'Stripe refused the payout ' + plural(o.release_tries, 'time') : partFailing && !attn.includes('refund_failed')
+        ? 'Stripe refused the part refund ' + plural(partFailing.tries, 'time') : 'Stripe refused the refund ' + plural(o.refund_tries, 'time')),
+      h('p', null, o.release_error || o.refund_error || (partFailing && partFailing.error) || '')) : null,
     attn.includes('seller_not_payable') ? h('p', { class: 'hint' }, 'The payout is due, but the seller hasn’t finished setting up payouts with Stripe (or is paused). It goes out once they have.') : null,
-    mine === 'note' ? buyerNoteForm('market', o, () => mkForm(null, null)) : mine === 'tracking' ? mkTrackingForm(o) : null,
+    mine === 'note' ? buyerNoteForm('market', o, () => mkForm(null, null)) : mine === 'tracking' ? mkTrackingForm(o) : mine === 'part_refund' ? mkPartRefundForm(o) : null,
     mine ? null : h('div', { class: 'acts' },
       canRelease ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketOrderAct(o, 'release', ev.currentTarget) }, openProblem ? 'Side with the seller: pay them' : 'Pay the seller now') : null,
       canRefund ? h('button', { type: 'button', class: 'btn small danger', onclick: (ev) => marketOrderAct(o, 'refund', ev.currentTarget) }, openProblem ? 'Side with the buyer: refund in full' : 'Refund the buyer in full') : null,
+      canPartRefund ? h('button', { type: 'button', class: 'btn small danger', onclick: () => mkForm(o.code, 'part_refund') }, 'Part refund') : null,
       failing ? h('button', { type: 'button', class: 'btn small', onclick: (ev) => marketOrderAct(o, 'retry', ev.currentTarget) }, 'Try again') : null,
       canTrack ? h('button', { type: 'button', class: 'btn small', onclick: () => mkForm(o.code, 'tracking') }, o.tracking ? 'Change tracking' : 'Add tracking') : null,
       h('button', { type: 'button', class: 'btn small', onclick: () => mkForm(o.code, 'note') }, o.buyer_note ? 'Change note to buyer' : 'Note to buyer')));
@@ -4736,6 +4808,7 @@ function makeDemo() {
       checkout: 'C-' + o.code.slice(2), checkout_orders: 1, unmatched_refund_cents: 0,
       fee_cents: fee, stripe_fee_cents: proc, stripe_fee_actual_cents: proc, seller_cents: o.price + o.ship - fee - proc, price_cents: o.price, ship_cents: o.ship, total_cents: o.total,
       payment_intent: 'pi_demo_' + o.code.slice(2), charge: 'ch_demo', transfer: null, release_error: null, release_tries: 0, refund_error: null, refund_tries: 0,
+      part_refunded_cents: 0, part_refund_fee_cents: 0, part_refund_seller_cents: 0, part_refund_reversed_cents: 0, part_refunds: [],
       problem: null, dispute: null, attention: [] }, o);
   };
   const ana = mkPerson('ana_pulls', 'ana@example.com', true), ben = mkPerson('benslabs', 'ben@example.com', true), cy = mkPerson('cy_cards', 'cy@example.com', false);
@@ -4836,8 +4909,31 @@ function makeDemo() {
       if (!['paid', 'shipped', 'delivered'].includes(o.status) || o.transfer) return { ok: false, reason: 'status' };
       if (o.problem && !o.problem.resolved_at) Object.assign(o.problem, { resolved_at: new Date().toISOString(), outcome: 'refund' });
       Object.assign(o, { status: 'refunded', cancel_reason: 'vault', cancelled_at: new Date().toISOString(), refunded_cents: o.total_cents, refunded_at: new Date().toISOString() });
+    } else if (p_action === 'part_refund') {
+      // As the database does it; the demo has no cron, so the money is shown as moved at once.
+      const cents = /^[0-9]{1,7}$/.test(String((p && p.cents) || '')) ? parseInt(p.cents, 10) : 0;
+      if (cents < 1) return { ok: false, reason: 'amount' };
+      if (!['paid', 'shipped', 'delivered', 'released'].includes(o.status)) return { ok: false, reason: 'status' };
+      if (o.dispute) return { ok: false, reason: 'dispute' };
+      if ((o.part_refunds || []).some((r) => r.status !== 'done')) return { ok: false, reason: 'part_refund_pending' };
+      const left = o.total_cents - o.refunded_cents;
+      if (cents > left) return { ok: false, reason: 'too_much' };
+      if (cents === left) {
+        if (o.transfer || o.status === 'released') return { ok: false, reason: 'paid_out_full' };
+        Object.assign(o, { status: 'refunded', cancel_reason: 'vault', cancelled_at: new Date().toISOString(), refunded_cents: o.total_cents, refunded_at: new Date().toISOString() });
+        return { ok: true, full: true };
+      }
+      const plan = partRefundPlan(o, cents);
+      o.part_refunds = (o.part_refunds || []).concat({ id: 'pr-' + Date.now(), cents, fee_cents: plan.fee, seller_cents: plan.seller, reason: (p && p.reason) || null, status: 'done',
+        via: o.transfer ? 'reversal' : 'payout', tries: 0, error: null, at: new Date().toISOString(), refunded_at: new Date().toISOString(), done_at: new Date().toISOString() });
+      Object.assign(o, { refunded_cents: o.refunded_cents + cents, refunded_at: o.refunded_at || new Date().toISOString(), fee_cents: o.fee_cents - plan.fee,
+        part_refunded_cents: num(o.part_refunded_cents) + cents, part_refund_fee_cents: num(o.part_refund_fee_cents) + plan.fee, part_refund_seller_cents: num(o.part_refund_seller_cents) + plan.seller });
+      if (o.transfer) Object.assign(o, { transfer_reversed_cents: num(o.transfer_reversed_cents) + plan.seller, part_refund_reversed_cents: num(o.part_refund_reversed_cents) + plan.seller });
+      else o.seller_cents -= plan.seller;
+      return { ok: true, full: false };
     } else if (p_action === 'retry') {
       Object.assign(o, { release_error: null, release_tries: 0, refund_error: null, refund_tries: 0 });
+      for (const r of o.part_refunds || []) if (r.status !== 'done') Object.assign(r, { tries: 0, error: null });
     } else if (p_action === 'tracking') {
       if (!['shipped', 'delivered'].includes(o.status)) return { ok: false, reason: 'status' };
       const t = String((p && p.tracking) || '').replace(/\s/g, '');
