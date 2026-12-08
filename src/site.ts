@@ -8,7 +8,7 @@ export const PERSON = {
   location: 'Irvine, CA',
   email: 'alexanders.edward@gmail.com',
   github: 'https://github.com/Edward-0528',
-  linkedin: 'https://www.linkedin.com/in/edward-granados-459342195/',
+  linkedin: 'https://www.linkedin.com/in/edward-granados/',
   resume: '/Edward-Granados-Resume.pdf',
 }
 
