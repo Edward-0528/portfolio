@@ -148,6 +148,7 @@ h2.big { font: 600 20px/1.25 var(--display); letter-spacing: -0.01em; }
 .ht-value { font: 600 28px/1.2 var(--display); letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
 .ht-value.none { font-size: 17px; line-height: 34px; letter-spacing: 0; color: var(--faint); }
 .ht-delta { font-size: 12px; }
+.hero-note { margin: 12px 16px 0; }
 .hero-plot { padding: 20px 14px 14px; }
 .lc-plot { position: relative; width: 100%; touch-action: pan-y; border-radius: 6px; }
 .lc-plot svg { display: block; }
@@ -3874,20 +3875,23 @@ function lineChart(o) {
 }
 const legend = (items) => h('div', { class: 'lc-legend' }, items.map(([cls, text]) => h('span', null, h('i', { class: 'key ' + cls }), text)));
 
-/* The numbers that can be drawn. log: needs the app's usage log, so it has nothing to show until the app sends it. */
+/* The numbers that can be drawn. log: counted when the app talks to the server. detail: only the app itself can say, so it
+   has nothing to show until the app update that sends its own usage log. */
 const METRICS = {
   people: { name: 'People', log: true, whole: true, total: (p) => p.people },
   sessions: { name: 'Visits', log: true, whole: true, total: (p) => p.sessions },
-  avg_session_minutes: { name: 'Average visit', log: true, fmt: (v) => minutesText(v), axis: (v) => String(Math.round(v * 10) / 10) + 'm', total: (p) => p.avg_session_minutes },
+  avg_session_minutes: { name: 'Average visit', log: true, detail: true, fmt: (v) => minutesText(v), axis: (v) => String(Math.round(v * 10) / 10) + 'm', total: (p) => p.avg_session_minutes },
   accounts: { name: 'Accounts', whole: true },
   orders: { name: 'Paid orders', whole: true, total: (p) => p.orders },
   order_cents: { name: 'Sales', fmt: fmtCents, axis: (v) => '$' + fmtInt(Math.round(v / 100)), floor: 2000, total: (p) => p.order_cents },
 };
 const SMALL = {
-  new_accounts: { name: 'New accounts', whole: true }, scans: { name: 'Cards scanned', log: true, whole: true }, cart_adds: { name: 'Added to a cart', log: true, whole: true },
-  checkouts: { name: 'Started checkout', log: true, whole: true }, signed_in: { name: 'People signed in', log: true, whole: true }, crashes: { name: 'Crashes', log: true, whole: true },
+  new_accounts: { name: 'New accounts', whole: true }, scans: { name: 'Cards scanned', log: true, whole: true }, price_checks: { name: 'Price checks', log: true, whole: true }, cart_adds: { name: 'Added to a cart', log: true, detail: true, whole: true },
+  checkouts: { name: 'Started checkout', log: true, detail: true, whole: true }, signed_in: { name: 'People signed in', log: true, whole: true }, crashes: { name: 'Crashes', log: true, detail: true, whole: true },
 };
 const tracked = (d) => num((d.tracking || {}).events) > 0;
+const detailed = (d) => num((d.tracking || {}).detailed) > 0;
+const missing = (d, m) => (m.detail ? !detailed(d) : m.log ? !tracked(d) : false);
 const accountsTotal = (d) => num(((d.growth || {}).accounts || d.accounts || {}).total);
 function seriesOf(d, key) {
   if (key !== 'accounts') return d.daily.map((x) => x[key]);
@@ -3897,7 +3901,7 @@ function seriesOf(d, key) {
 const marksOf = (d) => ((d.growth || {}).log || []).map((l) => ({ day: l.day, note: l.note }));
 function metricChart(d, key, height) {
   const m = METRICS[key];
-  if (m.log && !tracked(d)) return h('div', { class: 'lc-empty' }, h('b', null, 'The app doesn’t send this yet'), h('p', null, 'Visits, time spent and screens need the app update that sends usage data. Accounts, orders and sales are counted on the server, so those graphs work today.'));
+  if (missing(d, m)) return h('div', { class: 'lc-empty' }, h('b', null, m.detail ? 'The app doesn’t send this yet' : 'Nobody has opened the app since counting started'), h('p', null, m.detail ? 'How long people stay needs the app update that sends usage data. People and visits are counted on the server, so those graphs work today.' : 'Each time someone starts the app it’s counted here, signed in or not.'));
   const now = seriesOf(d, key), before = key !== 'accounts' && d.before && d.before.length === d.daily.length ? d.before : null, days = d.daily.map((x) => x.day);
   const series = [{ name: 'This period', cls: 'now', values: now, days }];
   if (before) series.push({ name: 'Period before', cls: 'before', values: before.map((x) => x[key]), days: before.map((x) => x.day) });
@@ -3912,14 +3916,19 @@ function heroPanel(d, rerun) {
   const joined = num(P.new_accounts);
   return h('section', { class: 'hero', 'aria-label': 'Progress' },
     h('div', { class: 'hero-tabs', role: 'group', 'aria-label': 'What the graph shows' }, Object.keys(METRICS).map((key) => {
-      const m = METRICS[key], none = m.log && !tracked(d), f = m.fmt || fmtInt;
+      const m = METRICS[key], none = missing(d, m), f = m.fmt || fmtInt;
       const cur = key === 'accounts' ? accountsTotal(d) : m.total(P), prev = key === 'accounts' ? null : m.total(Q);
       return h('button', { type: 'button', class: 'hero-tab', 'aria-pressed': key === G ? 'true' : 'false', onclick: () => { IN.metric = key; rerun(); } },
         h('span', { class: 'ht-name' }, m.name),
         h('span', { class: 'ht-value' + (none ? ' none' : '') }, none ? 'No data yet' : f(cur || 0)),
-        h('span', { class: 'ht-delta ' + (none ? '' : key === 'accounts' ? (joined ? 'pos' : '') : deltaClass(cur, prev)) }, none ? 'Needs the app update' : key === 'accounts' ? (joined ? fmtInt(joined) + ' new in ' + d.days + ' days' : 'None new in ' + d.days + ' days') : deltaShort(cur, prev)));
+        h('span', { class: 'ht-delta ' + (none ? '' : key === 'accounts' ? (joined ? 'pos' : '') : deltaClass(cur, prev)) }, none ? (m.detail ? 'Needs the app update' : 'Counting since Dec 9') : key === 'accounts' ? (joined ? fmtInt(joined) + ' new in ' + d.days + ' days' : 'None new in ' + d.days + ' days') : deltaShort(cur, prev)));
     })),
+    num(P.testers) ? h('p', { class: 'hint hero-note' }, testersText(P)) : null,
     h('div', { class: 'hero-plot' }, metricChart(d, G, window.innerWidth < 600 ? 220 : 300)));
+}
+function testersText(P) {
+  const t = num(P.testers), n = num(P.people);
+  return (t >= n ? (n === 1 ? 'This 1 person is' : 'All ' + fmtInt(n) + ' people are') : fmtInt(t) + ' of these ' + fmtInt(n) + ' people ' + (t === 1 ? 'is' : 'are')) + ' on a version that isn’t in the stores yet, so count them as testers or store reviewers, not new customers.';
 }
 function deltaShort(cur, prev) {
   cur = num(cur); prev = num(prev);
@@ -3936,7 +3945,7 @@ const daysSince = (iso) => Math.floor((Date.now() - Date.parse(iso + 'T12:00:00'
 function nextMoves(d) {
   const g = d.growth;
   if (!g) return [];
-  const A = g.accounts || {}, T = num(A.total), S2 = g.supply || {}, O = g.open || {}, B = g.buyers || {}, C = g.codes || {}, P = d.period || {}, Q = d.previous || {}, on = tracked(d);
+  const A = g.accounts || {}, T = num(A.total), S2 = g.supply || {}, O = g.open || {}, B = g.buyers || {}, C = g.codes || {}, P = d.period || {}, Q = d.previous || {}, on = detailed(d);
   const log = g.log || [], last = (kind) => log.find((l) => l.kind === kind), out = [];
   const add = (score, kind, time, title, why, how, watch, go) => out.push({ score, kind, time, title, why, how, watch, go });
   const tab = (t, text) => [text, () => selectTab(t)];
@@ -3953,8 +3962,8 @@ function nextMoves(d) {
   const show = last('show');
   if (T < 1000 && (!show || daysSince(show.day) >= 30)) add(84, 'show', 'One weekend', 'Work a card show with a QR code', show ? 'Your last logged show was ' + plural(daysSince(show.day), 'day') + ' ago.' : 'No card show logged yet, and that’s where the people who need a price checker are.',
     'Offer to price a binder page on the spot with your phone, then let them scan one card on theirs before they walk off. Local stores will often tape up a QR card if you ask.', 'New accounts that weekend');
-  if (!on) add(88, 'release', 'One app update', 'Turn on usage data in the app', 'No visits have been recorded, so you can’t see where people leave.',
-    'Ship the app update that sends usage data, and add Usage Data and Diagnostics to the App Store privacy labels first. Until then you can only judge a post by new accounts.', 'People and visits start to show here');
+  if (!on) add(88, 'release', 'One app update', 'Turn on usage data in the app', 'You can count people and visits, but not which screens they use or where they leave.',
+    'Ship the app update that sends usage data, and add Usage Data and Diagnostics to the App Store privacy labels first. Until then, judge a post by people and new accounts.', 'Screens and time spent start to show here');
   if (O.market_open === true && num(S2.listings) < 20) add(82, 'partner', 'A few days', 'Get five sellers listing', 'The market is open with ' + plural(S2.listings, 'card') + ' from members.',
     'An empty shelf sends buyers away. Ask five local sellers or a small shop to list ten cards each, and help with the first one.', 'Cards listed by members', tab('market', 'Open Market'));
   if (num(B.total) === 0 && (O.store_open === true || O.packs_open === true)) add(80, 'offer', 'A day', 'Get the first order from a stranger', fmtInt(S2.store_cards) + ' cards and ' + plural(S2.packs, 'pack') + ' are on sale, with no paid order from anyone else yet.',
@@ -4085,7 +4094,7 @@ function renderInsights() {
   const days = d.daily || [], on = tracked(d), dates = days.map((x) => x.day), marks = marksOf(d);
   box.append(heroPanel(d, renderInsights));
   box.append(h('div', { class: 'plan' }, movesPanel(d), h('div', { class: 'plan-side' }, goalPanel(d), logPanel(d))));
-  const small = Object.keys(SMALL).filter((k) => on || !SMALL[k].log);
+  const small = Object.keys(SMALL).filter((k) => !missing(d, SMALL[k]));
   if (on) {
     box.append(h('div', { class: 'head' }, h('h2', { class: 'big' }, 'Day by day')));
     const lines = insightLines(d);
@@ -4094,7 +4103,8 @@ function renderInsights() {
   box.append(h('div', { class: 'smalls' }, small.map((k) => h('figure', { class: 'small' },
     h('figcaption', null, h('span', { class: 'strong' }, SMALL[k].name), h('span', { class: 'sub' }, k === 'signed_in' ? 'per day' : fmtInt(days.reduce((n, x) => n + num(x[k]), 0)) + ' in ' + d.days + ' days')),
     lineChart({ label: SMALL[k].name, days: dates, series: [{ name: 'This period', cls: 'now', values: days.map((x) => x[k]), days: dates }], whole: true, small: true, height: 150, marks })))));
-  if (on) renderUse(box, d, days);
+  if (detailed(d)) renderUse(box, d, days);
+  if (on) renderVersions(box, d);
   renderVisitorList(box);
 }
 function renderUse(box, d, days) {
@@ -4139,13 +4149,27 @@ function renderUse(box, d, days) {
     { label: 'Crashes', num: true, cell: (r) => (num(r.crashes) ? tag(String(r.crashes), 'bad') : '') },
   ], days.slice().reverse(), { caption: 'Each day of the period' }));
   box.append(daysTable);
-
-  // Device and version.
-  if ((d.platforms || []).length || (d.versions || []).length) box.append(h('div', { class: 'two' },
-    h('div', null, h('h3', null, 'Phones'), table([{ label: 'Platform', main: true, cell: (r) => r.platform }, { label: 'People', num: true, cell: (r) => fmtInt(r.people) }], d.platforms || [])),
-    h('div', null, h('h3', null, 'App versions'), table([{ label: 'Version', main: true, cell: (r) => r.version }, { label: 'People', num: true, cell: (r) => fmtInt(r.people) }], d.versions || []))));
-
 }
+/* Which phones and versions people are on. Marking a version as in the store moves its people from testers to the public. */
+async function markReleased(v) {
+  if (!confirm('Is ' + (v.platform === 'ios' ? 'iPhone version ' + v.version : 'Vault for Android') + ' in the store now? From today, people on it count as the public instead of testers.')) return;
+  const r = await rpc('vault_admin_release', { p_platform: v.platform, p_version: v.version, p_day: new Date().toISOString().slice(0, 10) }).catch((e) => { if (!(e && e.handled)) toast('That didn’t save. Try again.', true); return null; });
+  if (!r) return;
+  toast(r.ok ? 'Marked as in the store.' : 'That didn’t save. Try again.', !r.ok);
+  graphsAt = 0;
+  loadInsights();
+}
+function renderVersions(box, d) {
+  const rows = (d.versions || []).filter((v) => v.platform);
+  if (!rows.length) return;
+  box.append(h('div', { class: 'head' }, h('h2', { class: 'big' }, 'App versions')), table([
+    { label: 'Version', main: true, cell: (v) => phoneText(v.platform, v.version) },
+    { label: 'People', num: true, cell: (v) => fmtInt(v.people) },
+    { label: 'In the store', cell: (v) => (v.in_store ? 'Since ' + dayLabel(String(v.in_store).slice(0, 10)) : tag('Not yet', 'warn')) },
+    { label: 'Release', act: true, cell: (v) => (v.in_store ? '' : h('button', { type: 'button', class: 'btn small', onclick: () => markReleased(v) }, 'It’s in the store')) },
+  ], rows, { caption: 'App versions' }));
+}
+const phoneText = (platform, version) => [{ ios: 'iPhone', android: 'Android' }[platform] || platform, version].filter(Boolean).join(' ');
 function renderVisitorList(box) {
   box.append(h('div', { class: 'head', id: 'visitors-head' }, h('h2', { class: 'big' }, 'Visitors'), h('span', { class: 'sub' }, 'Click anyone to see their visits, pages and cart.')));
   box.append(h('form', { class: 'bar', onsubmit: (ev) => { ev.preventDefault(); IN.q = $('visitor-q').value.trim(); loadVisitors(); } },
@@ -4157,18 +4181,20 @@ function renderVisitorList(box) {
   else if (!V.data.rows.length) box.append(emptyBox(IN.q ? 'No one matches that.' : 'No visitors in this period yet.'));
   else {
     box.append(table([
-      { label: 'Visitor', main: true, cell: (r) => h('span', null, h('span', { class: 'strong' }, visitorLabel(r)), h('span', { class: 'sub mono' }, String(r.person).startsWith('i:') ? 'Not signed in' : String(r.person).slice(0, 8) + '…')) },
+      { label: 'Visitor', main: true, cell: (r) => h('span', null, h('span', { class: 'strong' }, visitorLabel(r)), h('span', { class: 'sub' + (String(r.person).startsWith('i:') ? '' : ' mono') }, String(r.person).startsWith('i:') ? 'Not signed in' : String(r.person).slice(0, 8) + '…'), r.test ? tag('Tester', 'warn') : null) },
       { label: 'Last seen', cell: (r) => (r.last_seen ? h('span', null, age(r.last_seen) + ' ago', h('span', { class: 'sub' }, fmtDateTime(r.last_seen))) : '') },
       { label: 'Visits', num: true, cell: (r) => (r.source === 'server' ? '' : fmtInt(r.sessions)) },
-      { label: 'Time in app', num: true, cell: (r) => (r.source === 'server' ? '' : minutesText(r.minutes)) },
-      { label: 'Screens', num: true, cell: (r) => (r.source === 'server' ? '' : fmtInt(r.screens)) },
+      { label: 'Scans', num: true, cell: (r) => (num(r.scans) ? fmtInt(r.scans) : '') },
+      { label: 'Price checks', num: true, cell: (r) => (num(r.price_checks) ? fmtInt(r.price_checks) : '') },
+      ...(V.data.rows.some((r) => r.source !== 'server' && r.detailed !== false) ? [{ label: 'Time in app', num: true, cell: (r) => (r.minutes == null || r.source === 'server' ? '' : minutesText(r.minutes)) },
+        { label: 'Screens', num: true, cell: (r) => (r.source === 'server' || r.detailed === false ? '' : fmtInt(r.screens)) }] : []),
       { label: 'In cart', num: true, cell: (r) => (num(r.cart_items) ? tag(fmtInt(r.cart_items), 'warn') : '') },
       { label: 'Orders', num: true, cell: (r) => (num(r.orders) ? fmtInt(r.orders) : '') },
-      { label: 'Phone', cell: (r) => [r.platform, r.app_version].filter(Boolean).join(' ') },
+      { label: 'Phone', cell: (r) => phoneText(r.platform, r.app_version) },
       { label: 'Open', act: true, cell: (r) => h('button', { type: 'button', class: 'btn small', onclick: () => loadPerson(r.person) }, 'Open') },
     ], V.data.rows, { caption: 'Visitors', onRow: (tr, r) => { tr.classList.add('click'); tr.addEventListener('click', (ev) => { if (!ev.target.closest('button')) loadPerson(r.person); }); } }));
     if (num(V.data.total) > V.data.rows.length) box.append(h('p', { class: 'hint' }, 'Showing the ' + V.data.rows.length + ' most recent of ' + fmtInt(V.data.total) + '. Search to narrow it down.'));
-    if (V.data.rows.some((r) => r.source === 'server')) box.append(h('p', { class: 'hint' }, 'Accounts without visit numbers have no usage log yet: they are people the server knows about (they signed up, saved something, or bought).'));
+    if (V.data.rows.some((r) => r.source === 'server')) box.append(h('p', { class: 'hint' }, 'Accounts without visit numbers haven’t opened the app since counting started on Dec 9. The server knows them because they signed up, saved something or bought.'));
   }
 }
 
@@ -4187,6 +4213,8 @@ function eventText(e) {
     case 'collection_added': return 'Added to collection';
     case 'deck_created': return 'Made a deck';
     case 'app_opened': return p.cold ? 'Opened the app' : 'Came back to the app';
+    case 'app_active': return 'Still using the app';
+    case 'price_checked': return 'Checked sold prices for a card';
     case 'app_closed': return 'Left the app';
     case 'error_shown': return 'Saw an error' + (p.reason ? ': ' + p.reason : '');
     case 'crash': return 'Crashed' + (p.error ? ': ' + String(p.error).slice(0, 80) : '');
@@ -4202,7 +4230,7 @@ function renderVisitor(box) {
   if (!d) { box.append(loadingBox('Loading this visitor')); return; }
   const id = d.identity || {}, sm = d.summary || {};
   const title = id.kind === 'account' ? (id.email || 'Account') : 'Phone ' + String(id.install_id || '').slice(-6);
-  box.append(h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'sub' }, id.kind === 'account' ? 'Signed-in account' : 'Not signed in. Seen on this phone only.'))));
+  box.append(h('div', { class: 'head' }, h('div', null, h('h1', null, title), h('p', { class: 'sub' }, id.kind === 'account' ? 'Signed-in account' : 'Not signed in. Seen on this phone only.', d.test ? ' On a version that isn’t in the stores yet: a tester or store reviewer.' : ''))));
   box.append(h('div', { class: 'two' },
     h('section', { class: 'panel' }, h('h2', null, 'Who'),
       kv(id.kind === 'account' ? [
@@ -4210,12 +4238,14 @@ function renderVisitor(box) {
         ['Joined', id.joined_at ? fmtDateTime(id.joined_at) : ''], ['Last signed in', id.last_sign_in_at ? fmtDateTime(id.last_sign_in_at) + ', ' + age(id.last_sign_in_at) + ' ago' : 'Never'],
         ['Signs in with', (Array.isArray(id.providers) ? id.providers : []).join(', ') || 'Email'], ['Email confirmed', id.email_confirmed ? 'Yes' : 'No'],
         ['Notifications on', id.push_on ? 'Yes' : 'No'], ['Vault Pro', id.pro ? 'Yes' : 'No'], ['Last saved to the cloud', id.last_sync ? age(id.last_sync) + ' ago' : 'Never'],
-      ] : [['Phone ID', h('span', { class: 'mono' }, id.install_id)], ['Seen on', (d.installs || []).map((i) => [i.platform, i.app_version].filter(Boolean).join(' ')).join(', ') || 'Unknown']])),
+      ] : [['Phone ID', h('span', { class: 'mono' }, id.install_id)], ['Seen on', (d.installs || []).map((i) => phoneText(i.platform, i.app_version)).join(', ') || 'Unknown']])),
     h('section', { class: 'panel' }, h('h2', null, 'In the app'),
       kv([['First seen', sm.first_seen ? fmtDateTime(sm.first_seen) : 'Not yet'], ['Last seen', sm.last_seen ? fmtDateTime(sm.last_seen) + ', ' + age(sm.last_seen) + ' ago' : 'Not yet'],
-        ['Visits', fmtInt(sm.sessions)], ['Time in the app', minutesText(sm.minutes)], ['Average visit', sm.avg_minutes == null ? '' : minutesText(sm.avg_minutes)],
-        ['Screens opened', fmtInt(sm.screens)], ['Taps', fmtInt(sm.taps)], ['Cards scanned', fmtInt(sm.scans)], ['Added to cart', fmtInt(sm.cart_adds)], ['Started checkout', fmtInt(sm.checkouts)],
-        ['Problems', num(sm.problems) ? tag(String(sm.problems), 'bad') : '0']]))));
+        ['Visits', fmtInt(sm.sessions)], ['Cards scanned', fmtInt(sm.scans)], ['Price checks', fmtInt(sm.price_checks)],
+        ...(d.detailed === false ? [] : [['Time in the app', minutesText(sm.minutes)], ['Average visit', sm.avg_minutes == null ? '' : minutesText(sm.avg_minutes)],
+          ['Screens opened', fmtInt(sm.screens)], ['Taps', fmtInt(sm.taps)], ['Added to cart', fmtInt(sm.cart_adds)], ['Started checkout', fmtInt(sm.checkouts)],
+          ['Problems', num(sm.problems) ? tag(String(sm.problems), 'bad') : '0']])]),
+      d.detailed === false ? h('p', { class: 'hint' }, 'Time, screens and taps need the app update that sends usage data.') : null)));
 
   // Cart now.
   const cart = d.cart || [], cartTotal = cart.reduce((n, l) => n + num(l.cents), 0);
@@ -4251,13 +4281,12 @@ function renderVisitor(box) {
   else {
     box.append(table([
       { label: 'Started', main: true, cell: (s) => fmtDateTime(s.started) },
-      { label: 'Length', num: true, cell: (s) => minutesText(s.minutes) },
-      { label: 'Screens', num: true, cell: (s) => fmtInt(s.screens) },
-      { label: 'Taps', num: true, cell: (s) => fmtInt(s.taps) },
+      ...(d.detailed === false ? [] : [{ label: 'Length', num: true, cell: (s) => (s.minutes == null ? '' : minutesText(s.minutes)) },
+        { label: 'Screens', num: true, cell: (s) => fmtInt(s.screens) }, { label: 'Taps', num: true, cell: (s) => fmtInt(s.taps) }, { label: 'Cart adds', num: true, cell: (s) => fmtInt(s.cart_adds) }]),
       { label: 'Scans', num: true, cell: (s) => fmtInt(s.scans) },
-      { label: 'Cart adds', num: true, cell: (s) => fmtInt(s.cart_adds) },
+      { label: 'Price checks', num: true, cell: (s) => fmtInt(s.price_checks) },
       { label: 'Problems', num: true, cell: (s) => (num(s.problems) ? tag(String(s.problems), 'bad') : '') },
-      { label: 'Phone', cell: (s) => [s.platform, s.app_version].filter(Boolean).join(' ') },
+      { label: 'Phone', cell: (s) => phoneText(s.platform, s.app_version) },
       { label: 'Steps', act: true, cell: (s) => h('button', { type: 'button', class: 'btn small', onclick: () => openSession(s.session_id) }, IN.session === s.session_id ? 'Showing' : 'Steps') },
     ], d.sessions, { caption: 'Visits', rowClass: (s) => (IN.session === s.session_id ? 'sel' : null) }));
     if (IN.session) {
@@ -4314,7 +4343,7 @@ const DEMO_INSIGHTS = (() => {
     const base = (4 + (dow === 0 || dow === 6 ? 5 : 0)) * growth * (0.7 + rnd() * 0.6);
     const people = Math.round(base), sessions = Math.round(people * (1.3 + rnd() * 0.5));
     daily.push({ day: day(ago), people, signed_in: Math.round(people * 0.55), sessions, avg_session_minutes: Math.round((2.5 + rnd() * 3 + (89 - ago) / 60) * 10) / 10,
-      scans: Math.round(sessions * (1.5 + rnd() * 2)), cart_adds: Math.round(people * rnd() * 0.5), checkouts: Math.round(people * rnd() * 0.12),
+      price_checks: Math.round(sessions * 0.8), scans: Math.round(sessions * (1.5 + rnd() * 2)), cart_adds: Math.round(people * rnd() * 0.5), checkouts: Math.round(people * rnd() * 0.12),
       crashes: rnd() < 0.08 ? 1 + Math.floor(rnd() * 2) : 0, new_accounts: Math.round(people * (0.15 + rnd() * 0.2)), orders: rnd() < 0.35 ? 1 + Math.floor(rnd() * 2) : 0, order_cents: 0 });
     const x = daily[daily.length - 1]; x.order_cents = x.orders * (1800 + Math.floor(rnd() * 5000));
   }
@@ -4333,15 +4362,15 @@ const DEMO_INSIGHTS = (() => {
   visitors.push({ person: UU(20), user_id: UU(20), source: 'server', email: 'new.account@example.com', handle: null, install_id: null, first_seen: null, last_seen: new Date(Date.now() - 4 * 86400000).toISOString(), sessions: 0, screens: 0, taps: 0, scans: 0, cart_adds: 0, problems: 0, platform: null, app_version: null, minutes: 0, joined_at: new Date(Date.now() - 4 * 86400000).toISOString(), cart_items: 0, orders: 0 });
   const CART = { 0: [{ kind: 'store', name: 'Charizard ex 199/165', qty: 1, cents: 2340 }, { kind: 'listing', name: 'Umbreon VMAX alt art', qty: 1, cents: 18500 }, { kind: 'pack', name: 'Diamondpack', qty: 1, cents: 10000 }], 2: [{ kind: 'store', name: 'Pikachu 058/102', qty: 1, cents: 380 }], 5: [{ kind: 'pack', name: 'Bronzepack', qty: 2, cents: 2000 }] };
   const journey = (i) => {
-    const t0 = Date.now() - [0.2, 1.5, 6, 20, 31, 55, 90, 170][i] * 3600000;
-    const steps = [['app_opened', null, { cold: true }, 4], ['screen_viewed', '/', null, 18], ['screen_viewed', '/scan', null, 42], ['scan_matched', '/scan', { game: 'pokemon' }, 6], ['screen_viewed', '/collection', null, 25], ['screen_viewed', '/market', null, 31], ['screen_viewed', '/market/[id]', null, 52],
+    const t0 = Date.now() - [0.2, 1.5, 6, 20, 31, 55, 90, 170, 28, 96][i] * 3600000;
+    const steps = EARLY ? [['app_opened', null, { cold: true }, 35], ['scan_matched', null, null, 22], ['price_checked', null, null, 64], ['app_active', null, null, 0]] : [['app_opened', null, { cold: true }, 4], ['screen_viewed', '/', null, 18], ['screen_viewed', '/scan', null, 42], ['scan_matched', '/scan', { game: 'pokemon' }, 6], ['screen_viewed', '/collection', null, 25], ['screen_viewed', '/market', null, 31], ['screen_viewed', '/market/[id]', null, 52],
       ['cart_added', '/market/[id]', { kind: 'listing' }, 9], ['screen_viewed', '/market/cart', null, 40], ['checkout_started', '/market/cart', null, 66], ['app_closed', '/market/cart', null, 0]];
     let t = t0; return steps.map((s) => { const e = { at: new Date(t).toISOString(), name: s[0], screen: s[1], props: s[2] || {}, seconds_until_next: s[3] || null }; t += s[3] * 1000; return e; });
   };
   const notes = [{ id: 3, day: day(6), kind: 'post', note: 'TikTok: Diamondpack opening' }, { id: 2, day: day(17), kind: 'show', note: 'Card show, 40 QR cards handed out' }, { id: 1, day: day(26), kind: 'release', note: 'Version 1.4.0 in the App Store' }];
-  // ?demo=1&early=1: the first weeks, before the app sends usage data.
+  // ?demo=1&early=1: the first weeks, when only the server counts visits (no screens, time or taps).
   const EARLY = new URLSearchParams(location.search).has('early');
-  if (EARLY) { notes.length = 0; daily.forEach((x, i) => { for (const k of Object.keys(x)) if (k !== 'day') x[k] = 0; x.avg_session_minutes = null; if (i === 73 || i === 86 || i === 89) x.new_accounts = 1; }); }
+  if (EARLY) { notes.length = 0; daily.forEach((x, i) => { for (const k of Object.keys(x)) if (k !== 'day') x[k] = 0; x.avg_session_minutes = null; if (i === 73 || i === 86 || i === 89) x.new_accounts = 1; if (i >= 87) { x.people = [6, 14, 17][i - 87]; x.testers = x.people - 1; x.sessions = x.people + 3; x.signed_in = 2; x.scans = 4; x.price_checks = 9; } }); visitors.filter((v) => v.source === 'log').forEach((v, i) => Object.assign(v, { detailed: false, minutes: null, screens: 0, taps: 0, problems: 0, test: i % 3 !== 0, platform: i % 3 ? 'android' : 'ios', app_version: i % 3 ? null : '1.1.0', price_checks: i % 4 })); }
   return {
     growth() {
       const base = { open: { market_open: true, store_open: true, packs_open: true }, log: notes.slice().sort((a, b) => (a.day < b.day ? 1 : -1)) };
@@ -4353,15 +4382,15 @@ const DEMO_INSIGHTS = (() => {
     removeNote(id) { const i = notes.findIndex((x) => x.id === id); if (i >= 0) notes.splice(i, 1); return { ok: i >= 0 }; },
     insights(days) {
       const D = daily.slice(-days), PV = daily.slice(-2 * days, -days);
-      const pr = (a) => ({ people: sum(a, 'people'), sessions: sum(a, 'sessions'), avg_session_minutes: Math.round(a.reduce((n, x) => n + x.avg_session_minutes, 0) / Math.max(a.length, 1) * 10) / 10, new_accounts: sum(a, 'new_accounts'), orders: sum(a, 'orders'), order_cents: sum(a, 'order_cents') });
-      return { days, generated_at: new Date().toISOString(), tracking: { events: EARLY ? 0 : 8421, first: day(60), last: new Date().toISOString(), versions: [{ version: '1.4.0', events: 8421 }] },
+      const pr = (a) => ({ people: sum(a, 'people'), testers: EARLY ? Math.max(sum(a, 'people') - 1, 0) : 0, sessions: sum(a, 'sessions'), avg_session_minutes: Math.round(a.reduce((n, x) => n + x.avg_session_minutes, 0) / Math.max(a.length, 1) * 10) / 10, new_accounts: sum(a, 'new_accounts'), orders: sum(a, 'orders'), order_cents: sum(a, 'order_cents') });
+      return { days, generated_at: new Date().toISOString(), tracking: { events: EARLY ? 61 : 8421, detailed: EARLY ? 0 : 8421, first: day(60), last: new Date().toISOString(), versions: [{ version: '1.4.0', events: 8421 }] },
         now: { active_30m: 3, today: D[D.length - 1].people }, daily: D, period: pr(D), previous: pr(PV), accounts: { total: 212, with_cart: 3 }, carts_now: { accounts: 3, items: 6, cents: 31220 },
         orders_by_kind: [{ kind: 'market', orders: 9, cents: 142000 }, { kind: 'store', orders: 14, cents: 21300 }, { kind: 'packs', orders: 6, cents: 98000 }],
         screens: [['/', 940, 190, 24], ['/scan', 810, 160, 61], ['/collection', 520, 120, 48], ['/market', 340, 96, 37], ['/market/[id]', 290, 80, 52], ['/packs', 160, 70, 45], ['/plans', 120, 55, 20], ['/market/cart', 74, 31, 44]].map((s) => ({ screen: s[0], visits: s[1], people: s[2], avg_seconds: s[3] })),
         paths: [['/', '/scan', 410], ['/', '/collection', 220], ['/market', '/market/[id]', 210], ['/market/[id]', '/market/cart', 60], ['/scan', '/collection', 190], ['/', '/market', 150]].map((s) => ({ from_screen: s[0], to_screen: s[1], times: s[2] })),
         stuck: [{ screen: '/plans', visits: 120, median_seconds: 14, exit_pct: 72, errors_shown: 0, crashes: 0 }, { screen: '/market/cart', visits: 74, median_seconds: 38, exit_pct: 47, errors_shown: 3, crashes: 0 }, { screen: '/scan', visits: 810, median_seconds: 41, exit_pct: 22, errors_shown: 12, crashes: 2 }],
         funnels: { market: [{ label: 'Opened the market', people: 96 }, { label: 'Viewed a card for sale', people: 80 }, { label: 'Added to cart', people: 31 }, { label: 'Started checkout', people: 17 }, { label: 'Paid', people: 11 }], scan: [{ label: 'Opened Scan', people: 160 }, { label: 'Card matched', people: 141 }, { label: 'Added to collection', people: 98 }] },
-        platforms: [{ platform: 'ios', people: 158 }, { platform: 'android', people: 32 }], versions: [{ version: '1.4.0', people: 122 }, { version: '1.3.0', people: 68 }] };
+        platforms: [{ platform: 'ios', people: 158 }, { platform: 'android', people: 32 }], versions: EARLY ? [{ version: '', platform: 'android', people: 35, in_store: null }, { version: '1.4.0', platform: 'ios', people: 1, in_store: null }, { version: '1.1.0', platform: 'ios', people: 1, in_store: '2026-11-27T00:00:00Z' }] : [{ version: '1.4.0', platform: 'ios', people: 122, in_store: '2026-11-27T00:00:00Z' }, { version: '', platform: 'android', people: 68, in_store: '2026-12-01T00:00:00Z' }] };
     },
     visitors(q) {
       q = String(q || '').toLowerCase();
@@ -4372,12 +4401,12 @@ const DEMO_INSIGHTS = (() => {
       const i = visitors.findIndex((r) => r.person === p); if (i < 0) return null;
       const r = visitors[i], acct = !!r.user_id;
       const sessions = Array.from({ length: Math.min(r.sessions, 6) }, (_, k) => ({ session_id: 'demo-' + i + '-' + k, started: new Date(Date.parse(r.last_seen) - k * 1.7 * 86400000).toISOString(), minutes: Math.round((2 + ((k * 7 + i * 3) % 9)) * 10) / 10,
-        screens: 6 + ((k * 3) % 9), taps: 9 + ((k * 5) % 14), scans: (k + i) % 4, cart_adds: k === 0 ? r.cart_adds : 0, problems: 0, platform: r.platform, app_version: r.app_version }));
-      return { person: p, identity: acct ? { kind: 'account', user_id: r.user_id, email: r.email, handle: r.handle, joined_at: r.joined_at, last_sign_in_at: r.last_seen, providers: [i % 3 === 0 ? 'apple' : 'email'], email_confirmed: true, push_on: i % 2 === 0, last_sync: r.last_seen, pro: i === 0 } : { kind: 'phone', install_id: r.install_id },
+        screens: 6 + ((k * 3) % 9), taps: 9 + ((k * 5) % 14), scans: (k + i) % 4, price_checks: k % 3, cart_adds: k === 0 ? r.cart_adds : 0, problems: 0, platform: r.platform, app_version: r.app_version }));
+      return { person: p, detailed: !EARLY, test: !!r.test, identity: acct ? { kind: 'account', user_id: r.user_id, email: r.email, handle: r.handle, joined_at: r.joined_at, last_sign_in_at: r.last_seen, providers: [i % 3 === 0 ? 'apple' : 'email'], email_confirmed: true, push_on: i % 2 === 0, last_sync: r.last_seen, pro: i === 0 } : { kind: 'phone', install_id: r.install_id },
         installs: [{ install_id: r.install_id || 'a1b2c3d4e5', platform: r.platform, app_version: r.app_version, first: r.first_seen, last: r.last_seen }],
-        summary: { first_seen: r.first_seen, last_seen: r.last_seen, sessions: r.sessions, minutes: r.minutes, avg_minutes: r.sessions ? Math.round(r.minutes / r.sessions * 10) / 10 : null, screens: r.screens, taps: r.taps, scans: r.scans, cart_adds: r.cart_adds, checkouts: r.cart_adds ? 1 : 0, problems: r.problems },
-        days: Array.from({ length: Math.min(sessions.length, 6) }, (_, k) => ({ day: day(k * 2), minutes: Math.round((3 + (k * 4 + i) % 12) * 10) / 10, sessions: 1 + (k % 2) })).reverse(),
-        sessions, screen_time: [['/scan', 14, 640], ['/market/[id]', 22, 520], ['/collection', 17, 400], ['/market', 12, 210], ['/', 30, 190]].map((s) => ({ screen: s[0], visits: s[1], seconds: s[2] })),
+        summary: { first_seen: r.first_seen, last_seen: r.last_seen, sessions: r.sessions, minutes: r.minutes, avg_minutes: r.sessions ? Math.round(r.minutes / r.sessions * 10) / 10 : null, screens: r.screens, taps: r.taps, scans: r.scans, price_checks: r.price_checks || 0, cart_adds: r.cart_adds, checkouts: r.cart_adds ? 1 : 0, problems: r.problems },
+        days: EARLY ? [] : Array.from({ length: Math.min(sessions.length, 6) }, (_, k) => ({ day: day(k * 2), minutes: Math.round((3 + (k * 4 + i) % 12) * 10) / 10, sessions: 1 + (k % 2) })).reverse(),
+        sessions, screen_time: EARLY ? [] : [['/scan', 14, 640], ['/market/[id]', 22, 520], ['/collection', 17, 400], ['/market', 12, 210], ['/', 30, 190]].map((s) => ({ screen: s[0], visits: s[1], seconds: s[2] })),
         recent: journey(i).reverse(), cart: (CART[i] || []).map((l, k) => Object.assign({ added_at: new Date(Date.now() - (k + 1) * 3 * 3600000).toISOString() }, l)),
         orders: r.orders ? [{ kind: 'market', code: 'M-4F2K9Q', status: 'delivered', total_cents: 4299, at: day(9) + 'T14:00:00Z' }, { kind: 'store', code: 'V-71DD02', status: 'shipped', total_cents: 1289, at: day(3) + 'T10:00:00Z' }].slice(0, r.orders) : [] };
     },
@@ -4788,6 +4817,7 @@ function makeDemo() {
     vault_admin_growth() { return DEMO_INSIGHTS.growth(); },
     vault_admin_growth_add(a) { return DEMO_INSIGHTS.addNote(a); },
     vault_admin_growth_remove(a) { return DEMO_INSIGHTS.removeNote(a.p_id); },
+    vault_admin_release() { return { ok: true }; },
     vault_admin_visitors(a) { return DEMO_INSIGHTS.visitors(a.p_q); },
     vault_admin_visitor(a) { return DEMO_INSIGHTS.visitor(a.p_person); },
     vault_admin_session(a) { return DEMO_INSIGHTS.session(a.p_session); },
