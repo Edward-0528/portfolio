@@ -1,22 +1,358 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vault: TCG Scanner</title>
-<meta name="description" content="Scan, price and organise your Pokémon, Yu-Gi-Oh!, One Piece, Magic and more trading cards.">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vault: TCG Card Value Scanner for iOS — Pokémon, One Piece, Yu-Gi-Oh! &amp; MTG</title>
+  <meta name="description" content="Scan trading cards on iPhone for instant TCGplayer market prices by finish, graded values, whole binder-page scanning, and Limitless decklist cost tracking. 20 free scans/month, no account needed.">
+  <meta name="apple-itunes-app" content="app-id=6834598080">
+  <link rel="canonical" href="https://edwardgranados.app/vault/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Vault: TCG Scanner">
+  <meta property="og:url" content="https://edwardgranados.app/vault/">
+  <meta property="og:title" content="Vault: TCG Card Value Scanner for iOS">
+  <meta property="og:description" content="Point your iPhone at a card, binder page, or glass case for instant TCGplayer prices, exact finish lookup, graded values, and deck cost tracking.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Vault: TCG Card Value Scanner for iOS">
+  <meta name="twitter:description" content="Fast trading card scanner and collection tracker for Pokémon, Yu-Gi-Oh!, One Piece, Magic, Lorcana, and Riftbound. Free on the App Store.">
+  <link rel="stylesheet" href="/vault/hub.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "Vault: TCG Scanner",
+        "alternateName": "Vault: TCG Card Value Scanner",
+        "operatingSystem": "iOS",
+        "applicationCategory": "UtilitiesApplication",
+        "url": "https://edwardgranados.app/vault/",
+        "downloadUrl": "https://apps.apple.com/app/vault-tcg-scanner/id6834598080",
+        "installUrl": "https://apps.apple.com/app/vault-tcg-scanner/id6834598080",
+        "description": "Fast trading card scanner, TCGplayer price checker, binder tracker, and tournament deck builder for Pokémon, Yu-Gi-Oh!, One Piece, Magic: The Gathering, Lorcana, Riftbound, and Dragon Ball collectors.",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free",
+            "price": "0",
+            "priceCurrency": "USD",
+            "description": "20 free scans per month without an account, 75 scans per month with a free account."
+          },
+          {
+            "@type": "Offer",
+            "name": "Vault Pro Monthly",
+            "price": "4.99",
+            "priceCurrency": "USD"
+          },
+          {
+            "@type": "Offer",
+            "name": "Vault Pro Yearly",
+            "price": "34.99",
+            "priceCurrency": "USD"
+          }
+        ],
+        "author": {
+          "@type": "Person",
+          "name": "Edward Granados",
+          "url": "https://edwardgranados.app/"
+        },
+        "sameAs": [
+          "https://apps.apple.com/app/vault-tcg-scanner/id6834598080",
+          "https://www.tiktok.com/@vaulttcg00",
+          "https://www.youtube.com/@VaultTCG-l1q",
+          "https://www.instagram.com/vaulttcgedward/"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Vault: TCG Scanner free to use?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. You get 20 free card scans per month with no account required, or 75 free scans per month with a free account. Vault Pro ($4.99/month or $34.99/year with a 7-day free trial) unlocks unlimited fair-use scans up to 2,000/month, collection value history, price alerts, and spreadsheet export."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can Vault scan a whole binder page or cards behind glass at a card show?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Vault supports single-card scanning, scanning an entire binder page or row of cards at once, and camera zoom so you can check prices of cards inside vendor display cases without asking for every price."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does Vault show different prices for holofoil, reverse holo, and 1st edition cards?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Each card page displays TCGplayer Low, Mid, High, Market, and recent sale prices broken down by finish (normal, holofoil, reverse holo, and 1st edition), plus one-tap access to PSA, CGC, and BGS graded values on PriceCharting."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which trading card games does Vault support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Vault supports Pokémon, Yu-Gi-Oh!, One Piece Card Game, Magic: The Gathering (MTG), Disney Lorcana, Riftbound, Dragon Ball, and more."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I import a Limitless or Pokémon TCG Live decklist to see what I am missing?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Paste any decklist from Limitless or Pokémon TCG Live, or browse tournament deck ideas and community decks, to see which cards you already own, what is missing, and the exact cost to finish the deck."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
-<main>
-<header><div class="mark">V</div><a href="index.html">Vault</a></header>
-<h1>Vault: TCG Scanner</h1>
-<p>Scan a card and see exactly which printing it is and what it's worth. Track your collection's value, chase the cards you need at shows, build decks from what you own, and keep score at the table, for Pokémon, Yu-Gi-Oh!, One Piece, Magic, Lorcana, Riftbound and more.</p>
-<div class="card">
-<p><strong>Support</strong></p>
-<p>Questions, bugs or ideas: <a href="mailto:coreplushelp@gmail.com">coreplushelp@gmail.com</a></p>
-</div>
-<div class="nav"><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a><a href="delete-account.html">Delete your account</a></div>
-</main>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/vault/">
+        <svg class="brand-icon" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <rect width="64" height="64" rx="16" fill="#171A21"/>
+          <rect x="16" y="13" width="21" height="34" rx="4" transform="rotate(-14 16 13)" stroke="#A78BFA" stroke-width="3"/>
+          <rect x="30" y="15" width="21" height="34" rx="4" transform="rotate(14 30 15)" fill="#171A21" stroke="#4FE3C1" stroke-width="3"/>
+          <path d="M38 25L39.6 29.4L44 31L39.6 32.6L38 37L36.4 32.6L32 31L36.4 29.4L38 25Z" fill="#4FE3C1"/>
+        </svg>
+        <span>Vault: TCG Scanner</span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="/vault/guides/">Guides</a>
+        <a class="nav-cta" href="https://apps.apple.com/app/vault-tcg-scanner/id6834598080">Get on iOS</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div class="pill">Free iOS App · Built for Card Shows &amp; Collectors</div>
+        <h1>Scan a trading card. Know its <span>exact price</span> in seconds.</h1>
+        <p class="lead">
+          Vault identifies the exact set, print, and finish of your trading cards using live TCGplayer prices. Scan one card, a whole binder page, or cards behind a vendor glass case before you hand over cash.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://apps.apple.com/app/vault-tcg-scanner/id6834598080">Download Free on the App Store</a>
+          <a class="btn btn-secondary" href="/vault/guides/card-show-price-check/">Read Card Show Guide</a>
+        </div>
+        <div class="trust-row">
+          <span>20 free scans/month, no account needed</span>
+          <span>75 free scans/month with a free account</span>
+          <span>Live TCGplayer &amp; graded values</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Built for card show tables, binders, and tournament decks</h2>
+          <p>Everything you need to price accurately, organize your collection, and stop overpaying for the wrong print or finish.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="tag">Fast Camera Scan</div>
+            <h3>Single cards, binder pages &amp; behind glass</h3>
+            <p>Point your iPhone at one card to identify the exact set, number, and rarity, scan an entire binder page or row at once, or zoom in to price cards sitting inside a vendor display case.</p>
+          </div>
+          <div class="card">
+            <div class="tag">Accurate Comps</div>
+            <h3>Every finish + graded values</h3>
+            <p>Check TCGplayer Low, Mid, High, Market, and recent sales for normal, holofoil, reverse holo, and 1st edition prints. Tap once for PSA 10, PSA 9, CGC, and BGS graded values on PriceCharting.</p>
+          </div>
+          <div class="card">
+            <div class="tag">Smart Binders &amp; Show Mode</div>
+            <h3>Track collection value &amp; chase lists</h3>
+            <p>Watch your total collection value in real time, create binders that auto-fill by character, artist, or art style, explore "More by this artist," and use Show Mode to hunt your chase list at tables.</p>
+          </div>
+          <div class="card">
+            <div class="tag">Deck Builder</div>
+            <h3>Limitless &amp; TCG Live deck cost check</h3>
+            <p>Paste a decklist from Limitless or Pokémon TCG Live (or copy a community deck) to see which cards you already own, what is missing, what it costs to finish, test hands, and print proxies.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="games-heading">
+      <div class="wrap">
+        <div class="card">
+          <div class="tag">Multi-Game Support</div>
+          <h3 id="games-heading">One scanner for every binder you collect</h3>
+          <p>Switch games in a tap or search across all supported trading card games at once.</p>
+          <div class="games-strip">
+            <span class="game-chip">Pokémon TCG</span>
+            <span class="game-chip">Yu-Gi-Oh!</span>
+            <span class="game-chip">One Piece Card Game</span>
+            <span class="game-chip">Magic: The Gathering</span>
+            <span class="game-chip">Disney Lorcana</span>
+            <span class="game-chip">Riftbound</span>
+            <span class="game-chip">Dragon Ball</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="pricing">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Start free. Upgrade only if you scan nonstop.</h2>
+          <p>Try Vault right at the table with zero sign-up friction.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>Guest (No Account)</th>
+                <th>Free Account</th>
+                <th>Vault Pro ($4.99/mo or $34.99/yr)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Monthly camera scans</td>
+                <td>20 / month</td>
+                <td>75 / month</td>
+                <td><span class="check">Unlimited</span> (fair use up to 2,000/mo)</td>
+              </tr>
+              <tr>
+                <td>TCGplayer finish prices &amp; graded values</td>
+                <td><span class="check">Included</span></td>
+                <td><span class="check">Included</span></td>
+                <td><span class="check">Included</span></td>
+              </tr>
+              <tr>
+                <td>Binders, chase list &amp; Limitless deck builder</td>
+                <td><span class="check">Included</span></td>
+                <td><span class="check">Included</span></td>
+                <td><span class="check">Included</span></td>
+              </tr>
+              <tr>
+                <td>Collection value history &amp; chase price alerts</td>
+                <td>—</td>
+                <td>—</td>
+                <td><span class="check">Included</span></td>
+              </tr>
+              <tr>
+                <td>Spreadsheet export &amp; 7-day free trial</td>
+                <td>—</td>
+                <td>—</td>
+                <td><span class="check">Included</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="guides">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Collector &amp; Card Show Guides</h2>
+          <p>Practical workflows for pricing singles, avoiding finish mistakes, scanning binders, and budgeting decks.</p>
+        </div>
+        <div class="grid-2">
+          <a class="guide-card" href="/vault/guides/card-show-price-check/">
+            <div>
+              <div class="tag">Card Show Prep</div>
+              <h3>Card Show Buyer's Guide: 4 Things to Check Before Handing Over Cash</h3>
+              <p>How to verify recent comps, match the exact print, check finish pricing, and stay on budget at vendor tables.</p>
+            </div>
+            <span class="more">Read guide →</span>
+          </a>
+          <a class="guide-card" href="/vault/guides/holo-vs-reverse-holo-prices/">
+            <div>
+              <div class="tag">Card Pricing</div>
+              <h3>Holo vs. Reverse Holo vs. 1st Edition: Why Finish Changes Card Value</h3>
+              <p>Why two cards with the exact same artwork can have completely different TCGplayer prices, and how to check in seconds.</p>
+            </div>
+            <span class="more">Read guide →</span>
+          </a>
+          <a class="guide-card" href="/vault/guides/scan-pokemon-binder-pages/">
+            <div>
+              <div class="tag">Binder Workflow</div>
+              <h3>How to Scan a Whole Pokémon Binder Page and Price Your Collection Fast</h3>
+              <p>Lighting, glare, and sleeve tips for scanning full 9-pocket binder pages and cards behind glass cases.</p>
+            </div>
+            <span class="more">Read guide →</span>
+          </a>
+          <a class="guide-card" href="/vault/guides/price-pokemon-tournament-decklist/">
+            <div>
+              <div class="tag">Deck Building</div>
+              <h3>How to Check What a Limitless Pokémon Deck Costs Using Cards You Own</h3>
+              <p>Paste any tournament decklist, match it against your collection, calculate missing card costs, and print proxies.</p>
+            </div>
+            <span class="more">Read guide →</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="wrap-narrow">
+        <div class="section-head">
+          <h2>Frequently Asked Questions</h2>
+        </div>
+        <div class="faq">
+          <details open>
+            <summary>Is Vault: TCG Scanner free to download and try?</summary>
+            <p>Yes. You get 20 free scans every month without creating an account, or 75 free scans per month with a free account. Manual card search, prices, binders, and deck building are included.</p>
+          </details>
+          <details>
+            <summary>Can Vault scan cards inside sleeves or behind vendor display glass?</summary>
+            <p>Yes. Vault lets you zoom in on cards behind glass display cases and scan whole binder pages or rows at once. Tilting slightly to reduce overhead glare gives the fastest match.</p>
+          </details>
+          <details>
+            <summary>Where do Vault's trading card prices come from?</summary>
+            <p>Ungraded market prices (Low, Mid, High, Market, and recent sales by finish) come from TCGplayer, with one-tap links to PSA 10, PSA 9, CGC, and BGS graded sales on PriceCharting, plus direct buy links on TCGplayer and eBay.</p>
+          </details>
+          <details>
+            <summary>Does Vault support games other than Pokémon?</summary>
+            <p>Yes. Vault supports Pokémon, Yu-Gi-Oh!, One Piece Card Game, Magic: The Gathering, Disney Lorcana, Riftbound, Dragon Ball, and more.</p>
+          </details>
+          <details>
+            <summary>How do I get support or suggest a feature?</summary>
+            <p>Email <a href="mailto:coreplushelp@gmail.com">coreplushelp@gmail.com</a> anytime with questions, bug reports, or feature requests.</p>
+          </details>
+        </div>
+
+        <div class="callout">
+          <h3>Ready for your next card show or binder sort?</h3>
+          <p>Download Vault: TCG Scanner free on iOS and run your first 20 scans with no account required.</p>
+          <a class="btn btn-primary" href="https://apps.apple.com/app/vault-tcg-scanner/id6834598080">Download on the App Store</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-links">
+        <a href="/vault/guides/">Collector Guides</a>
+        <a href="https://apps.apple.com/app/vault-tcg-scanner/id6834598080">App Store (iOS)</a>
+        <a href="https://www.tiktok.com/@vaulttcg00" rel="noopener">TikTok (@vaulttcg00)</a>
+        <a href="https://www.youtube.com/@VaultTCG-l1q" rel="noopener">YouTube (VaultTCG)</a>
+        <a href="https://www.instagram.com/vaulttcgedward/" rel="noopener">Instagram (@vaulttcgedward)</a>
+        <a href="/vault/privacy.html">Privacy Policy</a>
+        <a href="/vault/terms.html">Terms of Use</a>
+        <a href="/vault/delete-account.html">Delete Account</a>
+        <a href="mailto:coreplushelp@gmail.com">Support</a>
+      </div>
+      <p class="disclaimer">
+        © 2026 Edward Granados. Vault is not affiliated with The Pokémon Company, Nintendo, Konami, Riot Games, Wizards of the Coast, Bandai, Disney, or TCGplayer. Card names and images are trademarks of their respective owners.
+      </p>
+    </div>
+  </footer>
 </body>
 </html>
