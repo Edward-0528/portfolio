@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; font-src 'self'; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark">
@@ -11,6 +11,7 @@
 <title>Vault shop admin</title>
 <link rel="icon" href="data:,">
 <style>
+@font-face { font-family: "Space Grotesk"; src: url("space-grotesk-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
 :root {
   color-scheme: dark;
   --bg: #0E1014; --raised: #12151B; --surface: #171A21; --high: #1C2029; --art: #252B37;
@@ -21,6 +22,7 @@
   --warn: #F2C66D; --warn-soft: #2A2518; --warn-line: #5C4D26;
   --r: 12px; --r-sm: 8px; --top-h: 100px;
   --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
@@ -132,19 +134,66 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; m
 
 main { padding: 18px 20px 72px; min-width: 0; }
 /* Insights */
-.kpis { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); margin-bottom: 14px; }
-.tile-sub.pos { color: var(--accent); }
-.tile-sub.down { color: var(--down); }
-.charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; margin: 14px 0; }
-.chart { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px 6px; min-width: 0; }
-.chart figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 4px; }
-.chart-svg { width: 100%; height: auto; display: block; }
-.chart-svg .grid { stroke: var(--line); stroke-width: 1; }
-.chart-svg .axis { fill: var(--faint); font-size: 11px; font-family: var(--font); }
-.chart-svg .bar { fill: var(--accent); }
-.chart-svg .bar:hover { fill: #8AF1DA; }
-.chart-svg .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
-.chart-svg .dot { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+.tile-sub.pos, .ht-delta.pos { color: var(--accent); }
+.tile-sub.down, .ht-delta.down { color: var(--down); }
+h2.big { font: 600 20px/1.25 var(--display); letter-spacing: -0.01em; }
+.hero { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-bottom: 18px; }
+.hero-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--line); background: var(--raised); }
+.hero-tab { appearance: none; -webkit-appearance: none; min-width: 0; padding: 16px 16px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.hero-tab:hover { background: var(--high); }
+.hero-tab:focus-visible { outline-offset: -3px; }
+.hero-tab[aria-pressed="true"] { background: var(--surface); border-bottom-color: var(--accent); }
+.ht-name { font-size: 13px; font-weight: 600; }
+.hero-tab[aria-pressed="true"] .ht-name { color: var(--text); }
+.ht-value { font: 600 28px/1.2 var(--display); letter-spacing: -0.02em; color: var(--text); white-space: nowrap; }
+.ht-value.none { font-size: 17px; line-height: 34px; letter-spacing: 0; color: var(--faint); }
+.ht-delta { font-size: 12px; }
+.hero-plot { padding: 20px 14px 14px; }
+.lc-plot { position: relative; width: 100%; touch-action: pan-y; border-radius: 6px; }
+.lc-plot svg { display: block; }
+.lc-grid { stroke: var(--line); } .lc-base { stroke: var(--line2); }
+.lc-axis { fill: var(--muted); font: 12px var(--font); font-variant-numeric: tabular-nums; }
+.lc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lc-line.now { stroke: var(--accent); } .lc-line.before { stroke: #66708A; }
+.lc-solo.now { fill: var(--accent); } .lc-solo.before { fill: #66708A; }
+.lc-area { fill: var(--accent); opacity: 0.09; }
+.lc-cross { stroke: var(--faint); opacity: 0; } .lc-cross.on { opacity: 1; }
+.lc-dot { opacity: 0; stroke: var(--surface); stroke-width: 2; } .lc-dot.on { opacity: 1; } .lc-dot.now { fill: var(--accent); } .lc-dot.before { fill: #66708A; }
+.lc-mark { stroke: var(--warn); opacity: 0.45; } .lc-flag { fill: var(--warn); }
+.lc-tip { position: absolute; pointer-events: none; z-index: 5; min-width: 120px; max-width: 230px; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 8px; background: var(--high); font-size: 12px; color: var(--muted); }
+.lc-day { color: var(--soft); margin-bottom: 4px; }
+.lc-read { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .lc-read b { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.lc-note { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line2); color: var(--warn); }
+.lc-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 4px 0; color: var(--muted); font-size: 12px; } .lc-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.key { display: inline-block; flex: none; width: 14px; height: 2px; border-radius: 2px; background: var(--accent); } .key.before { background: #66708A; } .key.flag { width: 10px; height: 8px; border-radius: 0; background: var(--warn); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.lc-empty { min-height: 220px; display: grid; place-content: center; text-align: center; gap: 6px; padding: 20px; color: var(--muted); } .lc-empty b { color: var(--text); font-size: 15px; } .lc-empty p { max-width: 54ch; }
+.live-now { align-self: center; color: var(--muted); }
+#insights-body.stale { opacity: 0.6; }
+.plan { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); gap: 18px; align-items: start; margin-bottom: 26px; }
+.plan-side { display: grid; gap: 18px; min-width: 0; }
+.moves ol { list-style: none; margin: 6px 0 0; padding: 0; }
+.move { padding: 18px 0; border-top: 1px solid var(--line); display: flex; gap: 18px; align-items: flex-start; }
+.moves ol > .move:first-child { border-top: 0; }
+.move-body { flex: 1; min-width: 0; display: grid; gap: 5px; }
+h3.move-title { margin: 0; font: 600 16px/1.3 var(--display); letter-spacing: 0; text-transform: none; color: var(--text); }
+.move-why { color: var(--accent); } .move-how { max-width: 66ch; }
+.move-act { flex: none; display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.plan-side .move { flex-direction: column; padding: 8px 0 14px; } .plan-side .move-act { flex-direction: row; flex-wrap: wrap; }
+.goal-n { font: 600 28px/1.2 var(--display); color: var(--text); margin: 10px 0 12px; } .goal-n span { font: 400 14px var(--font); color: var(--muted); }
+.goal-bar { display: block; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; } .g0 { fill: var(--art); } .g1 { fill: var(--accent); }
+.tried .head { margin: 0; align-items: center; }
+.tried .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.log, .queue { list-style: none; margin: 8px 0 0; padding: 0; } .log li { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); } .log li:first-child { border-top: 0; }
+.log-result { display: block; margin-top: 3px; font-size: 13px; }
+.queue li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); } .queue li:first-child { border-top: 0; }
+.q-n { font: 600 24px/1.2 var(--display); color: var(--faint); } .queue li.on .q-n { color: var(--text); }
+.btn.gap { margin-top: 14px; }
+.stands { margin: 0 0 16px; padding: 0 0 0 18px; display: grid; gap: 5px; max-width: 80ch; }
+.smalls { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px 26px; margin-bottom: 26px; }
+.small { margin: 0; min-width: 0; } .small figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.all-days { margin: 16px 0 26px; } .all-days summary { cursor: pointer; padding: 10px 0; color: var(--text); font-weight: 600; }
+@media (max-width: 1080px) { .plan { grid-template-columns: minmax(0, 1fr); } .hero-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .hero-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero-tab { padding: 12px 14px; } .ht-value { font-size: 23px; } .move { flex-direction: column; gap: 12px; } .move-act { flex-direction: row; flex-wrap: wrap; } .queue li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; } .queue li .q-n { grid-column: 1 / -1; } .smalls { grid-template-columns: minmax(0, 1fr); } }
 .panel.note { border-color: var(--warn-line); background: var(--warn-soft); margin-bottom: 14px; }
 .panel.insight ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--soft); }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin: 14px 0; align-items: start; }
@@ -1151,7 +1200,7 @@ const S = {
   tab: 'overview',
   live: null,
   overview: slot(),
-  insights: { st: slot(), days: 30, q: '', visitors: slot(), pick: null, person: slot(), session: null, sessionData: slot() },
+  insights: { st: slot(), metric: null, more: false, form: null, days: 30, q: '', visitors: slot(), pick: null, person: slot(), session: null, sessionData: slot() },
   money: { st: slot(), from: '', to: '' },
   tax: { st: slot(), year: new Date().getFullYear() },
   // open: the one small form showing in the list: { type: 'code' | 'payout' | 'seller', seller, code }.
@@ -1239,7 +1288,7 @@ function resetData() {
 }
 
 /* ---- Overview ---- */
-const loadOverview = () => { loadNeeds(QUIET); return load(S.overview, () => rpc('vault_shop_overview', {}), renderOverview); };
+const loadOverview = () => { loadNeeds(QUIET); if (S.tab === 'overview') loadGraphs(); return load(S.overview, () => rpc('vault_shop_overview', {}), renderOverview); };
 
 function setLive(live) {
   S.live = live;
@@ -1279,30 +1328,26 @@ function renderOverview() {
   const sales = d.sales || {}, pay = d.payments || {}, disputes = Array.isArray(pay.open) ? pay.open : [];
   const N = NEEDS || {};
   const waiting = num(N.market) + num(N.store) + num(N.packs);
-  box.append(h('div', { class: 'head' }, h('h2', null, waiting || disputes.length ? 'Needs you' : 'Nothing is waiting on you')));
+  const ins = IN.st.data, move = ins ? nextMoves(ins)[0] : null, owed = num((d.sellers || {}).owed_cents);
+  if (ins) box.append(heroPanel(ins, renderOverview));
+  else if (IN.st.loading) box.append(loadingBox('Loading the graph'));
   if (disputes.length) box.append(disputesBox(disputes));
-  box.append(h('div', { class: 'tiles' },
-    tile('Marketplace', fmtInt(N.market), [num(N.market) ? 'Orders to ship, problems and cancel requests.' : 'Nothing waiting.'],
-      { hot: num(N.market) > 0, action: ['Open Market', () => selectTab('market')] }),
-    tile('Vault store', fmtInt(N.store), [num(N.store) ? 'Cards to buy or mail, problems and cancel requests.' : 'Nothing waiting.'],
-      { hot: num(N.store) > 0, action: ['Open Vault store', () => selectTab('vault')] }),
-    tile('Art packs', fmtInt(N.packs), [num(N.packs) ? 'Cards to buy or mail, and problems.' : 'Nothing waiting.'],
-      { hot: num(N.packs) > 0, action: ['Open Packs', () => selectTab('packs')] }),
-    tile('Owed to sellers', fmtCents((d.sellers || {}).owed_cents), [plural((d.sellers || {}).count, 'active seller') + '. Commissions past the hold, ready to pay.'],
-      { hot: num((d.sellers || {}).owed_cents) > 0, action: ['Open Sellers', () => selectTab('sellers')] })));
-  box.append(h('div', { class: 'head' }, h('h2', null, 'Money so far')));
-  box.append(h('div', { class: 'tiles' },
-    tile('Sales, real money', fmtCents(sales.cents), [plural(sales.count, 'payment') + ' through Stripe.',
-        sales.kept_cents != null && num(sales.kept_cents) !== num(sales.cents) ? fmtCents(sales.kept_cents) + ' kept after refunds and chargebacks.' : null],
-      { action: ['Open Money', () => selectTab('money')] }),
-    tile('Refunds and chargebacks', fmtCents(num(pay.refunded_cents) + num(pay.lost_cents)),
-      [plural(pay.refunds, 'refunded payment') + ', ' + plural(pay.chargebacks, 'chargeback') + '. Real money only.'],
-      { hot: num(pay.cards_already_sent) > 0, rows: [['Refunded to buyers', fmtCents(pay.refunded_cents)], ['Lost to chargebacks', fmtCents(pay.lost_cents)]] }),
-    tile('Test payments', fmtCents(sales.test_cents), [plural(sales.test_count, 'test payment') + '. Not real money.'])));
-  const ins = S.insights.st.data;
-  if (ins) box.append(h('div', { class: 'head' }, h('h2', null, 'Visitors')), h('div', { class: 'tiles' },
-    tile('People in the app, ' + ins.days + ' days', fmtInt(ins.period.people), [deltaText(ins.period.people, ins.previous.people)], { action: ['Open Insights', () => selectTab('insights')] }),
-    tile('Here now', fmtInt(ins.now.active_30m), ['In the last 30 minutes.'])));
+  const row = (n, title, text, label, go) => h('li', { class: n ? 'on' : null }, h('span', { class: 'q-n' }, typeof n === 'string' ? n : fmtInt(n)), h('div', null, h('span', { class: 'strong' }, title), h('span', { class: 'sub' }, text)), h('button', { type: 'button', class: 'btn small', onclick: go }, label));
+  box.append(h('div', { class: 'plan' },
+    h('section', { class: 'panel' }, h('h2', { class: 'big' }, waiting || disputes.length || owed ? 'Needs you' : 'Nothing is waiting on you'),
+      h('ul', { class: 'queue' },
+        row(num(N.market), 'Marketplace', num(N.market) ? 'Orders to ship, problems and cancel requests' : 'All clear', 'Open Market', () => selectTab('market')),
+        row(num(N.store), 'Vault store', num(N.store) ? 'Cards to buy or mail, problems and cancel requests' : 'All clear', 'Open Vault store', () => selectTab('vault')),
+        row(num(N.packs), 'Art packs', num(N.packs) ? 'Cards to buy or mail, and problems' : 'All clear', 'Open Packs', () => selectTab('packs')),
+        row(owed ? fmtCents(owed) : 0, 'Seller payouts', owed ? 'Commissions past the hold, ready to pay' : 'Nothing owed', 'Open Sellers', () => selectTab('sellers')))),
+    h('div', { class: 'plan-side' },
+      move ? h('section', { class: 'panel moves' }, h('h2', null, 'Best next move'), h('ol', null, moveRow(ins, move, 0)), h('button', { type: 'button', class: 'btn small', onclick: () => selectTab('insights') }, 'See all ideas')) : null,
+      h('section', { class: 'panel' }, h('h2', null, 'Money so far'), kv([
+        ['Sales', fmtCents(sales.cents) + ' from ' + plural(sales.count, 'payment')],
+        ['Refunded', fmtCents(pay.refunded_cents)], ['Lost to chargebacks', fmtCents(pay.lost_cents)],
+        sales.kept_cents != null ? ['Kept', h('span', { class: 'strong' }, fmtCents(sales.kept_cents))] : null,
+        num(sales.test_cents) ? ['Test payments, not counted', fmtCents(sales.test_cents)] : null]),
+        h('button', { type: 'button', class: 'btn small gap', onclick: () => selectTab('money') }, 'Open Money')))));
 }
 const DISPUTE_STATUS = {
   warning_needs_response: 'Inquiry, answer it', warning_under_review: 'Inquiry under review', warning_closed: 'Inquiry closed',
@@ -3700,12 +3745,24 @@ function sv(tagName, attrs, ...kids) {
   return el;
 }
 const IN = S.insights;
-const loadInsights = () => {
-  const p = load(IN.st, () => rpc('vault_admin_insights', { p_days: IN.days }), renderInsights);
-  if (!IN.pick) loadVisitors();
-  return p;
+/* The graphs, the growth numbers, and (up to 45 days) the same length of time before, for the paler line. */
+async function graphsCall() {
+  const days = IN.days, soft = (e) => { if (e && e.handled) throw e; return null; };
+  const [d, growth, twice] = await Promise.all([
+    rpc('vault_admin_insights', { p_days: days }), rpc('vault_admin_growth', {}).catch(soft),
+    days <= 45 ? rpc('vault_admin_insights', { p_days: days * 2 }).catch(soft) : null]);
+  return Object.assign({}, d, { growth, before: twice ? twice.daily.slice(0, -days) : null, long: twice ? twice.daily : d.daily });
+}
+const showGraphs = () => (S.tab === 'overview' ? renderOverview() : renderInsights());
+// The graphs are the heaviest read here, so the background refresh asks for them at most every two minutes.
+let graphsAt = 0;
+const loadGraphs = () => {
+  if (QUIET && IN.st.data && Date.now() - graphsAt < 120000) return Promise.resolve(false);
+  graphsAt = Date.now();
+  return load(IN.st, graphsCall, showGraphs);
 };
-const loadVisitors = () => load(IN.visitors, () => rpc('vault_admin_visitors', { p_days: IN.days, p_q: IN.q, p_limit: 60 }), renderInsights);
+const loadInsights = () => { if (!IN.pick) loadVisitors(); return loadGraphs(); };
+const loadVisitors = () => load(IN.visitors, () => rpc('vault_admin_visitors', { p_days: IN.days, p_q: IN.q, p_limit: 60 }), showGraphs);
 const loadPerson = (person) => {
   IN.pick = person; IN.session = null; IN.sessionData.data = null;
   IN.person.data = null;
@@ -3738,66 +3795,267 @@ const visitorLabel = (r) => r.email || (r.handle ? '@' + r.handle : r.install_id
 const dayLabel = (iso) => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
 const dayLong = (iso) => { const d = new Date(iso + 'T12:00:00'); return isNaN(d) ? iso : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); };
 
-/* One chart: bars (or a line) for one number per day. data: [{ day, v }]. */
-function chart(title, data, o) {
-  o = o || {};
-  const W = 640, H = 170, L = 38, R = 8, T = 10, B = 24, fmt = o.fmt || fmtInt;
-  const vals = data.map((x) => (x.v == null ? 0 : num(x.v)));
-  const max = Math.max(...vals, o.min || 1);
-  const nice = max <= 4 ? Math.ceil(max) : Math.ceil(max / (10 ** (String(Math.ceil(max)).length - 1))) * (10 ** (String(Math.ceil(max)).length - 1));
-  const top = Math.max(nice, 1);
-  const iw = W - L - R, ih = H - T - B, step = iw / Math.max(data.length, 1);
-  const y = (v) => T + ih - (v / top) * ih;
-  const svg = sv('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart-svg', role: 'img', 'aria-label': title + ', day by day' });
-  for (const f of [0, 0.5, 1]) {
-    const gy = T + ih - f * ih;
-    svg.append(sv('line', { x1: L, x2: W - R, y1: gy, y2: gy, class: 'grid' }), sv('text', { x: L - 6, y: gy + 4, class: 'axis', 'text-anchor': 'end' }, fmt(top * f)));
-  }
-  if (o.line) {
-    const pts = data.filter((x) => x.v != null).map((x) => [L + step * (data.indexOf(x) + 0.5), y(num(x.v))]);
-    if (pts.length > 1) svg.append(sv('polyline', { points: pts.map((p) => p.join(',')).join(' '), class: 'line' }));
-    data.forEach((x, i) => { if (x.v != null) svg.append(sv('circle', { cx: L + step * (i + 0.5), cy: y(num(x.v)), r: 3, class: 'dot' }, sv('title', {}, dayLong(x.day) + ': ' + fmt(x.v)))); });
-  } else {
-    const bw = Math.max(Math.min(step - 2, 22), 2);
-    data.forEach((x, i) => {
-      const v = num(x.v), bh = (v / top) * ih;
-      svg.append(sv('rect', { x: L + step * i + (step - bw) / 2, y: T + ih - bh, width: bw, height: Math.max(bh, v > 0 ? 1.5 : 0), rx: 2, class: 'bar' }, sv('title', {}, dayLong(x.day) + ': ' + fmt(v))));
+/* ---- Line graphs. Drawn at the width they are shown at, with a readout that follows the pointer or the arrow keys. ---- */
+function niceStep(max, whole) {
+  const raw = max / 4, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), f = raw / p;
+  const s = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+  return whole ? Math.max(1, Math.ceil(s)) : s;
+}
+/* o: { label, days: [iso], series: [{ name, values, cls: 'now' | 'before', days }], fmt, axis, height, marks: [{ day, note }], whole, small } */
+function lineChart(o) {
+  const fmt = o.fmt || fmtInt, axis = o.axis || fmt, n = o.days.length, H = o.height || 300;
+  const tip = h('div', { class: 'lc-tip', hidden: true });
+  const plot = h('div', { class: 'lc-plot', tabIndex: 0, role: 'img', 'aria-label': o.label + ', one point per day, ' + dayLabel(o.days[0]) + ' to ' + dayLabel(o.days[n - 1]) + '. Use the left and right arrow keys to read each day.' });
+  let drawn = 0, at = -1, geo = null;
+  const marksOn = (day) => (o.marks || []).filter((m) => m.day === day);
+  function show(i) {
+    if (!geo || i < 0 || i >= n) return;
+    at = i;
+    geo.cross.setAttribute('x1', geo.x(i)); geo.cross.setAttribute('x2', geo.x(i)); geo.cross.setAttribute('class', 'lc-cross on');
+    geo.dots.forEach((dot, k) => {
+      const v = o.series[k].values[i];
+      dot.setAttribute('class', 'lc-dot ' + o.series[k].cls + (v == null ? '' : ' on'));
+      if (v != null) { dot.setAttribute('cx', geo.x(i)); dot.setAttribute('cy', geo.y(num(v))); }
     });
+    clear(tip).append(h('div', { class: 'lc-day' }, dayLong(o.days[i])));
+    for (const s of o.series) tip.append(h('div', { class: 'lc-read' }, h('i', { class: 'key ' + s.cls }), h('b', null, s.values[i] == null ? 'No data' : fmt(s.values[i])), h('span', null, s.days && s.days[i] ? dayLabel(s.days[i]) : s.name)));
+    for (const m of marksOn(o.days[i])) tip.append(h('div', { class: 'lc-note' }, m.note));
+    tip.hidden = false;
+    const w = tip.offsetWidth, left = geo.x(i) + 14 + w > geo.W ? geo.x(i) - w - 14 : geo.x(i) + 14;
+    tip.style.left = Math.max(left, 0) + 'px';
+    tip.style.top = '8px';
   }
-  const every = Math.max(Math.ceil(data.length / 6), 1);
-  data.forEach((x, i) => { if (i % every === 0 || i === data.length - 1) svg.append(sv('text', { x: L + step * (i + 0.5), y: H - 6, class: 'axis', 'text-anchor': i === 0 ? 'start' : i === data.length - 1 ? 'end' : 'middle' }, dayLabel(x.day))); });
-  const total = o.total != null ? o.total : null;
-  return h('figure', { class: 'chart' },
-    h('figcaption', null, h('span', { class: 'strong' }, title), total != null ? h('span', { class: 'sub' }, total) : null),
-    svg);
+  function hide() { at = -1; tip.hidden = true; if (geo) { geo.cross.setAttribute('class', 'lc-cross'); geo.dots.forEach((dot, k) => dot.setAttribute('class', 'lc-dot ' + o.series[k].cls)); } }
+  function draw(W) {
+    const vals = o.series.flatMap((s) => s.values.filter((v) => v != null).map(num));
+    const step = niceStep(Math.max(...vals, o.floor || (o.whole ? 4 : 1)), o.whole), ticks = Math.max(Math.ceil(Math.max(...vals, o.floor || (o.whole ? 4 : 1)) / step), 1), top = step * ticks;
+    const L = Math.max(...Array.from({ length: ticks + 1 }, (_, i) => axis(step * i).length)) * 7 + 12, R = 14, T = 14, B = 26, iw = W - L - R, ih = H - T - B;
+    const x = (i) => L + (n === 1 ? iw / 2 : (iw * i) / (n - 1)), y = (v) => T + ih - (v / top) * ih;
+    const svg = sv('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
+    for (let i = 0; i <= ticks; i++) {
+      if (o.small && i % 2 && ticks > 2 && i !== ticks) continue;
+      svg.append(sv('line', { x1: L, x2: W - R, y1: y(step * i), y2: y(step * i), class: i ? 'lc-grid' : 'lc-base' }), sv('text', { x: L - 8, y: y(step * i) + 4, class: 'lc-axis', 'text-anchor': 'end' }, axis(step * i)));
+    }
+    const stride = Math.max(1, Math.ceil((n - 1) / Math.max(1, Math.floor(iw / 76)))), shown = [];
+    for (let i = n - 1; i >= 0; i -= stride) shown.push(i);
+    for (const i of shown) svg.append(sv('text', { x: x(i), y: H - 6, class: 'lc-axis', 'text-anchor': i === n - 1 ? 'end' : x(i) < L + 20 ? 'start' : 'middle' }, dayLabel(o.days[i])));
+    o.days.forEach((day, i) => { if (marksOn(day).length) svg.append(sv('line', { x1: x(i), x2: x(i), y1: T, y2: T + ih, class: 'lc-mark' }), sv('path', { d: 'M' + (x(i) - 5) + ' ' + (T - 10) + 'h10l-5 8z', class: 'lc-flag' })); });
+    const order = o.series.slice().reverse();
+    for (const s of order) {
+      // A day without a value breaks the line instead of drawing a false zero.
+      const runs = []; let run = [];
+      s.values.forEach((v, i) => { if (v == null || i >= n) { if (run.length) runs.push(run); run = []; } else run.push([x(i), y(num(v))]); });
+      if (run.length) runs.push(run);
+      for (const r of runs) {
+        const d = 'M' + r.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L');
+        if (s.cls === 'now' && r.length > 1) svg.append(sv('path', { d: d + 'L' + r[r.length - 1][0] + ' ' + (T + ih) + 'L' + r[0][0] + ' ' + (T + ih) + 'Z', class: 'lc-area' }));
+        svg.append(r.length === 1 ? sv('circle', { cx: r[0][0], cy: r[0][1], r: 3, class: 'lc-solo ' + s.cls }) : sv('path', { d, class: 'lc-line ' + s.cls }));
+      }
+    }
+    const cross = sv('line', { y1: T, y2: T + ih, class: 'lc-cross' });
+    const dots = o.series.map((s) => sv('circle', { r: 5, class: 'lc-dot ' + s.cls }));
+    svg.append(cross, ...dots);
+    geo = { x, y, W, L, iw, cross, dots };
+    clear(plot).append(svg, tip);
+    if (at >= 0) show(at);
+  }
+  plot.addEventListener('pointermove', (ev) => { if (!geo) return; const px = ev.clientX - plot.getBoundingClientRect().left; show(Math.max(0, Math.min(n - 1, Math.round(((px - geo.L) / geo.iw) * (n - 1))))); });
+  plot.addEventListener('pointerleave', hide);
+  plot.addEventListener('blur', hide);
+  plot.addEventListener('keydown', (ev) => {
+    const to = ev.key === 'ArrowRight' ? Math.min(at + 1, n - 1) : ev.key === 'ArrowLeft' ? (at < 0 ? n - 1 : Math.max(at - 1, 0)) : ev.key === 'Home' ? 0 : ev.key === 'End' ? n - 1 : null;
+    if (to != null) { ev.preventDefault(); ev.stopPropagation(); show(to); }
+  });
+  plot.style.height = H + 'px';
+  const fit = () => { const w = Math.floor(plot.clientWidth); if (w > 0 && w !== drawn) { drawn = w; draw(w); } };
+  new ResizeObserver(fit).observe(plot);
+  setTimeout(fit, 0);
+  return plot;
+}
+const legend = (items) => h('div', { class: 'lc-legend' }, items.map(([cls, text]) => h('span', null, h('i', { class: 'key ' + cls }), text)));
+
+/* The numbers that can be drawn. log: needs the app's usage log, so it has nothing to show until the app sends it. */
+const METRICS = {
+  people: { name: 'People', log: true, whole: true, total: (p) => p.people },
+  sessions: { name: 'Visits', log: true, whole: true, total: (p) => p.sessions },
+  avg_session_minutes: { name: 'Average visit', log: true, fmt: (v) => minutesText(v), axis: (v) => String(Math.round(v * 10) / 10) + 'm', total: (p) => p.avg_session_minutes },
+  accounts: { name: 'Accounts', whole: true },
+  orders: { name: 'Paid orders', whole: true, total: (p) => p.orders },
+  order_cents: { name: 'Sales', fmt: fmtCents, axis: (v) => '$' + fmtInt(Math.round(v / 100)), floor: 2000, total: (p) => p.order_cents },
+};
+const SMALL = {
+  new_accounts: { name: 'New accounts', whole: true }, scans: { name: 'Cards scanned', log: true, whole: true }, cart_adds: { name: 'Added to a cart', log: true, whole: true },
+  checkouts: { name: 'Started checkout', log: true, whole: true }, signed_in: { name: 'People signed in', log: true, whole: true }, crashes: { name: 'Crashes', log: true, whole: true },
+};
+const tracked = (d) => num((d.tracking || {}).events) > 0;
+const accountsTotal = (d) => num(((d.growth || {}).accounts || d.accounts || {}).total);
+function seriesOf(d, key) {
+  if (key !== 'accounts') return d.daily.map((x) => x[key]);
+  let left = accountsTotal(d);
+  return d.daily.slice().reverse().map((x) => { const v = left; left = Math.max(left - num(x.new_accounts), 0); return v; }).reverse();
+}
+const marksOf = (d) => ((d.growth || {}).log || []).map((l) => ({ day: l.day, note: l.note }));
+function metricChart(d, key, height) {
+  const m = METRICS[key];
+  if (m.log && !tracked(d)) return h('div', { class: 'lc-empty' }, h('b', null, 'The app doesn’t send this yet'), h('p', null, 'Visits, time spent and screens need the app update that sends usage data. Accounts, orders and sales are counted on the server, so those graphs work today.'));
+  const now = seriesOf(d, key), before = key !== 'accounts' && d.before && d.before.length === d.daily.length ? d.before : null, days = d.daily.map((x) => x.day);
+  const series = [{ name: 'This period', cls: 'now', values: now, days }];
+  if (before) series.push({ name: 'Period before', cls: 'before', values: before.map((x) => x[key]), days: before.map((x) => x.day) });
+  const marks = marksOf(d);
+  return h('div', null,
+    lineChart({ label: m.name, days, series, fmt: m.fmt, axis: m.axis, whole: m.whole, floor: m.floor, height: height || 300, marks }),
+    legend([['now', 'Last ' + d.days + ' days'], before ? ['before', 'The ' + d.days + ' days before'] : null, marks.some((x) => days.includes(x.day)) ? ['flag', 'Something you tried'] : null].filter(Boolean)));
+}
+/* The numbers across the top pick what the big graph shows. */
+function heroPanel(d, rerun) {
+  const P = d.period || {}, Q = d.previous || {}, G = IN.metric && METRICS[IN.metric] ? IN.metric : tracked(d) ? 'people' : 'accounts';
+  const joined = num(P.new_accounts);
+  return h('section', { class: 'hero', 'aria-label': 'Progress' },
+    h('div', { class: 'hero-tabs', role: 'group', 'aria-label': 'What the graph shows' }, Object.keys(METRICS).map((key) => {
+      const m = METRICS[key], none = m.log && !tracked(d), f = m.fmt || fmtInt;
+      const cur = key === 'accounts' ? accountsTotal(d) : m.total(P), prev = key === 'accounts' ? null : m.total(Q);
+      return h('button', { type: 'button', class: 'hero-tab', 'aria-pressed': key === G ? 'true' : 'false', onclick: () => { IN.metric = key; rerun(); } },
+        h('span', { class: 'ht-name' }, m.name),
+        h('span', { class: 'ht-value' + (none ? ' none' : '') }, none ? 'No data yet' : f(cur || 0)),
+        h('span', { class: 'ht-delta ' + (none ? '' : key === 'accounts' ? (joined ? 'pos' : '') : deltaClass(cur, prev)) }, none ? 'Needs the app update' : key === 'accounts' ? (joined ? fmtInt(joined) + ' new in ' + d.days + ' days' : 'None new in ' + d.days + ' days') : deltaShort(cur, prev)));
+    })),
+    h('div', { class: 'hero-plot' }, metricChart(d, G, window.innerWidth < 600 ? 220 : 300)));
+}
+function deltaShort(cur, prev) {
+  cur = num(cur); prev = num(prev);
+  if (!cur && !prev) return 'None in either period';
+  if (!prev) return 'None the period before';
+  const pct = Math.round(((cur - prev) / prev) * 100);
+  return pct === 0 ? 'Same as before' : (pct > 0 ? 'Up ' : 'Down ') + Math.abs(pct) + '%';
 }
 
-function trackingBanner(d) {
-  const t = d.tracking || {};
-  if (num(t.events) > 0) return null;
-  return h('div', { class: 'panel note' },
-    h('h2', null, 'The app isn’t sending usage yet'),
-    h('p', { class: 'hint' }, 'Visits, time spent and screens come from the app’s usage log, and the version people have today doesn’t send it. What’s below comes from the server instead: accounts that signed up, carts, orders and the people who used the shop. When the app update that sends the log goes out, this page fills in by itself.'));
+/* ---- What to do next. Plain rules over your own numbers: each idea says which number set it off and which one should
+   move if it works. Nothing here is a forecast. ---- */
+const LOG_KIND = { post: 'Post or video', show: 'Card show', partner: 'Partner or creator', release: 'App release', offer: 'Offer or code', other: 'Something else' };
+const daysSince = (iso) => Math.floor((Date.now() - Date.parse(iso + 'T12:00:00')) / 86400000);
+function nextMoves(d) {
+  const g = d.growth;
+  if (!g) return [];
+  const A = g.accounts || {}, T = num(A.total), S2 = g.supply || {}, O = g.open || {}, B = g.buyers || {}, C = g.codes || {}, P = d.period || {}, Q = d.previous || {}, on = tracked(d);
+  const log = g.log || [], last = (kind) => log.find((l) => l.kind === kind), out = [];
+  const add = (score, kind, time, title, why, how, watch, go) => out.push({ score, kind, time, title, why, how, watch, go });
+  const tab = (t, text) => [text, () => selectTab(t)];
+
+  if (num(S2.applications) > 0) add(99, 'partner', '10 minutes', 'Answer the sellers waiting on you', plural(S2.applications, 'person', 'people') + ' applied to sell and ' + (num(S2.applications) === 1 ? 'has' : 'have') + ' no answer yet.',
+    'A seller who hears back the same day lists while they’re still keen. Approve the good ones, then ask each for their ten best cards.', 'Cards listed by members', tab('market', 'Open Market'));
+  if (num(g.shared_sign_in) >= 50 && T < num(g.shared_sign_in) * 0.2) add(96, 'partner', 'Half a day', 'Tell your Core+ members about Vault', fmtInt(g.shared_sign_in) + ' Core+ sign-ins already work in Vault, and ' + plural(T, 'person uses', 'people use') + ' it.',
+    'Put a small card inside Core+: “Collect cards? Your Core+ login works in Vault.” They already know you, so it’s the warmest audience you have. Keep it in the app; only email people who agreed to marketing email.', 'New accounts in the week after');
+  if (T > 0 && T < 25) add(93, 'other', 'An hour', 'Talk to the people you already have', 'You have ' + plural(T, 'account') + ' besides your own. ' + fmtInt(A.with_collection) + ' saved a card to a collection and ' + fmtInt(A.with_hunt) + ' started a hunt list.',
+    'At this size one honest chat beats any graph. Ask what they opened Vault to do, and what stopped them. Fix the thing two people say.', 'How many save a first card', ['See who they are', () => { selectTab('insights'); const v = $('visitors-head'); if (v) v.scrollIntoView(); }]);
+  const post = last('post');
+  if (!post || daysSince(post.day) >= 7) add(90, 'post', '2 hours', 'Post three short videos this week', post ? 'Your last logged post was ' + plural(daysSince(post.day), 'day') + ' ago.' : 'No posts logged yet, so there’s nothing to compare sign-ups with.',
+    'Show one thing per post: scanning a binder page, a pack being opened, what $20 buys. Put the price or the card in the first second. Check first that the App Store version can do what the video shows.', 'New accounts in the 7 days after each post');
+  const show = last('show');
+  if (T < 1000 && (!show || daysSince(show.day) >= 30)) add(84, 'show', 'One weekend', 'Work a card show with a QR code', show ? 'Your last logged show was ' + plural(daysSince(show.day), 'day') + ' ago.' : 'No card show logged yet, and that’s where the people who need a price checker are.',
+    'Offer to price a binder page on the spot with your phone, then let them scan one card on theirs before they walk off. Local stores will often tape up a QR card if you ask.', 'New accounts that weekend');
+  if (!on) add(88, 'release', 'One app update', 'Turn on usage data in the app', 'No visits have been recorded, so you can’t see where people leave.',
+    'Ship the app update that sends usage data, and add Usage Data and Diagnostics to the App Store privacy labels first. Until then you can only judge a post by new accounts.', 'People and visits start to show here');
+  if (O.market_open === true && num(S2.listings) < 20) add(82, 'partner', 'A few days', 'Get five sellers listing', 'The market is open with ' + plural(S2.listings, 'card') + ' from members.',
+    'An empty shelf sends buyers away. Ask five local sellers or a small shop to list ten cards each, and help with the first one.', 'Cards listed by members', tab('market', 'Open Market'));
+  if (num(B.total) === 0 && (O.store_open === true || O.packs_open === true)) add(80, 'offer', 'A day', 'Get the first order from a stranger', fmtInt(S2.store_cards) + ' cards and ' + plural(S2.packs, 'pack') + ' are on sale, with no paid order from anyone else yet.',
+    'Pick one card under $5 that decks need and make it the whole post. Film the parcel going out; proof that orders arrive is what the next buyer wants.', 'Paid orders', tab('vault', 'Open Vault store'));
+  if (num(C.active) > 0 && num(C.signups) < num(C.active) * 3) add(72, 'partner', 'An hour', 'Put your seller codes in front of an audience', plural(C.active, 'code is', 'codes are') + ' active and ' + plural(C.signups, 'person has', 'people have') + ' used one.',
+    'Give one code to one creator who posts cards every week. A small channel whose viewers reply beats a big one whose viewers don’t.', 'Sign-ups per code', tab('sellers', 'Open Sellers'));
+  if (num(g.waiting_for_packs) > 0) add(91, 'offer', '20 minutes', 'Restock the packs people asked for', plural(g.waiting_for_packs, 'person', 'people') + ' tapped “Notify me” and ' + (num(g.waiting_for_packs) === 1 ? 'is' : 'are') + ' waiting.', 'They already want it. Refill the list and the app tells them.', 'Paid pack orders', tab('packs', 'Open Packs'));
+  if (T >= 25 && num(A.with_collection) / T < 0.5) add(87, 'release', 'A day', 'Help new people save a first card', fmtInt(A.with_collection) + ' of ' + fmtInt(T) + ' accounts have saved a card.', 'Someone with a collection has a reason to come back. Open the scanner straight after sign-up.', 'Accounts with a collection');
+  if (T >= 25 && num(A.push_on) / T < 0.3) add(66, 'release', 'A day', 'Ask for notifications at the right moment', fmtInt(A.push_on) + ' of ' + fmtInt(T) + ' accounts have them on.', 'Ask after someone sets a target price, not on first open. The reason is then obvious.', 'Accounts with notifications on');
+  if (num(B.total) >= 5 && num(B.again) / num(B.total) < 0.3) add(83, 'offer', 'An hour', 'Bring buyers back for a second order', fmtInt(B.again) + ' of ' + fmtInt(B.total) + ' buyers bought twice.', 'Put a card in each parcel with a code for the next order. It’s the cheapest sale you’ll get.', 'Buyers who buy again', tab('sellers', 'Make a code'));
+  if (on && num(Q.people) >= 10 && num(P.people) < num(Q.people) * 0.85) add(92, 'post', '2 hours', 'Find out why fewer people came', 'People in the app went from ' + fmtInt(Q.people) + ' to ' + fmtInt(P.people) + '.', 'Look for a flag on the graph before the drop: a week without a post, or a new release. Then repeat what came before the last peak.', 'People per day');
+  if (on) {
+    const wk = Array.from({ length: 7 }, () => []); d.daily.forEach((x) => wk[new Date(x.day + 'T12:00:00').getDay()].push(num(x.people)));
+    const avg = wk.map((a) => a.reduce((n, v) => n + v, 0) / Math.max(a.length, 1)), all = avg.reduce((n, v) => n + v, 0) / 7, best = avg.indexOf(Math.max(...avg));
+    const names = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+    if (d.days >= 28 && all >= 3 && avg[best] >= all * 1.3) add(78, 'post', 'No extra time', 'Post the day before your busiest day', names[best] + ' bring ' + Math.round((avg[best] / all - 1) * 100) + '% more people than an average day.', 'Move your strongest post or new pack to ' + names[(best + 6) % 7] + ', so it’s in feeds as people pick up their cards.', 'People on ' + names[best]);
+    const f = (d.funnels || {}).market || []; let drop = null;
+    for (let i = 1; i < f.length; i++) { const r = num(f[i].people) / Math.max(num(f[i - 1].people), 1); if (num(f[i - 1].people) >= 10 && (!drop || r < drop.r)) drop = { r, from: f[i - 1], to: f[i] }; }
+    if (drop && drop.r < 0.6) add(85, 'release', 'A day', 'Fix the step where buyers stop', fmtInt(drop.from.people) + ' people reached “' + drop.from.label.toLowerCase() + '” and ' + fmtInt(drop.to.people) + ' reached “' + drop.to.label.toLowerCase() + '”.', 'Do that step on your own phone as a new person would. Look for a price or postage that turns up late.', '“' + drop.to.label + '”');
+    if (num((d.carts_now || {}).accounts) > 0) add(79, 'offer', '20 minutes', 'Look at the carts people left', plural(d.carts_now.accounts, 'cart holds', 'carts hold') + ' ' + fmtCents(d.carts_now.cents) + ' right now.', 'If one card sits in several carts, its price or postage is the problem. Check both against TCGplayer.', 'Started checkout', ['See visitors', () => { selectTab('insights'); const v = $('visitors-head'); if (v) v.scrollIntoView(); }]);
+  }
+  if (T >= 50) add(70, 'release', 'An hour', 'Ask happy people for a rating', 'You have ' + fmtInt(T) + ' accounts, enough to start building App Store ratings.', 'Ask right after something good: a set finished, a parcel delivered. Never on first open.', 'App Store ratings');
+  if (T >= 25 && num(g.shares) < T * 0.1) add(64, 'post', 'An hour', 'Get binders shared', plural(g.shares, 'shared list is', 'shared lists are') + ' live from ' + fmtInt(T) + ' accounts.', 'Every shared binder is a page with your name on it. Run a “show me your binder” week and repost the best three.', 'Shared lists');
+  // Something logged in the last three weeks steps back, so the list keeps moving.
+  const done = (m) => log.some((l) => daysSince(l.day) < 21 && l.note.toLowerCase().startsWith(m.title.toLowerCase()));
+  return out.filter((m) => !done(m)).sort((a, b) => b.score - a.score);
+}
+function moveRow(d, m, i) {
+  return h('li', { class: 'move' },
+    h('div', { class: 'move-body' },
+      h('h3', { class: 'move-title' }, m.title),
+      h('p', { class: 'move-why' }, m.why),
+      h('p', { class: 'move-how' }, m.how),
+      h('p', { class: 'sub' }, 'Takes: ' + m.time.toLowerCase() + '. Watch: ' + m.watch.charAt(0).toLowerCase() + m.watch.slice(1) + '.')),
+    h('div', { class: 'move-act' },
+      m.go ? h('button', { type: 'button', class: 'btn small', onclick: m.go[1] }, m.go[0]) : null,
+      h('button', { type: 'button', class: 'btn small', onclick: () => { IN.form = { kind: m.kind, note: m.title, day: ymd(new Date()) }; if (S.tab !== 'insights') selectTab('insights'); else renderInsights(); const f = $('log-note'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } } }, 'I did this')));
+}
+function movesPanel(d) {
+  const all = nextMoves(d);
+  if (!d.growth) return h('section', { class: 'panel' }, h('h2', null, 'What to do next'), h('p', { class: 'hint' }, 'The growth numbers didn’t load. Press Refresh to try again.'));
+  const shown = IN.more ? all : all.slice(0, 3);
+  return h('section', { class: 'panel moves' },
+    h('h2', { class: 'big' }, 'What to do next'),
+    h('p', { class: 'hint' }, 'Picked from your own numbers, biggest first.'),
+    h('ol', null, shown.map((m, i) => moveRow(d, m, i))),
+    all.length > 3 ? h('button', { type: 'button', class: 'btn', onclick: () => { IN.more = !IN.more; renderInsights(); } }, IN.more ? 'Show the top three' : 'Show ' + (all.length - 3) + ' more') : null);
+}
+function goalPanel(d) {
+  const T = accountsTotal(d), goals = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000], goal = goals.find((x) => x > T) || T * 2;
+  const perWeek = (num((d.period || {}).new_accounts) / d.days) * 7, weeks = perWeek > 0 ? Math.ceil((goal - T) / perWeek) : null;
+  return h('section', { class: 'panel goal' }, h('h2', null, 'Next milestone'),
+    h('p', { class: 'goal-n' }, fmtInt(T), h('span', null, ' of ' + fmtInt(goal) + ' accounts')),
+    sv('svg', { class: 'goal-bar', viewBox: '0 0 100 8', preserveAspectRatio: 'none', role: 'img', 'aria-label': fmtInt(T) + ' of ' + fmtInt(goal) }, sv('rect', { width: 100, height: 8, class: 'g0' }), sv('rect', { width: Math.max((T / goal) * 100, T ? 1 : 0), height: 8, class: 'g1' })),
+    h('p', { class: 'hint' }, num((d.period || {}).new_accounts) < 5 ? fmtInt(goal - T) + ' to go. Too few sign-ups lately to work out a pace.' : fmtInt(goal - T) + ' to go. At the last ' + d.days + ' days’ pace, that’s about ' + plural(weeks, 'week') + '.'));
+}
+/* New accounts in the week after something you tried, next to the week before. */
+function logResult(d, l) {
+  const days = d.long || d.daily, i = days.findIndex((x) => x.day === l.day);
+  if (i < 0) return 'Outside the days shown';
+  const sumOf = (a) => a.reduce((n, x) => n + num(x.new_accounts), 0), after = days.slice(i, i + 7), before = days.slice(Math.max(i - 7, 0), i);
+  return plural(sumOf(after), 'new account') + ' in ' + (after.length < 7 ? 'the ' + plural(after.length, 'day') + ' so far' : 'the 7 days after') + (before.length === 7 ? ', ' + fmtInt(sumOf(before)) + ' in the 7 before' : '');
+}
+function logPanel(d) {
+  const g = d.growth; if (!g) return null;
+  const f = IN.form, list = g.log || [];
+  const save = async (ev) => {
+    ev.preventDefault();
+    const btn = ev.target.querySelector('button[type=submit]'), a = { p_day: $('log-day').value, p_kind: $('log-kind').value, p_note: $('log-note').value.trim() };
+    if (!a.p_note) { toast('Write what you did.', true); return; }
+    await during(btn, async () => {
+      try {
+        const r = await rpc('vault_admin_growth_add', a);
+        if (!r || !r.ok) { toast({ date: 'Pick a day up to today.', note: 'Keep the note between 1 and 200 characters.' }[r && r.reason] || 'That didn’t save. Try again.', true); return; }
+        IN.form = null; toast('Saved. It’s marked on the graph.'); loadGraphs();
+      } catch (e) { if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true); }
+    });
+  };
+  return h('section', { class: 'panel tried' },
+    h('div', { class: 'head' }, h('h2', null, 'What you’ve tried'), f ? null : h('button', { type: 'button', class: 'btn small', onclick: () => { IN.form = { kind: 'post', note: '', day: ymd(new Date()) }; renderInsights(); $('log-note').focus(); } }, 'Add')),
+    f ? h('form', { class: 'inline-form', onsubmit: save },
+      h('div', { class: 'field' }, h('label', { htmlFor: 'log-note' }, 'What did you do?'), h('input', { id: 'log-note', type: 'text', maxLength: 200, value: f.note, autocomplete: 'off', placeholder: 'TikTok: Diamondpack opening' })),
+      h('div', { class: 'pair' },
+        h('div', { class: 'field' }, h('label', { htmlFor: 'log-kind' }, 'Kind'), h('select', { id: 'log-kind', value: f.kind }, Object.keys(LOG_KIND).map((k) => h('option', { value: k }, LOG_KIND[k])))),
+        h('div', { class: 'field' }, h('label', { htmlFor: 'log-day' }, 'Day'), h('input', { id: 'log-day', type: 'date', value: f.day, max: ymd(new Date()) }))),
+      h('div', { class: 'acts' }, h('button', { type: 'submit', class: 'btn primary small' }, 'Save'), h('button', { type: 'button', class: 'btn small', onclick: () => { IN.form = null; renderInsights(); } }, 'Cancel'))) : null,
+    list.length ? h('ul', { class: 'log' }, list.slice(0, 8).map((l) => h('li', null,
+      h('div', null, h('span', { class: 'strong' }, l.note), h('span', { class: 'sub' }, dayLabel(l.day) + ', ' + (LOG_KIND[l.kind] || l.kind).toLowerCase()), h('span', { class: 'log-result' }, logResult(d, l))),
+      h('button', { type: 'button', class: 'btn small', 'aria-label': 'Remove ' + l.note, onclick: async () => {
+        if (!(await confirmBox({ title: 'Remove this note?', body: '“' + l.note + '” comes off the list and the graphs.', ok: 'Remove' }))) return;
+        try { await rpc('vault_admin_growth_remove', { p_id: l.id }); loadGraphs(); } catch (e) { if (!(e && e.handled)) toast((e && e.message) || 'Something went wrong.', true); }
+      } }, 'Remove')))) : f ? null : h('p', { class: 'hint' }, 'Log a post, a show or a release. It gets a flag on every graph, with the sign-ups before and after beside it.'));
 }
 
 function insightLines(d) {
-  const out = [], days = d.daily || [], P = d.period || {}, Q = d.previous || {};
-  const best = days.slice().sort((a, b) => num(b.people) - num(a.people))[0];
-  if (best && num(best.people) > 0) out.push('Busiest day: ' + dayLong(best.day) + ', ' + plural(best.people, 'person', 'people') + ' and ' + plural(best.sessions, 'visit') + '.');
-  if (num(Q.people) > 0 || num(P.people) > 0) out.push('People in the app: ' + deltaText(P.people, Q.people).toLowerCase() + ' (' + fmtInt(P.people) + ' now, ' + fmtInt(Q.people) + ' before).');
-  const bestJoin = days.slice().sort((a, b) => num(b.new_accounts) - num(a.new_accounts))[0];
-  if (bestJoin && num(bestJoin.new_accounts) > 0) out.push('Most sign-ups: ' + dayLong(bestJoin.day) + ', ' + plural(bestJoin.new_accounts, 'new account') + '.');
-  const c = d.carts_now || {};
-  if (num(c.accounts) > 0) out.push(plural(c.accounts, 'account') + ' ' + (num(c.accounts) === 1 ? 'has' : 'have') + ' something in the cart right now, ' + fmtCents(c.cents) + ' in all. Open Visitors to see who.');
-  const mf = ((d.funnels || {}).market || []);
-  for (let i = 1; i < mf.length; i++) {
-    if (num(mf[i - 1].people) >= 3 && num(mf[i].people) < num(mf[i - 1].people) * 0.5) { out.push('Biggest drop in the market: ' + mf[i - 1].people + ' people reached “' + mf[i - 1].label.toLowerCase() + '”, only ' + mf[i].people + ' got to “' + mf[i].label.toLowerCase() + '”.'); break; }
-  }
-  const st = (d.stuck || [])[0];
-  if (st && num(st.exit_pct) >= 40) out.push(screenName(st.screen) + ' is where people leave most: ' + Math.round(num(st.exit_pct)) + '% stop there.');
-  const crashes = days.reduce((n, x) => n + num(x.crashes), 0);
-  if (crashes > 0) out.push(plural(crashes, 'crash', 'crashes') + ' in this period. Open the busiest screen below to check.');
-  if (num(P.orders) > 0) out.push(plural(P.orders, 'paid order') + ' worth ' + fmtCents(P.order_cents) + ' (' + deltaText(P.orders, Q.orders).toLowerCase() + ').');
+  const out = [], days = d.daily || [], most = (k) => days.reduce((a, b) => (num(b[k]) > num(a[k]) ? b : a), days[0] || {});
+  const best = most('people'), join = most('new_accounts'), crash = most('crashes'), st = (d.stuck || [])[0];
+  if (num(best.people) > 0) out.push('Busiest day: ' + dayLong(best.day) + ', with ' + plural(best.people, 'person', 'people') + ' and ' + plural(best.sessions, 'visit') + '.');
+  if (num(join.new_accounts) > 0) out.push('Most sign-ups: ' + dayLong(join.day) + ', with ' + plural(join.new_accounts, 'new account') + '.');
+  if (st && num(st.exit_pct) >= 40) out.push('People leave most from: ' + screenName(st.screen) + '. ' + Math.round(num(st.exit_pct)) + '% of visits to it end there.');
+  if (num(crash.crashes) > 0) out.push('Crashes: ' + fmtInt(days.reduce((n, x) => n + num(x.crashes), 0)) + ' in all, most on ' + dayLong(crash.day) + '.');
   return out;
 }
 
@@ -3819,36 +4077,28 @@ function renderInsights() {
   if (IN.st.error) box.append(errorBox(IN.st.error, loadInsights));
   const d = IN.st.data;
   box.append(h('div', { class: 'bar' },
-    h('div', { class: 'seg', role: 'group', 'aria-label': 'How many days' }, [7, 30, 90].map((n) => h('button', { type: 'button', 'aria-pressed': IN.days === n ? 'true' : 'false', onclick: () => { IN.days = n; IN.st.data = null; IN.visitors.data = null; loadInsights(); } }, n + ' days'))),
+    h('div', { class: 'seg', role: 'group', 'aria-label': 'How many days' }, [7, 30, 90].map((n) => h('button', { type: 'button', 'aria-pressed': IN.days === n ? 'true' : 'false', onclick: () => { IN.days = n; loadInsights(); } }, n + ' days'))),
+    d && tracked(d) ? h('span', { class: 'live-now' }, plural(d.now.active_30m, 'person', 'people') + ' in the app now, ' + fmtInt(d.now.today) + ' today') : null,
     h('div', { class: 'end' }, h('button', { type: 'button', class: 'btn', onclick: loadInsights }, 'Refresh'))));
   if (!d) { if (IN.st.loading) box.append(loadingBox('Loading insights')); return; }
-  const banner = trackingBanner(d); if (banner) box.append(banner);
-  const P = d.period || {}, Q = d.previous || {}, days = d.daily || [];
-  const k = (label, cur, prev, f, sub) => h('div', { class: 'tile' }, h('div', { class: 'tile-label' }, label), h('div', { class: 'tile-value' }, (f || fmtInt)(cur)),
-    h('div', { class: 'tile-sub ' + deltaClass(cur, prev) }, prev == null ? sub : deltaText(cur, prev)));
-  box.append(h('div', { class: 'tiles kpis' },
-    k('People in the app', P.people, Q.people),
-    k('Visits', P.sessions, Q.sessions),
-    k('Average visit', P.avg_session_minutes || 0, Q.avg_session_minutes || 0, minutesText),
-    k('New accounts', P.new_accounts, Q.new_accounts),
-    k('Paid orders', P.orders, Q.orders),
-    k('Sales', P.order_cents, Q.order_cents, fmtCents),
-    h('div', { class: 'tile' + (num(d.now.active_30m) ? ' hot' : '') }, h('div', { class: 'tile-label' }, 'In the app now'), h('div', { class: 'tile-value' }, fmtInt(d.now.active_30m)), h('div', { class: 'tile-sub' }, 'Active in the last 30 minutes. ' + fmtInt(d.now.today) + ' today.')),
-    h('div', { class: 'tile' + (num((d.carts_now || {}).accounts) ? ' hot' : '') }, h('div', { class: 'tile-label' }, 'Carts waiting'), h('div', { class: 'tile-value' }, fmtInt((d.carts_now || {}).accounts)), h('div', { class: 'tile-sub' }, fmtInt((d.carts_now || {}).items) + ' items, ' + fmtCents((d.carts_now || {}).cents) + '.'))));
-  const lines = insightLines(d);
-  if (lines.length) box.append(h('section', { class: 'panel insight' }, h('h2', null, 'What stands out'), h('ul', null, lines.map((l) => h('li', null, l)))));
-  const series = (key) => days.map((x) => ({ day: x.day, v: x[key] }));
-  box.append(h('div', { class: 'charts' },
-    chart('People per day', series('people'), { total: fmtInt(P.people) + ' different people' }),
-    chart('Visits per day', series('sessions'), { total: fmtInt(P.sessions) + ' visits' }),
-    chart('Average visit, minutes', days.map((x) => ({ day: x.day, v: x.avg_session_minutes })), { line: true, fmt: (v) => String(Math.round(num(v) * 10) / 10), min: 5 }),
-    chart('New accounts per day', series('new_accounts'), { total: fmtInt(P.new_accounts) + ' signed up' }),
-    chart('Cards scanned per day', series('scans')),
-    chart('Added to cart per day', series('cart_adds')),
-    chart('Paid orders per day', series('orders'), { total: fmtCents(P.order_cents) }),
-    chart('Crashes per day', series('crashes'))));
-
-  box.append(h('div', { class: 'head' }, h('h2', null, 'Where people go')));
+  box.classList.toggle('stale', IN.st.loading);
+  const days = d.daily || [], on = tracked(d), dates = days.map((x) => x.day), marks = marksOf(d);
+  box.append(heroPanel(d, renderInsights));
+  box.append(h('div', { class: 'plan' }, movesPanel(d), h('div', { class: 'plan-side' }, goalPanel(d), logPanel(d))));
+  const small = Object.keys(SMALL).filter((k) => on || !SMALL[k].log);
+  if (on) {
+    box.append(h('div', { class: 'head' }, h('h2', { class: 'big' }, 'Day by day')));
+    const lines = insightLines(d);
+    if (lines.length) box.append(h('ul', { class: 'stands' }, lines.map((l) => h('li', null, l))));
+  }
+  box.append(h('div', { class: 'smalls' }, small.map((k) => h('figure', { class: 'small' },
+    h('figcaption', null, h('span', { class: 'strong' }, SMALL[k].name), h('span', { class: 'sub' }, k === 'signed_in' ? 'per day' : fmtInt(days.reduce((n, x) => n + num(x[k]), 0)) + ' in ' + d.days + ' days')),
+    lineChart({ label: SMALL[k].name, days: dates, series: [{ name: 'This period', cls: 'now', values: days.map((x) => x[k]), days: dates }], whole: true, small: true, height: 150, marks })))));
+  if (on) renderUse(box, d, days);
+  renderVisitorList(box);
+}
+function renderUse(box, d, days) {
+  box.append(h('div', { class: 'head' }, h('h2', { class: 'big' }, 'Where people go')));
   const funnels = h('div', { class: 'two' }, funnelBox('Market: from looking to paying', (d.funnels || {}).market || []), funnelBox('Scan: from camera to collection', (d.funnels || {}).scan || []));
   box.append(funnels);
   box.append(h('div', { class: 'two' },
@@ -3873,8 +4123,8 @@ function renderInsights() {
   ], d.paths));
 
   // Day by day, newest first.
-  box.append(h('div', { class: 'head' }, h('h2', null, 'Day by day')));
-  box.append(table([
+  const daysTable = h('details', { class: 'all-days' }, h('summary', null, 'Every day as a table'));
+  daysTable.append(table([
     { label: 'Day', main: true, cell: (r) => dayLong(r.day) },
     { label: 'People', num: true, cell: (r) => fmtInt(r.people) },
     { label: 'Signed in', num: true, cell: (r) => fmtInt(r.signed_in) },
@@ -3888,13 +4138,16 @@ function renderInsights() {
     { label: 'Sales', num: true, cell: (r) => fmtCents(r.order_cents) },
     { label: 'Crashes', num: true, cell: (r) => (num(r.crashes) ? tag(String(r.crashes), 'bad') : '') },
   ], days.slice().reverse(), { caption: 'Each day of the period' }));
+  box.append(daysTable);
 
   // Device and version.
   if ((d.platforms || []).length || (d.versions || []).length) box.append(h('div', { class: 'two' },
     h('div', null, h('h3', null, 'Phones'), table([{ label: 'Platform', main: true, cell: (r) => r.platform }, { label: 'People', num: true, cell: (r) => fmtInt(r.people) }], d.platforms || [])),
     h('div', null, h('h3', null, 'App versions'), table([{ label: 'Version', main: true, cell: (r) => r.version }, { label: 'People', num: true, cell: (r) => fmtInt(r.people) }], d.versions || []))));
 
-  box.append(h('div', { class: 'head' }, h('h2', null, 'Visitors'), h('span', { class: 'sub' }, 'Click anyone to see their visits, pages and cart.')));
+}
+function renderVisitorList(box) {
+  box.append(h('div', { class: 'head', id: 'visitors-head' }, h('h2', { class: 'big' }, 'Visitors'), h('span', { class: 'sub' }, 'Click anyone to see their visits, pages and cart.')));
   box.append(h('form', { class: 'bar', onsubmit: (ev) => { ev.preventDefault(); IN.q = $('visitor-q').value.trim(); loadVisitors(); } },
     h('div', { class: 'field grow' }, h('label', { for: 'visitor-q' }, 'Find a visitor'), h('input', { id: 'visitor-q', type: 'search', autocomplete: 'off', placeholder: 'Email, @handle or ID', value: IN.q })),
     h('div', { class: 'end' }, h('button', { type: 'submit', class: 'btn' }, 'Search'))));
@@ -3982,7 +4235,10 @@ function renderVisitor(box) {
   ], d.orders, { caption: 'Orders' }));
 
   // Time by day, by screen.
-  if ((d.days || []).length) box.append(h('div', { class: 'head' }, h('h2', null, 'Time in the app, last 30 days')), chart('Minutes per day', d.days.map((x) => ({ day: x.day, v: x.minutes })), { fmt: (v) => String(Math.round(num(v) * 10) / 10), min: 5 }));
+  if ((d.days || []).length) {
+    const by = new Map(d.days.map((x) => [x.day, num(x.minutes)])), month = Array.from({ length: 30 }, (_, i) => new Date(Date.now() - (29 - i) * 86400000).toISOString().slice(0, 10));
+    box.append(h('div', { class: 'head' }, h('h2', null, 'Minutes in the app, last 30 days')), h('section', { class: 'panel' }, lineChart({ label: 'Minutes in the app', days: month, series: [{ name: 'Minutes', cls: 'now', values: month.map((x) => by.get(x) || 0), days: month }], fmt: minutesText, axis: (v) => fmtInt(v) + 'm', whole: true, height: 200 })));
+  }
   if ((d.screen_time || []).length) box.append(h('div', { class: 'head' }, h('h2', null, 'Pages they spend time on')), table([
     { label: 'Screen', main: true, cell: (r) => screenName(r.screen) },
     { label: 'Visits', num: true, cell: (r) => fmtInt(r.visits) },
@@ -4082,11 +4338,23 @@ const DEMO_INSIGHTS = (() => {
       ['cart_added', '/market/[id]', { kind: 'listing' }, 9], ['screen_viewed', '/market/cart', null, 40], ['checkout_started', '/market/cart', null, 66], ['app_closed', '/market/cart', null, 0]];
     let t = t0; return steps.map((s) => { const e = { at: new Date(t).toISOString(), name: s[0], screen: s[1], props: s[2] || {}, seconds_until_next: s[3] || null }; t += s[3] * 1000; return e; });
   };
+  const notes = [{ id: 3, day: day(6), kind: 'post', note: 'TikTok: Diamondpack opening' }, { id: 2, day: day(17), kind: 'show', note: 'Card show, 40 QR cards handed out' }, { id: 1, day: day(26), kind: 'release', note: 'Version 1.4.0 in the App Store' }];
+  // ?demo=1&early=1: the first weeks, before the app sends usage data.
+  const EARLY = new URLSearchParams(location.search).has('early');
+  if (EARLY) { notes.length = 0; daily.forEach((x, i) => { for (const k of Object.keys(x)) if (k !== 'day') x[k] = 0; x.avg_session_minutes = null; if (i === 73 || i === 86 || i === 89) x.new_accounts = 1; }); }
   return {
+    growth() {
+      const base = { open: { market_open: true, store_open: true, packs_open: true }, log: notes.slice().sort((a, b) => (a.day < b.day ? 1 : -1)) };
+      return Object.assign(base, EARLY
+        ? { accounts: { total: 3, with_collection: 1, with_hunt: 2, push_on: 0, pro: 1, active_7d: 3 }, shared_sign_in: 430, scans: { this_month: 4, last_month: 4 }, supply: { listings: 0, sellers: 0, applications: 0, store_cards: 519, packs: 4 }, buyers: { total: 0, again: 0 }, waiting_for_packs: 0, shares: 0, codes: { active: 2, signups: 0 } }
+        : { accounts: { total: 412, with_collection: 251, with_hunt: 130, push_on: 160, pro: 18, active_7d: 120 }, shared_sign_in: 430, scans: { this_month: 2100, last_month: 1650 }, supply: { listings: 14, sellers: 3, applications: 0, store_cards: 519, packs: 4 }, buyers: { total: 22, again: 4 }, waiting_for_packs: 6, shares: 9, codes: { active: 2, signups: 31 } });
+    },
+    addNote(a) { notes.push({ id: Date.now(), day: a.p_day, kind: a.p_kind, note: a.p_note }); return { ok: true, id: 1 }; },
+    removeNote(id) { const i = notes.findIndex((x) => x.id === id); if (i >= 0) notes.splice(i, 1); return { ok: i >= 0 }; },
     insights(days) {
       const D = daily.slice(-days), PV = daily.slice(-2 * days, -days);
       const pr = (a) => ({ people: sum(a, 'people'), sessions: sum(a, 'sessions'), avg_session_minutes: Math.round(a.reduce((n, x) => n + x.avg_session_minutes, 0) / Math.max(a.length, 1) * 10) / 10, new_accounts: sum(a, 'new_accounts'), orders: sum(a, 'orders'), order_cents: sum(a, 'order_cents') });
-      return { days, generated_at: new Date().toISOString(), tracking: { events: 8421, first: day(60), last: new Date().toISOString(), versions: [{ version: '1.4.0', events: 8421 }] },
+      return { days, generated_at: new Date().toISOString(), tracking: { events: EARLY ? 0 : 8421, first: day(60), last: new Date().toISOString(), versions: [{ version: '1.4.0', events: 8421 }] },
         now: { active_30m: 3, today: D[D.length - 1].people }, daily: D, period: pr(D), previous: pr(PV), accounts: { total: 212, with_cart: 3 }, carts_now: { accounts: 3, items: 6, cents: 31220 },
         orders_by_kind: [{ kind: 'market', orders: 9, cents: 142000 }, { kind: 'store', orders: 14, cents: 21300 }, { kind: 'packs', orders: 6, cents: 98000 }],
         screens: [['/', 940, 190, 24], ['/scan', 810, 160, 61], ['/collection', 520, 120, 48], ['/market', 340, 96, 37], ['/market/[id]', 290, 80, 52], ['/packs', 160, 70, 45], ['/plans', 120, 55, 20], ['/market/cart', 74, 31, 44]].map((s) => ({ screen: s[0], visits: s[1], people: s[2], avg_seconds: s[3] })),
@@ -4517,6 +4785,9 @@ function makeDemo() {
       return { ok: true, live };
     },
     vault_admin_insights(a) { return DEMO_INSIGHTS.insights(Math.min(Math.max(a.p_days || 30, 7), 90)); },
+    vault_admin_growth() { return DEMO_INSIGHTS.growth(); },
+    vault_admin_growth_add(a) { return DEMO_INSIGHTS.addNote(a); },
+    vault_admin_growth_remove(a) { return DEMO_INSIGHTS.removeNote(a.p_id); },
     vault_admin_visitors(a) { return DEMO_INSIGHTS.visitors(a.p_q); },
     vault_admin_visitor(a) { return DEMO_INSIGHTS.visitor(a.p_person); },
     vault_admin_session(a) { return DEMO_INSIGHTS.session(a.p_session); },
