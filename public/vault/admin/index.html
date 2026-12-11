@@ -69,6 +69,12 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; m
 .seller-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin-bottom: 4px; }
 .seller-head .who { flex: 1; min-width: 180px; }
 .seller-head .acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.seller .subs-head { margin-top: 22px; }
+.sub-pays { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; text-align: left; }
+.sub-pays li { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; }
+.sub-pays .sub { grid-column: 1 / -1; }
+.sub-pays .ready { color: var(--accent); }
+.sub-pays .gone { text-decoration: line-through; color: var(--muted); }
 .seller .kv { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .seller .kv div { display: flex; flex-direction: column; gap: 2px; }
 .seller .kv dd { text-align: left; font-size: 16px; color: var(--text); font-weight: 600; }
@@ -1774,6 +1780,8 @@ function sellerCard(s, sellers) {
   if (!codes.length) card.append(emptyBox('No codes yet. Give them one with New code.'));
   else card.append(codeTable(codes, sellers, s.user_id));
 
+  if (Array.isArray(s.subs)) subsSection(card, s);
+
   const payouts = Array.isArray(s.payouts) ? s.payouts : [];
   if (payouts.length) {
     card.append(h('h3', null, 'Payouts'));
@@ -1784,6 +1792,47 @@ function sellerCard(s, sellers) {
     ], payouts.slice(0, 12), { caption: 'Payouts to ' + (s.name || 'this seller') }));
   }
   return card;
+}
+
+/* Pro subscribers a seller brought in, payment by payment. Each monthly payment is its own commission with its own hold,
+   so someone who cancels has no next payment and nothing is owed for it. */
+function subPayment(p, i) {
+  const due = new Date(p.payable_at) <= new Date();
+  const [text, cls] = p.status === 'paid' ? ['Paid to seller ' + fmtDate(p.paid_at), '']
+    : p.status === 'void' ? [p.void_reason === 'refund' ? 'Refunded, nothing owed' : 'Cancelled, nothing owed', '']
+      : due ? ['Ready to pay', 'ready'] : ['On hold until ' + fmtDate(p.payable_at), ''];
+  return h('li', null,
+    h('span', null, 'Payment ' + (i + 1) + ', ' + fmtDate(p.at)),
+    h('span', { class: 'strong' + (p.status === 'void' ? ' gone' : '') }, fmtCents(p.cents)),
+    h('span', { class: 'sub ' + cls }, text));
+}
+function subsSection(card, s) {
+  const subs = s.subs, now = new Date();
+  card.append(h('h3', { class: 'subs-head' }, 'Pro subscribers, month by month'));
+  if (!subs.length) {
+    card.append(h('p', { class: 'hint' }, 'None yet. Each subscriber shows here with every payment they make. The seller earns only when a payment goes through, so if someone cancels, nothing more is added.'));
+    return;
+  }
+  // What clears the hold in each coming month, so payouts can be planned.
+  const months = new Map();
+  for (const x of subs) if (!x.test) for (const p of x.payments || []) {
+    const at = new Date(p.payable_at);
+    if (p.status !== 'pending' || at <= now || !num(p.cents)) continue;
+    const key = at.getFullYear() * 12 + at.getMonth(), m = months.get(key) || { at, cents: 0, n: 0 };
+    m.cents += num(p.cents); m.n += 1; months.set(key, m);
+  }
+  if (months.size) card.append(h('p', { class: 'hint' }, 'Still on hold from Pro: ' + [...months.entries()].sort((a, b) => a[0] - b[0])
+    .map(([, m]) => fmtCents(m.cents) + ' clears in ' + m.at.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })).join(', ') + '.'));
+  card.append(table([
+    { label: 'Subscriber', main: true, cell: (x) => h('div', null, h('span', { class: 'strong' }, x.buyer || 'No account'), x.test ? tag('Test', 'test') : null, h('span', { class: 'sub mono' }, x.code)) },
+    { label: 'Pro', cell: (x) => {
+      const until = x.pro_until ? new Date(x.pro_until) : null;
+      return h('div', null, !until ? 'Unknown' : until > now ? 'Active to ' + fmtDate(x.pro_until) : 'Ended ' + fmtDate(x.pro_until),
+        x.earns_until ? h('span', { class: 'sub' }, (new Date(x.earns_until) > now ? 'Earns until ' : 'Stopped earning ') + fmtDate(x.earns_until)) : null);
+    } },
+    { label: 'Payments', cell: (x) => h('ol', { class: 'sub-pays' }, (x.payments || []).map(subPayment)) },
+    { label: 'Seller earned', num: true, cell: (x) => fmtCents((x.payments || []).filter((p) => p.status !== 'void').reduce((n, p) => n + num(p.cents), 0)) },
+  ], subs, { caption: 'Pro subscribers from ' + (s.name || 'this seller') }));
 }
 
 function codeTable(codes, sellers, sellerId) {
@@ -4585,7 +4634,7 @@ function makeDemo() {
     { user_id: 'demo-seller-2', name: 'Max Rips TCG', email: 'max@example.com', active: true, payout_note: null, created_at: at(12) },
   ];
   const codes = [
-    { code: 'CUTIE10', seller_id: 'demo-seller-1', owner_name: 'Cutie Cards', active: true, created_at: at(60), commission_pct: 10, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 41, accounts: 33, in_window: 9, gifts: 33 },
+    { code: 'CUTIE10', seller_id: 'demo-seller-1', owner_name: 'Cutie Cards', active: true, created_at: at(60), commission_pct: 20, discount_pct: 10, gift_gems: 300, window_days: 90, signups: 41, accounts: 33, in_window: 9, gifts: 33 },
     { code: 'CUTIESHOW', seller_id: 'demo-seller-1', owner_name: 'Cutie Cards', active: false, created_at: at(55), commission_pct: 15, discount_pct: 15, gift_gems: 500, window_days: 7, signups: 12, accounts: 6, in_window: 0, gifts: 6 },
     { code: 'MAX15', seller_id: 'demo-seller-2', owner_name: 'Max Rips TCG', active: true, created_at: at(12), commission_pct: 15, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 8, accounts: 5, in_window: 5, gifts: 5 },
     { code: 'VICTORIA', seller_id: null, owner_name: 'Victoria', active: true, created_at: at(80), commission_pct: 20, discount_pct: 10, gift_gems: 300, window_days: 30, signups: 3, accounts: 2, in_window: 0, gifts: 2 },
@@ -4607,6 +4656,25 @@ function makeDemo() {
   earn('MAX15', 9, 25); earn('MAX15', 3, 5); earn('MAX15', 1, 10, false);
   earn('CUTIE10', 40, 4.99, true, 'pending', 'pro'); earn('CUTIE10', 10, 4.99, true, 'pending', 'pro'); earn('CUTIE10', 4, 34.99, true, 'pending', 'pro');
   earn('MAX15', 5, 4.99, true, 'pending', 'pro');
+  // Subscribers over several months: one who stayed, one who cancelled after a month, one refunded.
+  const sub3 = (code, who, until, pays) => pays.forEach(([days, status]) => {
+    earn(code, days, 4.49, true, status, 'pro');
+    Object.assign(commissions[commissions.length - 1], { sub: 'sub-' + who, buyer: who, until });
+  });
+  sub3('CUTIE10', 'pikapriya', at(-18), [[72, 'paid'], [42, 'pending'], [12, 'pending']]);
+  sub3('CUTIE10', 'caseyrips', at(20), [[50, 'pending']]);
+  sub3('CUTIE10', 'sam.ortiz@example.com', at(9), [[14, 'void']]);
+  const subsOf = (id) => {
+    const by = new Map();
+    for (const m of commissions) if (m.seller_id === id && m.source === 'pro') by.set(m.sub, (by.get(m.sub) || []).concat(m));
+    return [...by.values()].map((ms) => {
+      ms.sort((a, b) => (a.at < b.at ? -1 : 1));
+      return { code: ms[0].code, test: !ms[0].live, buyer: ms[0].buyer || null, pro_until: ms[0].until || null,
+        earns_until: ms[0].buyer ? new Date(new Date(ms[0].at).getTime() + 90 * 864e5).toISOString() : null,
+        payments: ms.map((m) => ({ at: m.at, cents: m.cents, sale_cents: m.sale_cents, pct: m.pct, status: m.status, void_reason: m.status === 'void' ? 'refund' : null,
+          payable_at: m.payable_at, paid_at: m.status === 'paid' ? at(20) : null })) };
+    }).sort((a, b) => (a.payments[a.payments.length - 1].at < b.payments[b.payments.length - 1].at ? 1 : -1));
+  };
   codes[0].apple_offer_code = 'CUTIE10'; codes[0].pro_offer = '10% off your first month of Pro';
   const ACCOUNTS = [
     ['demo-seller-1', 'cutie@example.com', 'Cutie Cards', 'cutiecards', 70], ['demo-seller-2', 'max@example.com', 'Max Rips', 'maxrips', 30],
@@ -4639,7 +4707,7 @@ function makeDemo() {
     };
   };
   const sellerJson = (x) => Object.assign({}, x, {
-    codes: codes.filter((c) => c.seller_id === x.user_id && !c.removed_at).map(codeJson), earned: earnedOf(x.user_id),
+    codes: codes.filter((c) => c.seller_id === x.user_id && !c.removed_at).map(codeJson), earned: earnedOf(x.user_id), subs: subsOf(x.user_id),
     payouts: payouts.filter((p) => p.seller_id === x.user_id).sort((a, b) => (a.at < b.at ? 1 : -1)),
   });
 
