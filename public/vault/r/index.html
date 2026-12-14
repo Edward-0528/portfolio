@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https: data:; connect-src 'self' https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0E1014">
+<title>Receipt</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/*
+ * A shop's receipt (Store mode in the app: lib/till.ts; vault_till_receipt in 20261213120000_vault_shop_till.sql).
+ * The page reads ?c=<code>, asks the database for that sale with the app's publishable key, and draws it as a paper
+ * slip. It shows the shop's name, the items, totals and how it was paid; never the customer. Everything goes in as
+ * text, never as HTML. On localhost it asks the local server instead.
+ */
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #0E1014; color: #F2F4F7; font: 16px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh;
+  padding: max(28px, env(safe-area-inset-top)) 16px max(40px, env(safe-area-inset-bottom)); }
+[hidden] { display: none !important; }
+main { max-width: 440px; margin: 0 auto; }
+.slip { background: #FBFBF8; color: #14171C; border-radius: 6px 6px 0 0; padding: 28px 22px 26px; position: relative;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.slip::after { content: ""; position: absolute; left: 0; right: 0; bottom: -12px; height: 12px;
+  background: radial-gradient(circle at 8px 0, transparent 8px, #FBFBF8 8.5px) 0 0 / 16px 12px repeat-x; }
+.shop { font: 700 26px/1.1 "Space Grotesk", sans-serif; margin: 0; text-align: center; }
+.when { text-align: center; color: #5C6470; font-size: 14px; margin: 6px 0 0; }
+.void { margin: 14px 0 0; padding: 8px 10px; border: 2px solid #C0392B; color: #C0392B; font-weight: 600; text-align: center; border-radius: 4px; }
+hr { border: 0; border-top: 1.5px dashed #C6CAD1; margin: 18px 0; }
+.line { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 6px 0; }
+.line .name { font-weight: 500; overflow-wrap: anywhere; }
+.line .meta { grid-column: 1; color: #5C6470; font-size: 13px; }
+.line .amt { grid-row: 1; grid-column: 2; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.sum { display: flex; justify-content: space-between; font-size: 15px; padding: 3px 0; color: #3B424D; font-variant-numeric: tabular-nums; }
+.total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+.total span:first-child { font-weight: 600; }
+.total span:last-child { font: 700 30px/1 "Space Grotesk", sans-serif; font-variant-numeric: tabular-nums; }
+.paid { font-size: 14px; color: #3B424D; }
+.footer { text-align: center; color: #3B424D; font-size: 14px; white-space: pre-line; margin: 0; }
+.code { text-align: center; color: #7A828E; font-size: 12px; letter-spacing: .08em; margin: 14px 0 0; }
+.after { margin-top: 32px; text-align: center; color: #9AA3B2; font-size: 13px; }
+.after button { font: 600 15px Inter, sans-serif; color: #0E1014; background: #4FE3C1; border: 0; border-radius: 12px; height: 46px; padding: 0 22px; cursor: pointer; margin-bottom: 18px; }
+.after button:focus-visible { outline: 3px solid #F2F4F7; outline-offset: 2px; }
+.msg { text-align: center; padding: 60px 8px; }
+.msg h1 { font: 700 26px/1.15 "Space Grotesk", sans-serif; margin: 0 0 8px; }
+.msg p { color: #9AA3B2; margin: 0; }
+@media print { body { background: #fff; padding: 0; } .slip { box-shadow: none; } .slip::after, .after { display: none; } }
+</style>
+</head>
+<body>
+<main>
+  <div id="msg" class="msg" role="status"><h1 id="msgTitle">Loading your receipt…</h1><p id="msgSub"></p></div>
+  <article id="slip" class="slip" hidden aria-labelledby="shop">
+    <h1 id="shop" class="shop"></h1>
+    <p id="when" class="when"></p>
+    <p id="void" class="void" hidden>This sale was voided</p>
+    <hr>
+    <div id="lines"></div>
+    <hr>
+    <div id="sums"></div>
+    <div class="total"><span>Total</span><span id="total"></span></div>
+    <hr>
+    <div id="paid" class="paid"></div>
+    <hr id="footHr" hidden>
+    <p id="footer" class="footer" hidden></p>
+    <p id="code" class="code"></p>
+  </article>
+  <div id="after" class="after" hidden>
+    <button type="button" id="print">Save or print</button>
+    <div>Receipt made with Vault: TCG Scanner. Prices include estimated tax as the shop set it.</div>
+  </div>
+</main>
+<script>
+(() => {
+'use strict';
+
+/* The app's publishable key: it can only call the public read of a receipt. */
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const SB_URL = LOCAL ? location.origin : 'https://fsuixjjgtyvcwdkbpgta.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZzdWl4ampndHl2Y3dka2JwZ3RhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI4NjI4MTYsImV4cCI6MjA2ODQzODgxNn0.p4cSn2luu08wwGLnY9KWgvQJng7ZOEVXyIAAiSLKuTY';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const money = (n) => usd.format(Number(n) || 0);
+const METHOD = { cash: 'Cash', card: 'Card', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
+
+function message(title, sub) {
+  $('msgTitle').textContent = title;
+  $('msgSub').textContent = sub || '';
+  $('msg').hidden = false;
+  $('slip').hidden = true;
+  $('after').hidden = true;
+}
+
+function sumRow(label, value) {
+  const r = el('div', 'sum');
+  r.append(el('span', null, label), el('span', null, value));
+  return r;
+}
+
+function draw(r) {
+  document.title = 'Receipt from ' + r.shop;
+  $('shop').textContent = r.shop;
+  $('when').textContent = new Date(r.soldAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  $('void').hidden = !r.voided;
+
+  const lines = $('lines');
+  for (const l of r.lines || []) {
+    const row = el('div', 'line');
+    const qty = Number(l.qty) || 1;
+    row.append(el('span', 'name', (qty > 1 ? qty + ' × ' : '') + (l.name || 'Item')));
+    const price = l.price == null ? null : Number(l.price) * qty;
+    row.append(el('span', 'amt', price == null ? '' : money(price)));
+    const meta = [l.set, l.number ? '#' + l.number : null, l.finish, l.condition && l.condition !== 'NM' ? l.condition : null].filter(Boolean).join(' · ');
+    if (meta) row.append(el('span', 'meta', meta));
+    lines.append(row);
+  }
+
+  const sums = $('sums');
+  sums.append(sumRow((r.count || 0) + ' ' + (r.count === 1 ? 'item' : 'items') + ' · Subtotal', money(r.subtotal)));
+  if (Number(r.tax)) sums.append(sumRow('Tax (' + Number(r.rate) + '%)', money(r.tax)));
+  if (Number(r.cardFee)) sums.append(sumRow('Card fee', money(r.cardFee)));
+  $('total').textContent = money(r.total);
+
+  const paid = $('paid');
+  for (const p of r.payments || []) {
+    paid.append(sumRow('Paid by ' + (METHOD[p.method] || 'Other'), money(p.amount)));
+    if (p.method === 'cash' && Number(p.tendered) > Number(p.amount)) {
+      paid.append(sumRow('Cash given', money(p.tendered)), sumRow('Change', money(p.change)));
+    }
+  }
+
+  if (r.footer) {
+    $('footer').textContent = r.footer;
+    $('footer').hidden = false;
+    $('footHr').hidden = false;
+  }
+  $('code').textContent = 'Receipt ' + r.code;
+  $('msg').hidden = true;
+  $('slip').hidden = false;
+  $('after').hidden = false;
+}
+
+async function load() {
+  const code = new URLSearchParams(location.search).get('c') || '';
+  if (!/^[A-Za-z2-9]{10}$/.test(code)) {
+    message('This link is incomplete', 'The receipt link is missing part of its code. Ask the shop to send it again.');
+    return;
+  }
+  let res;
+  try {
+    res = await fetch(SB_URL + '/rest/v1/rpc/vault_till_receipt', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_code: code }),
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
+  } catch (_) {
+    message('Can’t load this receipt', 'Check your connection and try again.');
+    return;
+  }
+  let data;
+  try {
+    const text = await res.text();
+    data = text ? JSON.parse(text) : null;
+  } catch (_) {
+    data = undefined;
+  }
+  if (!res.ok || data === undefined) {
+    message('Can’t load this receipt', 'Something went wrong on our side. Try again in a moment.');
+    return;
+  }
+  if (!data) {
+    message('No receipt here', 'There’s no receipt at this link. Check that the whole link was copied.');
+    return;
+  }
+  draw(data);
+}
+
+$('print').addEventListener('click', () => window.print());
+load();
+})();
+</script>
+</body>
+</html>
