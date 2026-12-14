@@ -521,6 +521,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       <button type="button" class="tab" role="tab" id="tab-packs" aria-controls="panel-packs" aria-selected="false" tabindex="-1">Packs<span class="count" id="packs-count" hidden></span></button>
       <span class="snav-group">People</span>
       <button type="button" class="tab" role="tab" id="tab-sellers" aria-controls="panel-sellers" aria-selected="false" tabindex="-1">Sellers</button>
+      <button type="button" class="tab" role="tab" id="tab-shops" aria-controls="panel-shops" aria-selected="false" tabindex="-1">Shops</button>
       <span class="snav-group">Money</span>
       <button type="button" class="tab" role="tab" id="tab-money" aria-controls="panel-money" aria-selected="false" tabindex="-1">Money</button>
       <button type="button" class="tab" role="tab" id="tab-taxes" aria-controls="panel-taxes" aria-selected="false" tabindex="-1">Taxes</button>
@@ -599,6 +600,14 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
       </div>
       <div id="tax-body"></div>
       <p class="note">These are figures to hand to a tax professional. Which sales are taxable, and where, depends on each state's rules.</p>
+    </section>
+
+    <section id="panel-shops" class="tabpanel" role="tabpanel" aria-labelledby="tab-shops" hidden>
+      <div class="bar">
+        <p class="hint lead grow">Card shops using Store mode: their seats, team, locations and what they ring up. Sales are recorded only: no money moves through Vault at the counter.</p>
+        <div class="end"><button type="button" class="btn" id="shops-refresh">Refresh</button></div>
+      </div>
+      <div id="shops-body"></div>
     </section>
 
     <section id="panel-sellers" class="tabpanel" role="tabpanel" aria-labelledby="tab-sellers" hidden>
@@ -756,7 +765,7 @@ const isOpenStatus = (s) => s === 'awaiting_payment' || s === 'placed' || s === 
 const DAY_MS = 24 * 3600e3;
 const REASON_LABEL = { bought: 'Bought', shipped: 'Shipped', returned: 'Returned', adjust: 'Adjustment', lost: 'Lost or damaged' };
 const EMPTY_ORDERS = { open: 'No orders waiting.', unpaid: 'No orders waiting for the buyer to pay postage.', shipped: 'Nothing on the way.', done: 'No delivered or cancelled orders yet.', all: 'No orders yet.' };
-const TABS = ['overview', 'insights', 'market', 'vault', 'packs', 'sellers', 'money', 'taxes'];
+const TABS = ['overview', 'insights', 'market', 'vault', 'packs', 'sellers', 'shops', 'money', 'taxes'];
 const PAYOUT_METHODS = ['PayPal', 'Venmo', 'Zelle', 'Bank transfer', 'Check', 'Other'];
 const CODE_RE = /^[A-Za-z0-9]{3,24}$/;
 /* Looks a word from the server up in one of the fixed lists above, and nothing else. */
@@ -1219,6 +1228,8 @@ const S = {
   // show: 'open' or 'all' orders. form: the one small form showing: { code, kind: 'ordered' | 'shipped' | 'refund' } or
   // { kind: 'settings' } or { kind: 'add' }. q: the card list's filter.
   vault: { st: slot(), show: 'open', form: null, q: '' },
+  // pick: the shop opened below the list; seats: the shop whose seats are being changed.
+  shops: { st: slot(), pick: null, one: slot(), seats: null },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -1256,7 +1267,7 @@ function idle() {
   if (document.hidden || $('view-app').hidden || $('confirm').open) return false;
   const a = document.activeElement;
   if (a && a !== document.body && a.matches('input, textarea, select, [contenteditable]')) return false;
-  if (S.sellers.open || document.querySelector('#view-app .inline-form, #view-app .shipform')) return false;
+  if (S.sellers.open || S.shops.seats || document.querySelector('#view-app .inline-form, #view-app .shipform')) return false;
   return true;
 }
 function markSynced() {
@@ -1274,13 +1285,14 @@ function autoRefresh() {
   }
 }
 function resetData() {
-  for (const st of [S.overview, S.insights.st, S.insights.visitors, S.insights.person, S.money.st, S.tax.st, S.sellers.st, S.market.st, S.packs.st, S.vault.st]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  for (const st of [S.overview, S.insights.st, S.insights.visitors, S.insights.person, S.money.st, S.tax.st, S.sellers.st, S.market.st, S.packs.st, S.vault.st, S.shops.st, S.shops.one]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
   S.sellers.open = null;
   S.market.buy = S.market.form = null;
   S.vault.form = null;
   FIND.q = ''; FIND.found = null; FIND.error = null; FIND.seq++;
   NEEDS = null;
   S.packs.form = S.packs.said = null;
+  S.shops.pick = S.shops.seats = null;
   $('synced').textContent = '';
   $('seller-email').value = $('seller-name').value = '';
   S.live = null;
@@ -1291,7 +1303,7 @@ function resetData() {
   $('market-count').hidden = true;
   $('packs-count').hidden = true;
   $('vault-count').hidden = true;
-  renderOverview(); renderInsights(); renderMoney(); renderTax(); renderSellers(); renderMarket(); renderPacks(); renderVault();
+  renderOverview(); renderInsights(); renderMoney(); renderTax(); renderSellers(); renderMarket(); renderPacks(); renderVault(); renderShops();
 }
 
 /* ---- Overview ---- */
@@ -4352,8 +4364,100 @@ function renderVisitor(box) {
     h('span', { class: 'when mono' }, fmtDateTime(e.at)), h('span', null, eventText(e)))))));
 }
 
+
+/* ---- Shops (Store mode: vault_admin_pos_shops, vault_admin_pos_shop, vault_admin_pos_seats) ---- */
+const SH = S.shops;
+const POS_ROLE = { owner: 'Owner', manager: 'Manager', clerk: 'Clerk' };
+const POS_METHOD = { cash: 'Cash', card: 'Card', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
+const loadShops = () => load(SH.st, () => rpc('vault_admin_pos_shops', {}), renderShops);
+function loadShop(id) {
+  if (SH.one.data && SH.one.data.id !== id) SH.one.data = null;
+  return load(SH.one, () => rpc('vault_admin_pos_shop', { p_shop: id }), renderShops);
+}
+function pickShop(id) {
+  SH.pick = SH.pick === id ? null : id;
+  SH.one.data = null;
+  if (SH.pick) loadShop(SH.pick); else renderShops();
+}
+async function saveSeats(sh, input, btn) {
+  const n = parseInt(input.value, 10);
+  if (!(n >= 1 && n <= 100)) { toast('Seats should be between 1 and 100.', true); return; }
+  if (n < num(sh.members) + num(sh.invites)) {
+    const ok = await confirmBox({ title: 'Fewer seats than people?', body: sh.name + ' has ' + plural(num(sh.members) + num(sh.invites), 'person or invite', 'people and invites') + '. Nobody is removed, but they can’t invite anyone until they’re under ' + n + '.', ok: 'Set ' + n + ' seats' });
+    if (!ok) return;
+  }
+  await during(btn, async () => {
+    try {
+      await rpc('vault_admin_pos_seats', { p_shop: sh.id, p_seats: n });
+      SH.seats = null;
+      toast((sh.name || 'The shop') + ' now has ' + plural(n, 'seat') + '.');
+      loadShops();
+    } catch (e) { if (!(e && e.handled)) toast(e.message || 'That didn’t work.', true); }
+  });
+}
+function renderShops() {
+  const st = SH.st, d = st.data, box = clear($('shops-body'));
+  busy('shops', st.loading || SH.one.loading);
+  if (st.error) box.append(errorBox(st.error, loadShops));
+  if (!d) { if (st.loading) box.append(loadingBox('Loading shops')); return; }
+  const list = Array.isArray(d) ? d : [];
+  if (!list.length) { box.append(emptyBox('No shops yet. A shop starts when someone saves Store settings or rings up a sale.')); return; }
+  const active = list.filter((x) => num(x.sales30) > 0);
+  box.append(h('div', { class: 'tiles' },
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Shops'), h('span', { class: 'tile-value' }, fmtInt(list.length)), h('span', { class: 'tile-sub' }, fmtInt(active.length) + ' sold something in 30 days')),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Seats'), h('span', { class: 'tile-value' }, fmtInt(list.reduce((n, x) => n + num(x.seats), 0))), h('span', { class: 'tile-sub' }, fmtInt(list.reduce((n, x) => n + num(x.members), 0)) + ' people on teams')),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, 30 days'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.total30), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.sales30), 0), 'sale'))),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, all time'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.totalAll), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.salesAll), 0), 'sale')))));
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Shops'), h('span', { class: 'sub' }, 'Click a shop to see its team, locations and drawers.')));
+  box.append(table([
+    { label: 'Shop', main: true, cell: (x) => h('span', null, h('span', { class: 'strong' }, x.name || 'Unnamed shop'), num(x.openDrawers) ? tag(plural(x.openDrawers, 'drawer') + ' open', 'new') : null, h('span', { class: 'sub' }, x.owner + ' · since ' + fmtDate(x.createdAt))) },
+    { label: 'Seats', num: true, cell: (x) => SH.seats === x.id
+      ? (() => { const inp = h('input', { type: 'number', min: 1, max: 100, value: String(x.seats), 'aria-label': 'Seats for ' + (x.name || 'this shop') }); inp.style.width = '80px';
+          return h('span', { class: 'acts', onclick: (ev) => ev.stopPropagation() }, inp, h('button', { type: 'button', class: 'btn small primary', onclick: (ev) => saveSeats(x, inp, ev.currentTarget) }, 'Save'), h('button', { type: 'button', class: 'btn small quiet', onclick: () => { SH.seats = null; renderShops(); } }, 'Cancel')); })()
+      : h('span', null, fmtInt(num(x.members) + num(x.invites)) + ' of ' + fmtInt(x.seats), ' ', h('button', { type: 'button', class: 'btn small quiet', onclick: (ev) => { ev.stopPropagation(); SH.seats = x.id; renderShops(); } }, 'Change')) },
+    { label: 'Team', num: true, cell: (x) => fmtInt(x.members) },
+    { label: 'Locations', num: true, cell: (x) => fmtInt(x.locations) },
+    { label: 'Sales, 30 days', num: true, cell: (x) => fmtInt(x.sales30) },
+    { label: 'Rung up, 30 days', num: true, cell: (x) => fmtDollars(x.total30) },
+    { label: 'All time', num: true, cell: (x) => fmtDollars(x.totalAll) },
+    { label: 'Last sale', cell: (x) => (x.lastSaleAt ? age(x.lastSaleAt) + ' ago' : 'None yet') },
+  ], list, { caption: 'Shops', rowClass: (x) => 'click' + (SH.pick === x.id ? ' sel' : ''), onRow: (tr, x) => tr.addEventListener('click', () => { if (SH.seats !== x.id) pickShop(x.id); }) }));
+  if (SH.pick) box.append(shopDetail());
+}
+function shopDetail() {
+  const st = SH.one, d = st.data;
+  if (st.error) return errorBox(st.error, () => loadShop(SH.pick));
+  if (!d) return loadingBox('Loading the shop');
+  const days = Array.isArray(d.days) ? d.days : [];
+  const methods = Array.isArray(d.methods) ? d.methods : [];
+  const fee = d.fee || {};
+  const wrap = h('div');
+  wrap.append(h('div', { class: 'head' }, h('div', null, h('h1', null, d.name || 'Unnamed shop'), h('p', { class: 'sub' }, 'Owner ' + d.owner + ' · ' + plural(d.seats, 'seat') + ' · card fee ' + ({ shop: 'paid by the shop', customer: 'paid by customers', over: 'paid by customers from ' + fmtDollars(fee.at) }[fee.mode] || 'not set') + (fee.pct != null ? ' (' + fee.pct + '% + ' + fmtDollars(fee.fixed) + ')' : '')))));
+  if (days.length) wrap.append(h('section', { class: 'panel' }, h('h2', null, 'Rung up, last 30 days'),
+    lineChart({ label: 'Rung up', days: days.map((x) => x.day), series: [{ name: 'Rung up', cls: 'now', values: days.map((x) => num(x.total)), days: days.map((x) => x.day) }], fmt: fmtDollars, axis: (v) => '$' + fmtInt(Math.round(v)), height: 200 })));
+  wrap.append(h('div', { class: 'two' },
+    h('section', { class: 'panel' }, h('h2', null, 'Team'), (d.staff || []).length ? h('dl', { class: 'kv' }, d.staff.map((m) => [h('dt', null, m.label, h('span', { class: 'sub' }, (own(POS_ROLE, m.role) || m.role) + (m.location ? ' · ' + m.location : '') + ' · joined ' + fmtDate(m.addedAt))), h('dd', null, plural(m.sales30, 'sale') + ' in 30 days')])) : h('p', { class: 'muted' }, 'Nobody.')),
+    h('section', { class: 'panel' }, h('h2', null, 'Payments, 30 days'), methods.length ? kv(methods.map((m) => [own(POS_METHOD, m.method) || m.method, fmtDollars(m.amount)])) : h('p', { class: 'muted' }, 'No sales in 30 days.'), num(d.voids30) ? h('p', { class: 'hint' }, plural(d.voids30, 'sale') + ' voided in 30 days.') : null)));
+  wrap.append(h('div', { class: 'head' }, h('h2', null, 'Locations')), table([
+    { label: 'Location', main: true, cell: (l) => h('span', null, h('span', { class: 'strong' }, l.name), l.archived ? tag('Closed', 'bad') : null, l.address ? h('span', { class: 'sub' }, l.address) : null) },
+    { label: 'Tax rate', num: true, cell: (l) => (l.taxRate == null ? 'Shop’s' : l.taxRate + '%') },
+    { label: 'Sales, 30 days', num: true, cell: (l) => fmtInt(l.sales30) },
+    { label: 'Rung up, 30 days', num: true, cell: (l) => fmtDollars(l.total30) },
+  ], d.locations || [], { caption: 'Locations' }));
+  const drawers = Array.isArray(d.drawers) ? d.drawers : [];
+  wrap.append(h('div', { class: 'head' }, h('h2', null, 'Latest cash drawers')));
+  wrap.append(drawers.length ? table([
+    { label: 'Drawer', main: true, cell: (x) => h('span', null, h('span', { class: 'strong' }, fmtDateTime(x.openedAt)), x.closedAt ? null : tag('Open', 'new'), h('span', { class: 'sub' }, [x.location, x.openedBy ? 'opened by ' + x.openedBy : ''].filter(Boolean).join(' · '))) },
+    { label: 'Float', num: true, cell: (x) => fmtDollars(x.float) },
+    { label: 'Should hold', num: true, cell: (x) => (x.expected == null ? '' : fmtDollars(x.expected)) },
+    { label: 'Counted', num: true, cell: (x) => (x.counted == null ? '' : fmtDollars(x.counted)) },
+    { label: 'Over/short', num: true, cell: (x) => (x.overShort == null ? '' : num(x.overShort) === 0 ? 'Balanced' : (num(x.overShort) > 0 ? '+' : '−') + fmtDollars(Math.abs(num(x.overShort)))) },
+  ], drawers, { caption: 'Cash drawers' }) : emptyBox('No drawers opened yet.'));
+  return wrap;
+}
+
 /* ---- Tabs ---- */
-const LOADERS = { overview: loadOverview, insights: loadInsights, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket, packs: loadPacks, vault: loadVault };
+const LOADERS = { overview: loadOverview, insights: loadInsights, money: loadMoney, taxes: loadTax, sellers: () => { if (!A.loaded) loadAccounts(); return loadSellers(); }, market: loadMarket, packs: loadPacks, vault: loadVault, shops: loadShops };
 function selectTab(name, focus) {
   if (!TABS.includes(name)) name = 'overview';
   S.tab = name;
@@ -5392,6 +5496,25 @@ function makeDemo() {
     }
     return { ok: true, order: o.code, status: o.status, refunded_cents: o.refunded_cents };
   };
+
+  // Store mode shops for the Shops tab.
+  const posShops = [
+    { id: 'pos-1', name: 'Hideout Cards', owner: '@mintcondition', seats: 5, members: 3, invites: 1, locations: 2, sales30: 412, total30: 18432.55, salesAll: 3120, totalAll: 141230.4, lastSaleAt: at(0, 2), openDrawers: 1, createdAt: at(80) },
+    { id: 'pos-2', name: 'Pallet Town Games', owner: 'jo…@example.com', seats: 2, members: 1, invites: 0, locations: 1, sales30: 38, total30: 1290.1, salesAll: 61, totalAll: 2204.75, lastSaleAt: at(3, 5), openDrawers: 0, createdAt: at(21) },
+    { id: 'pos-3', name: '', owner: '@slabking', seats: 2, members: 1, invites: 0, locations: 1, sales30: 0, total30: 0, salesAll: 0, totalAll: 0, lastSaleAt: null, openDrawers: 0, createdAt: at(2) },
+  ];
+  api.vault_admin_pos_shops = () => posShops;
+  api.vault_admin_pos_seats = ({ p_shop, p_seats }) => { const x = posShops.find((y) => y.id === p_shop); if (!x) throw new AppError('No such shop'); x.seats = Math.max(1, Math.min(100, p_seats)); return { ok: true }; };
+  api.vault_admin_pos_shop = ({ p_shop }) => {
+    const x = posShops.find((y) => y.id === p_shop);
+    if (!x) throw new AppError('No such shop');
+    const days = Array.from({ length: 30 }, (_, i) => { const day = dayOf(at(29 - i)); const t = x.sales30 ? r2((x.total30 / 30) * (0.4 + ((i * 7919) % 13) / 10)) : 0; return { day, sales: t ? Math.round(t / 45) : 0, total: t }; });
+    const drawers = x.id !== 'pos-1' ? [] : Array.from({ length: 6 }, (_, i) => ({ id: 'd' + i, location: 'Main', openedAt: at(i, 10), openedBy: '@kayla', float: 150, expected: i ? r2(900 + i * 37.5) : r2(612.4), counted: i ? r2(900 + i * 37.5 + (i === 3 ? -5 : 0)) : null, closedAt: i ? at(i, 1) : null, overShort: i ? (i === 3 ? -5 : 0) : null }));
+    return { id: x.id, name: x.name, owner: x.owner, seats: x.seats, createdAt: x.createdAt, fee: { mode: 'over', at: 50, pct: 2.9, fixed: 0.3 },
+      staff: x.id === 'pos-1' ? [{ label: '@mintcondition', role: 'owner', location: 'Main', addedAt: at(80), sales30: 190 }, { label: '@kayla', role: 'manager', location: 'Main', addedAt: at(40), sales30: 160 }, { label: '@dev_on_weekends', role: 'clerk', location: 'Show booth', addedAt: at(12), sales30: 62 }] : [{ label: x.owner, role: 'owner', location: 'Main', addedAt: x.createdAt, sales30: x.sales30 }],
+      locations: x.id === 'pos-1' ? [{ name: 'Main', address: '18245 Imperial Hwy', taxRate: null, archived: false, sales30: 350, total30: 15800.2 }, { name: 'Show booth', address: 'OC Fair', taxRate: 7.75, archived: false, sales30: 62, total30: 2632.35 }] : [{ name: 'Main', address: null, taxRate: null, archived: false, sales30: x.sales30, total30: x.total30 }],
+      days, methods: x.sales30 ? [{ method: 'card', amount: r2(x.total30 * 0.48) }, { method: 'cash', amount: r2(x.total30 * 0.4) }, { method: 'venmo', amount: r2(x.total30 * 0.12) }] : [], voids30: x.sales30 ? 4 : 0, drawers };
+  };
   // The order search and the Needs you counts, across the three kinds of order above.
   const findRow = (kind, o) => ({ kind, code: o.code, status: o.status, at: o.paid_at || o.at, order: o });
   api.vault_admin_find_order = ({ p_q }) => {
@@ -5527,6 +5650,9 @@ function init() {
 
   /* Vault store */
   $('vault-refresh').addEventListener('click', () => loadVault());
+
+  /* Shops */
+  $('shops-refresh').addEventListener('click', () => { loadShops(); if (SH.pick) loadShop(SH.pick); });
 
   /* The sticky panels sit under the header, however tall it is */
   const top = $('top');

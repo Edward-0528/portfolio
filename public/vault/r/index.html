@@ -45,7 +45,9 @@ hr { border: 0; border-top: 1.5px dashed #C6CAD1; margin: 18px 0; }
 .code { text-align: center; color: #7A828E; font-size: 12px; letter-spacing: .08em; margin: 14px 0 0; }
 .after { margin-top: 32px; text-align: center; color: #9AA3B2; font-size: 13px; }
 .after button { font: 600 15px Inter, sans-serif; color: #0E1014; background: #4FE3C1; border: 0; border-radius: 12px; height: 46px; padding: 0 22px; cursor: pointer; margin-bottom: 18px; }
-.after button:focus-visible { outline: 3px solid #F2F4F7; outline-offset: 2px; }
+.claim { display: block; width: max-content; margin: 0 auto 12px; font: 600 15px Inter, sans-serif; color: #0E1014; background: #4FE3C1; border-radius: 12px; line-height: 46px; padding: 0 22px; text-decoration: none; }
+.claim + button { background: transparent; color: #F2F4F7; border: 1px solid #3B424D; }
+.claim:focus-visible, .after button:focus-visible { outline: 3px solid #F2F4F7; outline-offset: 2px; }
 .msg { text-align: center; padding: 60px 8px; }
 .msg h1 { font: 700 26px/1.15 "Space Grotesk", sans-serif; margin: 0 0 8px; }
 .msg p { color: #9AA3B2; margin: 0; }
@@ -71,6 +73,7 @@ hr { border: 0; border-top: 1.5px dashed #C6CAD1; margin: 18px 0; }
     <p id="code" class="code"></p>
   </article>
   <div id="after" class="after" hidden>
+    <a id="claim" class="claim" hidden>Add these cards to my Vault</a>
     <button type="button" id="print">Save or print</button>
     <div>Receipt made with Vault: TCG Scanner. Prices include estimated tax as the shop set it.</div>
   </div>
@@ -93,7 +96,7 @@ const el = (tag, cls, text) => {
 };
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const money = (n) => usd.format(Number(n) || 0);
-const METHOD = { cash: 'Cash', card: 'Card', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
+const METHOD = { cash: 'Cash', card: 'Card', tap: 'Card (tap)', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', credit: 'Store credit', other: 'Other' };
 
 function message(title, sub) {
   $('msgTitle').textContent = title;
@@ -147,6 +150,11 @@ function draw(r) {
     $('footHr').hidden = false;
   }
   $('code').textContent = 'Receipt ' + r.code;
+  // Cards Vault knows (a game and an id) can go into the buyer's own collection, in the app.
+  if (!r.voided && (r.lines || []).some((l) => l.game && l.id)) {
+    $('claim').href = 'vault://receipt/' + encodeURIComponent(r.code);
+    $('claim').hidden = false;
+  }
   $('msg').hidden = true;
   $('slip').hidden = false;
   $('after').hidden = false;
