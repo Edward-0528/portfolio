@@ -131,6 +131,10 @@ function draw(r) {
   }
 
   const sums = $('sums');
+  // Cash price: the lines show card prices; what a cash, Zelle, Venmo or Cash App payment saved comes off the subtotal.
+  const listed = (r.lines || []).reduce((n, l) => n + (l.price == null ? 0 : Number(l.price) * (Number(l.qty) || 1)), 0);
+  const cashOff = Math.round((listed - Number(r.subtotal)) * 100) / 100;
+  if ((r.payments || []).some((p) => Number(p.off) > 0) && cashOff > 0) sums.append(sumRow('Cash price discount', '−' + money(cashOff)));
   sums.append(sumRow((r.count || 0) + ' ' + (r.count === 1 ? 'item' : 'items') + ' · Subtotal', money(r.subtotal)));
   if (Number(r.tax)) sums.append(sumRow('Tax (' + Number(r.rate) + '%)', money(r.tax)));
   if (Number(r.cardFee)) sums.append(sumRow('Card fee', money(r.cardFee)));
