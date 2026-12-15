@@ -58,6 +58,8 @@ input, select { width: 100%; min-height: 40px; padding: 8px 10px; border-radius:
 input::placeholder { color: var(--faint); }
 .field { min-width: 0; margin-bottom: 12px; }
 .form-msg { color: var(--down); font-size: 13px; margin: 0 0 12px; }
+.mfa-qr { display: block; margin: 0 auto 12px; background: #fff; border-radius: 8px; padding: 8px; }
+.mfa-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; margin: 4px 0 14px; }
 @media (pointer: coarse), (max-width: 720px) {
   .btn, .btn.small { min-height: 44px; }
   input, select { min-height: 44px; font-size: 16px; }
@@ -201,6 +203,31 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
   </form>
 </section>
 
+<section id="view-mfa" class="auth" hidden>
+  <form id="mfa-form" class="auth-card" novalidate>
+    <div class="brand">
+      <span class="mark" aria-hidden="true">V</span>
+      <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">For shops</span></span>
+    </div>
+    <h1 id="mfa-title">Enter your sign-in code</h1>
+    <p id="mfa-msg" class="form-msg" role="alert" hidden></p>
+    <div id="mfa-setup" hidden>
+      <p class="muted">With two-step sign-in, this page asks for a code from an authenticator app (like Google Authenticator or 1Password) as well as your password. Scan this with the app:</p>
+      <img id="mfa-qr" class="mfa-qr" alt="QR code for your authenticator app" width="180" height="180" hidden>
+      <p class="hint">Can’t scan? Type this key into the app instead:</p>
+      <p id="mfa-secret" class="mfa-secret"></p>
+    </div>
+    <p id="mfa-ready" class="muted" hidden>Open your authenticator app and enter the 6-digit code for Vault.</p>
+    <div class="field">
+      <label for="mfa-code">6-digit code</label>
+      <input id="mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    </div>
+    <button type="submit" class="btn primary" id="mfa-btn">Continue</button>
+    <button type="button" class="btn" id="mfa-cancel">Sign out</button>
+    <p id="mfa-note" class="hint" hidden>Two-step sign-in is for this web page. The app on your phone keeps signing in as it does now.</p>
+  </form>
+</section>
+
 <section id="view-denied" class="auth" hidden>
   <div class="auth-card">
     <div class="brand">
@@ -221,6 +248,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
         <span class="mark" aria-hidden="true">V</span>
         <span class="brand-text"><span class="brand-name" id="shop-name">Your shop</span><span class="brand-sub" id="who"></span></span>
       </div>
+      <button type="button" class="btn small" id="mfa-on" hidden>Turn on two-step sign-in</button>
       <button type="button" class="btn small" id="signout">Sign out</button>
     </header>
     <nav class="tabs" role="tablist" aria-label="Shop sections">
@@ -505,14 +533,145 @@ async function rpc(fn, args) {
   if (r.ok) return r.data;
   const message = r.data && typeof r.data.message === 'string' ? r.data.message : '';
   if (r.status === 401) { endSession('Your session ended. Sign in again.'); throw new AppError('Signed out', { handled: true }); }
+  if (/two-step sign-in needed/i.test(message)) { showMfa('code'); throw new AppError('Enter your sign-in code', { handled: true }); }
   throw new AppError(message || 'That did not work (error ' + r.status + '). Try again.');
 }
-function show(view) { for (const v of ['signin', 'denied', 'app']) $('view-' + v).hidden = v !== view; }
+function show(view) { for (const v of ['signin', 'mfa', 'denied', 'app']) $('view-' + v).hidden = v !== view; }
+
+/* ---- Two-step sign-in (opt-in). Once the account has a verified authenticator, this page asks for its code after the
+   password. The server asks for it too before listing or voiding sales (vault_tcg.pos_mfa_check). ---- */
+/* Which step a token passed: 'aal2' after the code. Only to pick a screen; the server checks it for real. */
+function tokenAal(token) {
+  try {
+    const part = String(token).split('.')[1] || '';
+    const claims = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(part.length / 4) * 4, '=')));
+    return typeof claims.aal === 'string' ? claims.aal : '';
+  } catch (_) { return ''; }
+}
+let mfaOn = null;         // true: the account has a verified authenticator; false: it has none; null: not known yet
+let mfaFactor = null;     // the authenticator factor this browser is answering for
+let mfaMode = 'code';     // 'code' after the password, or 'setup' when turning it on
+let mfaLoading = false;
+async function accountFactors() {
+  let u = await request('GET', '/auth/v1/user', null, session.access_token);
+  if (u.status === 401) { await mustRefresh(); u = await request('GET', '/auth/v1/user', null, session.access_token); }
+  if (!u.ok) throw new AppError(authMessage(u, 'Can’t check your account. Try again.'));
+  return u.data && Array.isArray(u.data.factors) ? u.data.factors.filter((f) => f && f.factor_type === 'totp') : [];
+}
+/* After the password (or with a saved session): ask for the code when the account has an authenticator. */
+async function afterSignIn() {
+  if (!session) return;
+  if (tokenAal(session.access_token) === 'aal2') { mfaOn = true; startApp(); return; }
+  mfaMode = 'code';
+  mfaFactor = null;
+  $('mfa-cancel').textContent = 'Sign out';
+  show('mfa');
+  $('mfa-title').textContent = 'Checking your account';
+  for (const id of ['mfa-setup', 'mfa-ready', 'mfa-qr', 'mfa-note']) $(id).hidden = true;
+  formMsg('mfa-msg', '');
+  try {
+    const ready = (await accountFactors()).find((f) => f.status === 'verified');
+    mfaOn = !!ready;
+    if (ready) { $('view-mfa').hidden = true; showMfa('code'); } else startApp();
+  } catch (e) {
+    if (e && e.handled) return;
+    mfaFactor = null;
+    $('mfa-title').textContent = 'Enter your sign-in code';
+    formMsg('mfa-msg', ((e && e.message) || 'Can’t check your account.') + ' Press Continue to try again.');
+  }
+}
+async function showMfa(mode) {
+  if (!$('view-mfa').hidden || mfaLoading || !session) return;
+  if ($('confirm').open) $('confirm').close();
+  mfaMode = mode;
+  mfaFactor = null;
+  formMsg('mfa-msg', '');
+  $('mfa-code').value = '';
+  for (const id of ['mfa-setup', 'mfa-ready', 'mfa-qr', 'mfa-note']) $(id).hidden = true;
+  $('mfa-secret').textContent = '';
+  $('mfa-cancel').textContent = mode === 'setup' ? 'Not now' : 'Sign out';
+  show('mfa');
+  mfaLoading = true;
+  try {
+    const factors = await accountFactors();
+    const ready = factors.find((f) => f.status === 'verified');
+    if (ready) {
+      mfaOn = true;
+      mfaFactor = ready.id;
+      $('mfa-title').textContent = 'Enter your sign-in code';
+      $('mfa-ready').hidden = false;
+    } else if (mode === 'setup') {
+      // A setup that was started and never finished is cleared first.
+      for (const f of factors) if (f.status !== 'verified') await request('DELETE', '/auth/v1/factors/' + encodeURIComponent(f.id), null, session.access_token);
+      const r = await post('/auth/v1/factors', { factor_type: 'totp', friendly_name: 'Vault shop ' + ymd(new Date()), issuer: 'Vault shop' }, session.access_token);
+      if (!r.ok || !r.data || !r.data.id || !r.data.totp) throw new AppError(authMessage(r, 'Two-step sign-in couldn’t be set up. Try again.'));
+      mfaFactor = r.data.id;
+      $('mfa-title').textContent = 'Turn on two-step sign-in';
+      const qr = String(r.data.totp.qr_code || '');
+      // The server sends the QR as raw SVG; older versions sent a data link. An <img> never runs scripts inside SVG.
+      let qrSrc = '';
+      if (qr.startsWith('data:image/svg+xml')) qrSrc = qr;
+      else if (/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(qr)) qrSrc = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.trim());
+      if (qrSrc) { $('mfa-qr').src = qrSrc; $('mfa-qr').hidden = false; }
+      $('mfa-secret').textContent = String(r.data.totp.secret || '');
+      $('mfa-setup').hidden = false;
+      $('mfa-note').hidden = false;
+    } else {
+      // Asked for a code, but the account has no authenticator: nothing to enter.
+      mfaOn = false;
+      startApp();
+      return;
+    }
+    $('mfa-code').focus();
+  } catch (e) {
+    if (!(e && e.handled)) formMsg('mfa-msg', (e && e.message) || 'Something went wrong. Try again.');
+  } finally {
+    mfaLoading = false;
+  }
+}
+async function submitMfa(ev) {
+  ev.preventDefault();
+  if (!session) return formMsg('mfa-msg', 'Sign out and sign in again.');
+  if (!mfaFactor) { $('view-mfa').hidden = true; return mfaMode === 'setup' ? showMfa('setup') : afterSignIn(); }
+  const code = $('mfa-code').value.replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(code)) return formMsg('mfa-msg', 'Enter the 6-digit code from your authenticator app.');
+  formMsg('mfa-msg', '');
+  const btn = $('mfa-btn');
+  await during(btn, async () => {
+    btn.textContent = 'Checking';
+    try {
+      const id = encodeURIComponent(mfaFactor);
+      const c = await post('/auth/v1/factors/' + id + '/challenge', {}, session.access_token);
+      if (!c.ok || !c.data || !c.data.id) throw new AppError(authMessage(c, 'That didn’t work. Try again.'));
+      const r = await post('/auth/v1/factors/' + id + '/verify', { challenge_id: c.data.id, code }, session.access_token);
+      if (!r.ok || !r.data || !r.data.access_token || !r.data.refresh_token) {
+        const d = r.data || {};
+        if (d.error_code === 'mfa_verification_failed' || /invalid totp/i.test(String(d.msg || d.message || ''))) {
+          throw new AppError('That code didn’t work. Use the newest one, and check the time on your phone is set automatically.');
+        }
+        throw new AppError(authMessage(r, 'That didn’t work. Try again.'));
+      }
+      $('mfa-code').value = '';
+      setSession(r.data);
+      const turnedOn = mfaMode === 'setup';
+      mfaOn = true;
+      $('mfa-on').hidden = true;
+      if (turnedOn && POS) { show('app'); toast('Two-step sign-in is on. This page will ask for a code each time you sign in.'); }
+      else startApp();
+    } catch (e) {
+      if (!(e && e.handled)) formMsg('mfa-msg', (e && e.message) || 'That didn’t work. Try again.');
+    }
+    btn.textContent = 'Continue';
+  });
+}
 function endSession(message) {
   clearTimeout(refreshTimer);
   session = null;
   store.clear();
   POS = null;
+  mfaOn = null;
+  mfaFactor = null;
+  $('mfa-on').hidden = true;
   for (const st of [R.st, SL.st, DR.st]) { st.seq++; st.data = null; st.error = null; st.loading = false; }
   if ($('confirm').open) $('confirm').close();
   $('signin-password').value = '';
@@ -837,6 +996,7 @@ async function startApp() {
   }
   $('shop-name').textContent = POS.shop.name || 'Your shop';
   $('who').textContent = (DEMO ? 'Demo account' : (session && session.email) || 'Signed in') + ' · ' + (POS.role === 'owner' ? 'Owner' : 'Manager');
+  $('mfa-on').hidden = DEMO || mfaOn !== false;
   fillLocations();
   const wanted = location.hash.replace('#', '');
   selectTab(TABS.includes(wanted) ? wanted : 'reports');
@@ -952,7 +1112,7 @@ function init() {
         if (!r.ok || !r.data || !r.data.access_token || !r.data.refresh_token) throw new AppError(authMessage(r, 'Sign-in did not work. Try again.'));
         $('signin-password').value = '';
         setSession(r.data, email);
-        startApp();
+        afterSignIn();
       } catch (e) {
         formMsg('signin-msg', (e && e.message) || 'Sign-in did not work. Try again.');
       }
@@ -961,6 +1121,11 @@ function init() {
   });
   $('signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
   $('denied-signout').addEventListener('click', (ev) => signOut(ev.currentTarget));
+  $('mfa-form').addEventListener('submit', submitMfa);
+  $('mfa-cancel').addEventListener('click', (ev) => {
+    if (mfaMode === 'setup' && POS) { formMsg('mfa-msg', ''); show('app'); } else signOut(ev.currentTarget);
+  });
+  $('mfa-on').addEventListener('click', () => showMfa('setup'));
 
   for (const t of TABS) $('tab-' + t).addEventListener('click', () => selectTab(t));
   document.querySelector('.tabs').addEventListener('keydown', (ev) => {
@@ -1004,7 +1169,13 @@ function init() {
     if (DEMO || ev.key !== STORE_KEY) return;
     const saved = store.get();
     if (!saved && session) endSession('You signed out in another tab.');
-    else if (saved) { const was = !!session; session = saved; scheduleRefresh(); if (!was && !$('view-signin').hidden) startApp(); }
+    else if (saved) {
+      const was = !!session;
+      session = saved;
+      scheduleRefresh();
+      if (!was && !$('view-signin').hidden) afterSignIn();
+      else if (!$('view-mfa').hidden && mfaMode === 'code' && tokenAal(saved.access_token) === 'aal2') startApp();   // the code was entered in another tab
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (!DEMO && !document.hidden && session && session.expires_at - Date.now() < 120000) scheduleRefresh();
@@ -1012,7 +1183,7 @@ function init() {
 
   if (DEMO) { $('demo-banner').hidden = false; demoCall = makeDemo(); startApp(); return; }
   session = store.get();
-  if (session) { scheduleRefresh(); startApp(); } else show('signin');
+  if (session) { scheduleRefresh(); afterSignIn(); } else show('signin');
 }
 
 init();

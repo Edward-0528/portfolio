@@ -27,6 +27,23 @@
     X-Robots-Tag = "noindex, nofollow"
     Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; font-src 'self'; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
+# Shop dashboard (/vault/shop/) and seller dashboard (/vault/seller/): same rules as the admin page. Each CSP matches
+# the page's own meta CSP and adds frame-ancestors, which a meta tag can't set. The shop page loads the font from
+# /vault/admin/, hence font-src 'self'; the seller page loads no font.
+[[headers]]
+  for = "/vault/shop/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; font-src 'self'; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+[[headers]]
+  for = "/vault/seller/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"
+    Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
 # Image names aren't content-hashed, so cache for a day rather than forever: a replaced
 # screenshot shows up for returning visitors without renaming the file.
 [[headers]]
