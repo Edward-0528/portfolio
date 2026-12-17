@@ -4493,7 +4493,7 @@ function shopDetail() {
   const methods = Array.isArray(d.methods) ? d.methods : [];
   const fee = d.fee || {};
   const wrap = h('div');
-  wrap.append(h('div', { class: 'head' }, h('div', null, h('h1', null, d.name || 'Unnamed shop'), h('p', { class: 'sub' }, 'Owner ' + d.owner + ' · ' + plural(d.seats, 'register') + ' · card fee ' + ({ shop: 'paid by the shop', customer: 'paid by customers', over: 'paid by customers from ' + fmtDollars(fee.at) }[fee.mode] || 'not set') + (fee.pct != null ? ' (' + fee.pct + '% + ' + fmtDollars(fee.fixed) + ')' : '')))));
+  wrap.append(h('div', { class: 'head' }, h('div', null, h('h1', null, d.name || 'Unnamed shop'), h('p', { class: 'sub' }, 'Owner ' + d.owner + ' · ' + plural(d.seats, 'register') + ' · card fee ' + ({ shop: 'paid by the shop', customer: 'paid by customers', over: 'paid by customers from ' + fmtDollars(fee.at), under: 'paid by customers under ' + fmtDollars(fee.at) + ', the shop above', cash: 'cash price, ' + (fee.cash ?? 3) + '% off without a card' }[fee.mode] || 'not set') + (fee.pct != null ? ' (' + fee.pct + '% + ' + fmtDollars(fee.fixed) + ')' : '')))));
   const du = d.dues || null, t30 = d.taps30 || {};
   if (du) wrap.append(h('div', { class: 'two' },
     h('section', { class: 'panel' }, h('h2', null, 'Registers and dues' + (du.live === false ? ' (test mode)' : '')), kv([
