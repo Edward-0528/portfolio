@@ -604,7 +604,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
 
     <section id="panel-shops" class="tabpanel" role="tabpanel" aria-labelledby="tab-shops" hidden>
       <div class="bar">
-        <p class="hint lead grow">Card shops using Store mode: their seats, team, locations and what they ring up. Sales are recorded only: no money moves through Vault at the counter.</p>
+        <p class="hint lead grow">Card shops using Store mode: their registers, team, locations and what they ring up. Cash and other payments are only recorded. For now Vault collects tap to pay on the Core+ Stripe account and pays each shop by hand (Vault owes); later each shop gets its own Stripe account. Either way Vault gets 10¢ a payment plus any register dues (2 registers included, $3 a month for each extra, taken from card sales, at most 10% of each).</p>
         <div class="end"><button type="button" class="btn" id="shops-refresh">Refresh</button></div>
       </div>
       <div id="shops-body"></div>
@@ -1229,7 +1229,7 @@ const S = {
   // { kind: 'settings' } or { kind: 'add' }. q: the card list's filter.
   vault: { st: slot(), show: 'open', form: null, q: '' },
   // pick: the shop opened below the list; seats: the shop whose seats are being changed.
-  shops: { st: slot(), pick: null, one: slot(), seats: null },
+  shops: { st: slot(), pick: null, one: slot(), seats: null, pay: slot() },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -4368,8 +4368,60 @@ function renderVisitor(box) {
 /* ---- Shops (Store mode: vault_admin_pos_shops, vault_admin_pos_shop, vault_admin_pos_seats) ---- */
 const SH = S.shops;
 const POS_ROLE = { owner: 'Owner', manager: 'Manager', clerk: 'Clerk' };
-const POS_METHOD = { cash: 'Cash', card: 'Card', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
-const loadShops = () => load(SH.st, () => rpc('vault_admin_pos_shops', {}), renderShops);
+const POS_METHOD = { cash: 'Cash', card: 'Card', tap: 'Tap to pay', credit: 'Store credit', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
+const loadShops = () => { loadPayouts(); return load(SH.st, () => rpc('vault_admin_pos_shops', {}), renderShops); };
+/** While Vault collects shops' card payments (shop_settings pos_collect "vault"): what Vault owes each shop (cents). */
+const loadPayouts = () => load(SH.pay, () => rpc('vault_admin_pos_payouts', {}), renderShops);
+const payoutOf = (id) => { const p = SH.pay.data; return p && Array.isArray(p.shops) ? (p.shops.find((x) => x.id === id) || {}).payout || null : null; };
+const PAY_METHOD = { bank: 'Bank transfer', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', paypal: 'PayPal', check: 'Check', cash: 'Cash', other: 'Other' };
+async function recordPayout(shop, form, btn) {
+  const cents = Math.round(parseFloat(form.amount.value) * 100);
+  if (!(cents > 0)) { toast('Enter the amount you paid.', true); return; }
+  const ok = await confirmBox({ title: 'Record a ' + fmtCents(cents) + ' payout?', body: 'Write down that Vault paid ' + (shop.name || 'this shop') + ' ' + fmtCents(cents) + ' by ' + PAY_METHOD[form.method.value] + '. This only records it: send the money yourself.', ok: 'Record payout' });
+  if (!ok) return;
+  await during(btn, async () => {
+    try {
+      await rpc('vault_admin_pos_payout_add', { p_shop: shop.id, p_cents: cents, p_method: form.method.value, p_reference: form.reference.value || null, p_note: form.note.value || null });
+      toast('Payout recorded.');
+      loadPayouts();
+    } catch (e) { if (!(e && e.handled)) toast(e.message || 'That didn’t work.', true); }
+  });
+}
+async function removePayout(x, btn) {
+  const ok = await confirmBox({ title: 'Remove this payout?', body: fmtCents(x.cents) + ' on ' + fmtDate(x.paidAt) + ' comes off the record, so the shop is owed that much again.', ok: 'Remove', danger: true });
+  if (!ok) return;
+  await during(btn, async () => {
+    try { await rpc('vault_admin_pos_payout_remove', { p_id: x.id }); toast('Payout removed.'); loadPayouts(); }
+    catch (e) { if (!(e && e.handled)) toast(e.message || 'That didn’t work.', true); }
+  });
+}
+function payoutPanel(shop) {
+  const p = payoutOf(shop.id);
+  if (SH.pay.error) return errorBox(SH.pay.error, loadPayouts);
+  if (!p) return null;
+  if (!num(p.taps) && !(p.payouts || []).length && !p.collects) return null;
+  const f = { amount: h('input', { type: 'number', min: 0.01, step: 0.01, placeholder: '0.00', 'aria-label': 'Amount paid', value: num(p.owedCents) > 0 ? (num(p.owedCents) / 100).toFixed(2) : '' }),
+    method: h('select', { 'aria-label': 'How it was paid' }, Object.keys(PAY_METHOD).map((k) => h('option', { value: k }, PAY_METHOD[k]))),
+    reference: h('input', { type: 'text', maxlength: 120, placeholder: 'Reference (optional)', 'aria-label': 'Reference' }),
+    note: h('input', { type: 'text', maxlength: 500, placeholder: 'Note (optional)', 'aria-label': 'Note' }) };
+  f.amount.style.width = '110px';
+  const list = Array.isArray(p.payouts) ? p.payouts : [];
+  return h('section', { class: 'panel' }, h('h2', null, 'Card payments Vault collected' + (p.live === false ? ' (test mode)' : '')),
+    h('p', { class: 'hint' }, 'Taps on this shop’s registers go to the Core+ Stripe account. Pay the shop what it’s owed (bank, Zelle…), then record it here. Owed = card payments less refunds, Stripe’s card fee and Vault’s fee; open disputes are held, a lost one costs the shop the card fee and Stripe’s $15.'),
+    kv([
+      ['Owed now', h('span', { class: 'strong' }, fmtCents(p.owedCents)) ],
+      ['Card payments', plural(p.taps, 'payment') + ' · ' + fmtCents(p.receivedCents) + ' after refunds'],
+      ['Fees kept', fmtCents(p.feesCents) + ' (Stripe’s card fees and Vault’s)'],
+      ['Held in disputes', fmtCents(p.heldCents)],
+      ['Paid so far', fmtCents(p.paidCents) + (p.lastPaidAt ? ' · last ' + fmtDate(p.lastPaidAt) : '')],
+    ]),
+    h('div', { class: 'acts' }, f.amount, f.method, f.reference, f.note, h('button', { type: 'button', class: 'btn small primary', onclick: (ev) => recordPayout(shop, f, ev.currentTarget) }, 'Record payout')),
+    list.length ? table([
+      { label: 'Paid', main: true, cell: (x) => h('span', null, h('span', { class: 'strong' }, fmtCents(x.cents)), h('span', { class: 'sub' }, fmtDate(x.paidAt) + ' · ' + (PAY_METHOD[x.method] || x.method) + (x.reference ? ' · ' + x.reference : ''))) },
+      { label: 'Note', cell: (x) => x.note || '' },
+      { label: '', cell: (x) => h('button', { type: 'button', class: 'btn small quiet', onclick: (ev) => removePayout(x, ev.currentTarget) }, 'Remove') },
+    ], list, { caption: 'Payouts to ' + (shop.name || 'this shop') }) : h('p', { class: 'muted' }, 'No payouts yet.'));
+}
 function loadShop(id) {
   if (SH.one.data && SH.one.data.id !== id) SH.one.data = null;
   return load(SH.one, () => rpc('vault_admin_pos_shop', { p_shop: id }), renderShops);
@@ -4395,6 +4447,8 @@ async function saveSeats(sh, input, btn) {
     } catch (e) { if (!(e && e.handled)) toast(e.message || 'That didn’t work.', true); }
   });
 }
+/** A total over the shops' `dues` (vault_tcg.pos_dues_json: cents, in the current Stripe mode). */
+const sumDues = (list, k) => list.reduce((n, x) => n + num(x.dues && x.dues[k]), 0);
 function renderShops() {
   const st = SH.st, d = st.data, box = clear($('shops-body'));
   busy('shops', st.loading || SH.one.loading);
@@ -4405,18 +4459,25 @@ function renderShops() {
   const active = list.filter((x) => num(x.sales30) > 0);
   box.append(h('div', { class: 'tiles' },
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Shops'), h('span', { class: 'tile-value' }, fmtInt(list.length)), h('span', { class: 'tile-sub' }, fmtInt(active.length) + ' sold something in 30 days')),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Seats'), h('span', { class: 'tile-value' }, fmtInt(list.reduce((n, x) => n + num(x.seats), 0))), h('span', { class: 'tile-sub' }, fmtInt(list.reduce((n, x) => n + num(x.members), 0)) + ' people on teams')),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Registers'), h('span', { class: 'tile-value' }, fmtInt(list.reduce((n, x) => n + num(x.seats), 0))), h('span', { class: 'tile-sub' }, fmtInt(list.reduce((n, x) => n + num(x.members), 0)) + ' people on teams · ' + fmtCents(sumDues(list, 'monthlyCents')) + ' a month in dues')),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault fees earned'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'vaultCents'))), h('span', { class: 'tile-sub' }, fmtCents(sumDues(list, 'feesCents')) + ' in 10¢ fees + ' + fmtCents(sumDues(list, 'collectedCents')) + ' dues' + (list.some((x) => x.dues && x.dues.live === false) ? ' · test mode' : ''))),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Dues owed'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'owedCents'))), h('span', { class: 'tile-sub' }, 'Waiting for card sales')),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault owes shops'), h('span', { class: 'tile-value' }, fmtCents(list.reduce((n, x) => n + Math.max(0, num((payoutOf(x.id) || {}).owedCents)), 0))), h('span', { class: 'tile-sub' }, SH.pay.data && SH.pay.data.collects ? 'Card payments go to Core+; pay shops by hand' : 'Shops are paid by Stripe')),
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, 30 days'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.total30), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.sales30), 0), 'sale'))),
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, all time'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.totalAll), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.salesAll), 0), 'sale')))));
   box.append(h('div', { class: 'head' }, h('h2', null, 'Shops'), h('span', { class: 'sub' }, 'Click a shop to see its team, locations and drawers.')));
   box.append(table([
     { label: 'Shop', main: true, cell: (x) => h('span', null, h('span', { class: 'strong' }, x.name || 'Unnamed shop'), num(x.openDrawers) ? tag(plural(x.openDrawers, 'drawer') + ' open', 'new') : null, h('span', { class: 'sub' }, x.owner + ' · since ' + fmtDate(x.createdAt))) },
-    { label: 'Seats', num: true, cell: (x) => SH.seats === x.id
+    { label: 'Registers', num: true, cell: (x) => SH.seats === x.id
       ? (() => { const inp = h('input', { type: 'number', min: 1, max: 100, value: String(x.seats), 'aria-label': 'Seats for ' + (x.name || 'this shop') }); inp.style.width = '80px';
           return h('span', { class: 'acts', onclick: (ev) => ev.stopPropagation() }, inp, h('button', { type: 'button', class: 'btn small primary', onclick: (ev) => saveSeats(x, inp, ev.currentTarget) }, 'Save'), h('button', { type: 'button', class: 'btn small quiet', onclick: () => { SH.seats = null; renderShops(); } }, 'Cancel')); })()
       : h('span', null, fmtInt(num(x.members) + num(x.invites)) + ' of ' + fmtInt(x.seats), ' ', h('button', { type: 'button', class: 'btn small quiet', onclick: (ev) => { ev.stopPropagation(); SH.seats = x.id; renderShops(); } }, 'Change')) },
     { label: 'Team', num: true, cell: (x) => fmtInt(x.members) },
     { label: 'Locations', num: true, cell: (x) => fmtInt(x.locations) },
+    { label: 'Dues a month', num: true, cell: (x) => (x.dues && num(x.dues.monthlyCents) ? fmtCents(x.dues.monthlyCents) : 'None') },
+    { label: 'Dues owed', num: true, cell: (x) => (x.dues ? fmtCents(x.dues.owedCents) : '') },
+    { label: 'Vault fees', num: true, cell: (x) => (x.dues ? fmtCents(x.dues.vaultCents) : '') },
+    { label: 'Vault owes', num: true, cell: (x) => { const p = payoutOf(x.id); return p ? fmtCents(p.owedCents) : ''; } },
     { label: 'Sales, 30 days', num: true, cell: (x) => fmtInt(x.sales30) },
     { label: 'Rung up, 30 days', num: true, cell: (x) => fmtDollars(x.total30) },
     { label: 'All time', num: true, cell: (x) => fmtDollars(x.totalAll) },
@@ -4432,7 +4493,23 @@ function shopDetail() {
   const methods = Array.isArray(d.methods) ? d.methods : [];
   const fee = d.fee || {};
   const wrap = h('div');
-  wrap.append(h('div', { class: 'head' }, h('div', null, h('h1', null, d.name || 'Unnamed shop'), h('p', { class: 'sub' }, 'Owner ' + d.owner + ' · ' + plural(d.seats, 'seat') + ' · card fee ' + ({ shop: 'paid by the shop', customer: 'paid by customers', over: 'paid by customers from ' + fmtDollars(fee.at) }[fee.mode] || 'not set') + (fee.pct != null ? ' (' + fee.pct + '% + ' + fmtDollars(fee.fixed) + ')' : '')))));
+  wrap.append(h('div', { class: 'head' }, h('div', null, h('h1', null, d.name || 'Unnamed shop'), h('p', { class: 'sub' }, 'Owner ' + d.owner + ' · ' + plural(d.seats, 'register') + ' · card fee ' + ({ shop: 'paid by the shop', customer: 'paid by customers', over: 'paid by customers from ' + fmtDollars(fee.at) }[fee.mode] || 'not set') + (fee.pct != null ? ' (' + fee.pct + '% + ' + fmtDollars(fee.fixed) + ')' : '')))));
+  const du = d.dues || null, t30 = d.taps30 || {};
+  if (du) wrap.append(h('div', { class: 'two' },
+    h('section', { class: 'panel' }, h('h2', null, 'Registers and dues' + (du.live === false ? ' (test mode)' : '')), kv([
+      ['Extra registers', fmtInt(du.extra) + ' × $3 = ' + fmtCents(du.monthlyCents) + ' a month'],
+      ['Dues so far', fmtCents(du.accruedCents)],
+      ['Paid from card sales', fmtCents(du.collectedCents) + ' (' + fmtCents(du.collectedMonthCents) + ' this month)'],
+      ['Owed now', fmtCents(du.owedCents) + (num(du.creditCents) ? ' · credit ' + fmtCents(du.creditCents) : '')],
+    ])),
+    h('section', { class: 'panel' }, h('h2', null, 'Tap to pay, 30 days'), kv([
+      ['Payments', fmtInt(t30.count) + ' · ' + fmtCents(t30.receivedCents) + (num(t30.refundedCents) ? ' · ' + fmtCents(t30.refundedCents) + ' refunded' : '')],
+      ['Stripe’s card fees (the shop pays)', fmtCents(t30.stripeFeeCents)],
+      ['Vault fees earned', fmtCents(num(t30.feesCents) + num(t30.duesCents)) + ' (' + fmtCents(t30.feesCents) + ' in 10¢ fees + ' + fmtCents(t30.duesCents) + ' dues)'],
+      ['Vault fees, all time', fmtCents(du.vaultCents) + ' on ' + plural(du.taps, 'payment')],
+    ]), num(t30.disputes) ? h('p', { class: 'hint' }, plural(t30.disputes, 'disputed payment') + ': the shop answers it in its Stripe Dashboard; Stripe covers what the shop can’t.') : null)));
+  const pay = payoutPanel(d);
+  if (pay) wrap.append(pay);
   if (days.length) wrap.append(h('section', { class: 'panel' }, h('h2', null, 'Rung up, last 30 days'),
     lineChart({ label: 'Rung up', days: days.map((x) => x.day), series: [{ name: 'Rung up', cls: 'now', values: days.map((x) => num(x.total)), days: days.map((x) => x.day) }], fmt: fmtDollars, axis: (v) => '$' + fmtInt(Math.round(v)), height: 200 })));
   wrap.append(h('div', { class: 'two' },
@@ -5503,17 +5580,31 @@ function makeDemo() {
     { id: 'pos-2', name: 'Pallet Town Games', owner: 'jo…@example.com', seats: 2, members: 1, invites: 0, locations: 1, sales30: 38, total30: 1290.1, salesAll: 61, totalAll: 2204.75, lastSaleAt: at(3, 5), openDrawers: 0, createdAt: at(21) },
     { id: 'pos-3', name: '', owner: '@slabking', seats: 2, members: 1, invites: 0, locations: 1, sales30: 0, total30: 0, salesAll: 0, totalAll: 0, lastSaleAt: null, openDrawers: 0, createdAt: at(2) },
   ];
-  api.vault_admin_pos_shops = () => posShops;
+  // Register dues as vault_tcg.pos_dues_json gives them (cents).
+  const posDues = (x) => {
+    const extra = Math.max(0, Math.min(x.seats, 10) - 2), taps = x.sales30 ? Math.round(x.sales30 * 0.4) : 0, accrued = extra * 300 * 3;
+    const collected = taps ? accrued - (x.id === 'pos-1' ? 300 : 0) : 0;
+    return { live: true, extra, monthlyCents: extra * 300, accruedCents: accrued, collectedCents: collected, collectedMonthCents: Math.min(collected, extra * 300), owedCents: Math.max(0, accrued - collected), creditCents: 0, feesCents: taps * 10 * 3, vaultCents: taps * 10 * 3 + collected, taps: taps * 3, months: [] };
+  };
+  api.vault_admin_pos_shops = () => posShops.map((x) => ({ ...x, dues: posDues(x) }));
+  const posPayouts = {};
+  const posPayout = (x) => { const list = posPayouts[x.id] || (posPayouts[x.id] = []); const taps = Math.round(x.sales30 / 3); const received = Math.round(x.total30 * 48); const fees = Math.round(received * 0.027) + taps * 15; const paid = list.reduce((n, p) => n + p.cents, 0);
+    return { live: false, collects: true, taps, receivedCents: received, feesCents: fees, earnedCents: received - fees, heldCents: taps ? 1030 : 0, paidCents: paid, owedCents: received - fees - paid, lastPaidAt: list.length ? list[0].paidAt : null, payouts: list }; };
+  api.vault_admin_pos_payouts = () => ({ live: false, collects: true, shops: posShops.map((x) => ({ id: x.id, name: x.name, owner: x.owner, payout: posPayout(x) })) });
+  api.vault_admin_pos_payout_add = ({ p_shop, p_cents, p_method, p_reference, p_note }) => { const x = posShops.find((y) => y.id === p_shop); if (!x) throw new AppError('No such shop'); posPayout(x); posPayouts[p_shop].unshift({ id: 'po-' + Date.now(), cents: p_cents, method: p_method, reference: p_reference, note: p_note, paidAt: new Date().toISOString() }); return posPayout(x); };
+  api.vault_admin_pos_payout_remove = ({ p_id }) => { for (const k of Object.keys(posPayouts)) posPayouts[k] = posPayouts[k].filter((p) => p.id !== p_id); return {}; };
   api.vault_admin_pos_seats = ({ p_shop, p_seats }) => { const x = posShops.find((y) => y.id === p_shop); if (!x) throw new AppError('No such shop'); x.seats = Math.max(1, Math.min(100, p_seats)); return { ok: true }; };
   api.vault_admin_pos_shop = ({ p_shop }) => {
     const x = posShops.find((y) => y.id === p_shop);
     if (!x) throw new AppError('No such shop');
+    const du = posDues(x), taps = x.sales30 ? Math.round(x.sales30 * 0.4) : 0;
     const days = Array.from({ length: 30 }, (_, i) => { const day = dayOf(at(29 - i)); const t = x.sales30 ? r2((x.total30 / 30) * (0.4 + ((i * 7919) % 13) / 10)) : 0; return { day, sales: t ? Math.round(t / 45) : 0, total: t }; });
     const drawers = x.id !== 'pos-1' ? [] : Array.from({ length: 6 }, (_, i) => ({ id: 'd' + i, location: 'Main', openedAt: at(i, 10), openedBy: '@kayla', float: 150, expected: i ? r2(900 + i * 37.5) : r2(612.4), counted: i ? r2(900 + i * 37.5 + (i === 3 ? -5 : 0)) : null, closedAt: i ? at(i, 1) : null, overShort: i ? (i === 3 ? -5 : 0) : null }));
     return { id: x.id, name: x.name, owner: x.owner, seats: x.seats, createdAt: x.createdAt, fee: { mode: 'over', at: 50, pct: 2.9, fixed: 0.3 },
       staff: x.id === 'pos-1' ? [{ label: '@mintcondition', role: 'owner', location: 'Main', addedAt: at(80), sales30: 190 }, { label: '@kayla', role: 'manager', location: 'Main', addedAt: at(40), sales30: 160 }, { label: '@dev_on_weekends', role: 'clerk', location: 'Show booth', addedAt: at(12), sales30: 62 }] : [{ label: x.owner, role: 'owner', location: 'Main', addedAt: x.createdAt, sales30: x.sales30 }],
       locations: x.id === 'pos-1' ? [{ name: 'Main', address: '18245 Imperial Hwy', taxRate: null, archived: false, sales30: 350, total30: 15800.2 }, { name: 'Show booth', address: 'OC Fair', taxRate: 7.75, archived: false, sales30: 62, total30: 2632.35 }] : [{ name: 'Main', address: null, taxRate: null, archived: false, sales30: x.sales30, total30: x.total30 }],
-      days, methods: x.sales30 ? [{ method: 'card', amount: r2(x.total30 * 0.48) }, { method: 'cash', amount: r2(x.total30 * 0.4) }, { method: 'venmo', amount: r2(x.total30 * 0.12) }] : [], voids30: x.sales30 ? 4 : 0, drawers };
+      days, methods: x.sales30 ? [{ method: 'tap', amount: r2(x.total30 * 0.48) }, { method: 'cash', amount: r2(x.total30 * 0.4) }, { method: 'venmo', amount: r2(x.total30 * 0.12) }] : [], voids30: x.sales30 ? 4 : 0, drawers,
+      dues: du, taps30: { count: taps, receivedCents: Math.round(x.total30 * 48), refundedCents: taps ? 4500 : 0, stripeFeeCents: Math.round(x.total30 * 48 * 0.027 + taps * 5), feesCents: taps * 10, duesCents: Math.min(du.collectedCents, du.monthlyCents), disputes: taps ? 1 : 0 } };
   };
   // The order search and the Needs you counts, across the three kinds of order above.
   const findRow = (kind, o) => ({ kind, code: o.code, status: o.status, at: o.paid_at || o.at, order: o });
