@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<!--
+  Source of public/Edward-Granados-Resume.pdf. Edit this file, then run resume/build.sh
+  to render the one-page US Letter PDF with headless Chrome.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Edward Granados · Résumé</title>
+<style>
+  @font-face {
+    font-family: 'Inter';
+    src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+  }
+  @font-face {
+    font-family: 'Inter';
+    src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-italic.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: italic;
+  }
+  @page { size: Letter; margin: 0.36in 0.5in 0.3in; }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; }
+  body { margin: 0; font-family: 'Inter', sans-serif; font-size: 9.2pt; line-height: 1.25; color: #111; }
+  a { color: inherit; text-decoration: none; }
+  header { text-align: center; }
+  h1 { margin: 0; font-size: 22pt; font-weight: 800; letter-spacing: 0.06em; line-height: 1.1; }
+  .role { margin-top: 3pt; font-weight: 600; font-size: 10.5pt; }
+  .contact { margin-top: 2pt; color: #333; }
+  .contact span + span::before { content: '|'; color: #888; margin: 0 5pt; }
+  h2 { margin: 7pt 0 3pt; padding-bottom: 2pt; border-bottom: 1.2pt solid #111; font-size: 10.5pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+  p { margin: 0; }
+  .skills p + p { margin-top: 2pt; }
+  .job { margin-top: 4pt; }
+  .job:first-of-type { margin-top: 0; }
+  .head { display: flex; justify-content: space-between; font-weight: 600; }
+  .sub { font-style: italic; color: #333; }
+  ul { margin: 2pt 0 0; padding-left: 13pt; }
+  li { margin: 0; padding-left: 1pt; }
+  b { font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EDWARD GRANADOS</h1>
+  <p class="role">Software Engineer · Full-Stack &amp; Mobile</p>
+  <p class="contact">
+    <span>Irvine, CA (remote OK)</span><span>310.722.5816</span><span><a href="mailto:alexanders.edward@gmail.com">alexanders.edward@gmail.com</a></span><span><a href="https://edwardgranados.app">edwardgranados.app</a></span><span><a href="https://www.linkedin.com/in/edward-granados/">LinkedIn</a></span><span><a href="https://github.com/Edward-0528">GitHub</a></span>
+  </p>
+</header>
+
+<h2>Summary</h2>
+<p>
+  Software engineer who designs, builds and ships production apps end to end. Built and runs Core+, a React Native fitness app
+  (80+ releases, 525 automated tests, 5.0★ App Store rating), and Vault TCG, a card scanner and marketplace with Stripe payments,
+  plus a Flutter game on both stores. Works from evidence: read the logs and data, ship a small tested change, measure it.
+  Eight years leading retail teams at Sprint and T-Mobile.
+</p>
+
+<h2>Technical Skills</h2>
+<div class="skills">
+  <p><b>Languages:</b> TypeScript, JavaScript (ES6+), SQL, Swift, Kotlin, Dart, HTML, CSS</p>
+  <p><b>Frontend &amp; Mobile:</b> React, React Native, Expo, Flutter, accessible UI, HealthKit, Health Connect, in-app purchases</p>
+  <p><b>Backend &amp; Data:</b> Node.js, Express, Socket.IO, REST APIs, webhooks, PostgreSQL (Row-Level Security, migrations), Supabase Edge Functions, Firebase, Stripe Connect</p>
+  <p><b>Testing &amp; Delivery:</b> Vitest, React Testing Library, Node test runner, Flutter tests, GitHub Actions, EAS, A/B tests</p>
+</div>
+
+<h2>Software Engineering Experience</h2>
+<div class="job">
+  <div class="head"><span>Core+ — Founder &amp; Software Engineer</span><span>Jul 2025 – Present</span></div>
+  <p class="sub">Health &amp; fitness app on the App Store and Google Play · React Native, JavaScript, PostgreSQL, Swift, Kotlin</p>
+  <ul>
+    <li>Built the UI from 165 reusable React components using hooks, Context-based state and shared design tokens, with accessibility labels and roles on interactive elements.</li>
+    <li>Built the Supabase back end: 47 PostgreSQL migrations with Row-Level Security and 22 TypeScript Edge Functions (reminders, weekly reports, lifecycle email, account deletion, subscription webhooks).</li>
+    <li>Unified Apple HealthKit and Android Health Connect behind one cross-platform service; wrote native Swift and Kotlin modules and a SwiftUI home-screen widget fed by the React app.</li>
+    <li>Read the data before acting: 30 of the first 40 accounts looked inactive. Traced it to a measurement gap, not churn, added user-linked events, then used SQL funnel queries across 83 accounts to change onboarding.</li>
+    <li>Wrote 525 automated tests; shipped 80+ store releases. Ran A/B tests on paywall variants with per-variant analytics and an exit survey, and fixed upgrade regressions such as an Android launch crash.</li>
+  </ul>
+</div>
+<div class="job">
+  <div class="head"><span>Vault TCG — Founder &amp; Software Engineer</span><span>Nov 2026 – Present</span></div>
+  <p class="sub">Card scanner and marketplace on the App Store, Google Play Dec 2026 · React Native, TypeScript, PostgreSQL, Stripe</p>
+  <ul>
+    <li>First commit to App Review in 12 days: identifies a card or a binder page from a photo (Gemini behind a server proxy) and prices every finish from TCGplayer and eBay, across 20+ card games.</li>
+    <li>Built a marketplace on Stripe Connect (cart, seller payouts, refunds, shipping) and a checkout counter for card shops with stock, reports and a cash drawer: 25 Edge Functions, 106 PostgreSQL migrations.</li>
+    <li>Audited the app for security and fixed the serious findings the same day: payouts held until buyers can report a problem, and per-account, per-phone and per-IP limits on AI scans and checkout. 271 server tests.</li>
+  </ul>
+</div>
+<div class="job">
+  <div class="head"><span>Cosmic Cuties — Mobile Puzzle Game</span><span>Oct 2026 – Present</span></div>
+  <p class="sub">Live on the App Store and Google Play · Flutter / Dart, Supabase, GitHub Actions, Codemagic</p>
+  <ul>
+    <li>Shipped a 500-level match-3 game with live events and in-app purchases, in three weeks; CI runs 1,250+ tests per push.</li>
+    <li>Wrote a human-like bot to auto-tune 500 levels to a target difficulty curve (493 of 500 within 10 points); tests fail if a change makes a level unwinnable.</li>
+  </ul>
+</div>
+<div class="job">
+  <div class="head"><span>Once a Liar — Real-Time Multiplayer Party Game</span><span>Sep 2025 – Present</span></div>
+  <p class="sub"><a href="https://oncealiar.onrender.com/">oncealiar.onrender.com</a> · TypeScript, React, Vite, Node.js, Express, Socket.IO, Vitest</p>
+  <ul>
+    <li>Built a social-deduction game for 3–12 players: an Express + Socket.IO server runs each room, and friends join from a React PWA by code or QR. Game events typed end to end; 28 Vitest test files.</li>
+  </ul>
+</div>
+
+<h2>Professional Experience</h2>
+<div class="job">
+  <div class="head"><span>Sprint → T-Mobile (merger) — Store Manager</span><span>Jul 2018 – Present</span></div>
+  <ul>
+    <li>Lead a retail team of 6+, coaching through regular feedback and running the store against weekly KPI targets.</li>
+    <li>Enforce identity-verification and customer-privacy procedures for account data.</li>
+  </ul>
+</div>
+
+<h2>Education &amp; Certifications</h2>
+<p><b>Norwalk High School</b>, Norwalk, CA — High School Diploma</p>
+<p><b>Meta</b> Front-End, Back-End and Android Developer Certificates (2025) · <b>Google</b> AI Essentials; Intro to Generative AI (2026)</p>
+</body>
+</html>
