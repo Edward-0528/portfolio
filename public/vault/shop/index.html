@@ -224,7 +224,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
     </div>
     <button type="submit" class="btn primary" id="mfa-btn">Continue</button>
     <button type="button" class="btn" id="mfa-cancel">Sign out</button>
-    <p id="mfa-note" class="hint" hidden>Two-step sign-in is for this web page. The app on your phone keeps signing in as it does now.</p>
+    <p id="mfa-note" class="hint" hidden>Once it’s on, the Vault app asks for a code too, once after you sign in, before it shows reports and cash drawers. Selling at the counter doesn’t need it.</p>
   </form>
 </section>
 
@@ -539,7 +539,8 @@ async function rpc(fn, args) {
 function show(view) { for (const v of ['signin', 'mfa', 'denied', 'app']) $('view-' + v).hidden = v !== view; }
 
 /* ---- Two-step sign-in (opt-in). Once the account has a verified authenticator, this page asks for its code after the
-   password. The server asks for it too before listing or voiding sales (vault_tcg.pos_mfa_check). ---- */
+   password. The server asks for it too before listing or voiding sales, and for reports and cash drawers
+   (vault_tcg.pos_mfa_check; the app asks for the code on those screens). ---- */
 /* Which step a token passed: 'aal2' after the code. Only to pick a screen; the server checks it for real. */
 function tokenAal(token) {
   try {
@@ -747,7 +748,16 @@ const locName = (id) => { const l = POS && POS.locations.find((x) => x.id === id
 /* ---- Reports ---- */
 function loadReport() {
   const { from, to } = periodRange(R.period, R.shift);
-  return load(R.st, () => rpc('vault_pos_report', { p_from: from.toISOString(), p_to: to.toISOString(), p_location: R.location || null, p_bucket: bucketFor(R.period), p_tz: TZ }), renderReport);
+  const args = { p_from: from.toISOString(), p_to: to.toISOString(), p_location: R.location || null };
+  return load(R.st, async () => {
+    const r = await rpc('vault_pos_report', Object.assign({ p_bucket: bucketFor(R.period), p_tz: TZ }, args));
+    // Profit (cost of cards sold, expenses) is for the owner and managers.
+    if (r && r.scope === 'shop') {
+      try { r.profit = await rpc('vault_pos_profit', Object.assign({ p_tz: TZ }, args)); }
+      catch (e) { r.profitError = (e && e.message) || 'Profit didn’t load.'; }
+    }
+    return r;
+  }, renderReport);
 }
 function barChart(buckets, b) {
   const W = 900, H = 240, L = 64, B = 26, T = 10;
@@ -815,6 +825,7 @@ function renderReport() {
       h('div', { class: 'head', style: null }, h('span', null, methodName(m.method), h('span', { class: 'muted' }, ' · ' + plural(m.sales, 'sale'))), h('span', { class: 'strong num' }, fmt(m.amount))),
       meter(num(m.amount) / mMax)))) : h('p', { class: 'muted' }, 'No sales in this period.'));
   box.append(h('div', { class: 'head' }, h('h2', null, 'Breakdown')), h('div', { class: 'two' }, money, byMethod));
+  if (r.profit || r.profitError) box.append(h('div', { class: 'head' }, h('h2', null, 'Profit')), profitPanel(r));
   for (const el of byMethod.querySelectorAll('.head')) el.style.margin = '0';
 
   const staff = Array.isArray(r.staff) ? r.staff : [];
@@ -830,6 +841,31 @@ function renderReport() {
     { label: 'Sales', num: true, cell: (x) => fmtInt(x.sales) },
     { label: 'Total', num: true, cell: (x) => fmt(x.total) },
   ], locs, { caption: 'Sales by location' }));
+}
+/* Profit: kept after card fees and Vault's tap fees (10¢ + 1% a tap), minus what the cards sold cost (from Inventory)
+   and expenses other than stock. Stock bought counts when it sells, so it shows on its own. Expenses are added in the app. */
+const CATEGORY = { rent: 'Rent', stock: 'Stock', supplies: 'Supplies', payroll: 'Payroll', utilities: 'Utilities', fees: 'Fees', other: 'Other' };
+function profitPanel(r) {
+  if (!r.profit) return h('section', { class: 'panel' }, h('p', { class: 'muted' }, r.profitError));
+  const t = r.totals || {}, p = r.profit;
+  const tap = (Array.isArray(r.methods) ? r.methods : []).find((m) => m.method === 'tap');
+  const vault = tap ? Math.round(num(tap.sales) * 10 + Math.max(0, num(tap.amount))) / 100 : 0;
+  const kept = Math.round((num(t.net) - vault) * 100) / 100;
+  const profit = Math.round((kept - num(p.costOfSales) - num(p.expenses)) * 100) / 100;
+  const cats = Array.isArray(p.byCategory) ? p.byCategory : [];
+  return h('div', { class: 'two' },
+    h('section', { class: 'panel' }, h('h2', null, 'This period'), kv([
+      ['Kept after card fees', fmt(t.net)],
+      vault ? ['Vault tap fees (10¢ + 1%)', '−' + fmt(vault)] : null,
+      ['Cost of cards sold', '−' + fmt(p.costOfSales)],
+      ['Expenses', '−' + fmt(p.expenses)],
+      ['Profit', (profit < 0 ? '−' + fmt(-profit) : fmt(profit)), 'total']]),
+      num(p.costMissing) ? h('p', { class: 'hint' }, plural(p.costMissing, 'copy', 'copies') + ' sold had no cost in Inventory, so profit shows higher than it was.') : null),
+    h('section', { class: 'panel' }, h('h2', null, 'Spending'), kv([
+      ['Spent on stock', fmt(p.stockSpend)],
+      num((p.buys || {}).count) ? ['  Bought from customers (' + fmtInt(p.buys.count) + ')', fmt(p.buys.total)] : null,
+      ...cats.map((c) => [(CATEGORY[c.category] || 'Other') + ' (' + fmtInt(c.count) + ')', fmt(c.amount)])]),
+      h('p', { class: 'hint' }, 'Stock counts toward profit when it sells, at its Inventory cost. Add expenses in the Vault app: Manage, then Expenses.')));
 }
 const meter = (frac) => h('div', { class: 'meter', 'aria-hidden': 'true' }, (() => { const sp = h('span'); sp.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; return sp; })());
 
@@ -1083,6 +1119,14 @@ function makeDemo() {
       return 'Date,Time,Receipt,Location,Rang up by,Items,Subtotal,Tax,Card fee paid by customer,Card fee paid by shop (est.),Total,Cash,Card,Zelle,Venmo,Cash App,Other,Voided\r\n' +
         sales.filter(inRange(a)).reverse().map((x) => { const d = new Date(x.soldAt), m = (k) => x.payments.filter((p) => p.method === k).reduce((t, p) => t + p.amount, 0);
           return [ymd(d), pad2(d.getHours()) + ':' + pad2(d.getMinutes()), x.code, locs.find((l) => l.id === x.locationId).name, '"\'' + x.by + '"', x.count, x.subtotal, x.tax, x.cardFee, r2(shopFee(x)), x.total, m('cash'), m('card'), m('zelle'), m('venmo'), m('cashapp'), 0, x.voidedAt ? ymd(new Date(x.voidedAt)) : ''].join(','); }).join('\r\n') + '\r\n';
+    },
+    vault_pos_profit(a) {
+      const live = sales.filter(inRange(a)).filter((x) => !x.voidedAt);
+      const cost = r2(sum(live, (x) => x.subtotal * 0.55)), days = Math.max(1, Math.round((+new Date(a.p_to) - +new Date(a.p_from)) / 864e5));
+      const rent = r2(days * 60), supplies = r2(days * 6.5);
+      return { costOfSales: cost, costMissing: live.length > 20 ? 3 : 0, expenses: r2(rent + supplies), expenseCount: days * 2,
+        byCategory: [{ category: 'rent', count: days, amount: rent }, { category: 'stock', count: 1, amount: r2(days * 40) }, { category: 'supplies', count: days, amount: supplies }],
+        buys: { count: days, total: r2(days * 25) }, stockSpend: r2(days * 65) };
     },
     vault_till_sales: (a) => sales.filter(inRange(a)).slice(0, 2000),
     vault_till_void(a) { const x = sales.find((y) => y.code === a.p_code); if (!x) throw new AppError('No sale with that receipt code'); x.voidedAt = x.voidedAt || new Date().toISOString(); return x; },
