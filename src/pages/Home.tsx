@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { CORE_PLUS, COSMIC, CROSS_MY_WORDS, ONCE_A_LIAR, PERSON, POP_POP, REVIEWS, STACK, TOTAL_TESTS } from '../site'
+import { CORE_PLUS, COSMIC, CROSS_MY_WORDS, ONCE_A_LIAR, PERSON, POP_POP, REVIEWS, STACK, TOTAL_TESTS, VAULT, vaultOnPlay } from '../site'
 
 export function Home() {
   return (
@@ -9,6 +9,7 @@ export function Home() {
       <Shelf />
       <Marquee />
       <CorePlusCard />
+      <VaultCard />
       <CosmicCard />
       <CrossMyWordsCard />
       <OnceALiarCard />
@@ -36,7 +37,7 @@ function Badge({ children, className = '' }: { children: ReactNode; className?: 
 
 function Feature({ what, tech, tone }: { what: string; tech: string; tone: string }) {
   return (
-    <li className="brut flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-4 py-3">
+    <li className="brut flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-white px-4 py-3 text-ink">
       <span className="mr-auto text-[15px] font-bold">{what}</span>
       <span className={`rounded-full bg-ink px-2.5 py-1 text-xs font-bold ${tone}`}>{tech}</span>
     </li>
@@ -98,6 +99,17 @@ const SHELF = [
     kind: 'Pilates & workouts · iOS + Android',
     tags: ['React Native', 'Swift', 'Kotlin', 'Supabase'],
     shot: <img src="/img/cp-preview.webp" alt="" className="brut absolute -bottom-28 left-1/2 w-[190px] -translate-x-1/2 rounded-[1.6rem]" />,
+  },
+  {
+    href: '#vault',
+    bg: 'bg-vault-950 text-white',
+    tilt: 'rotate-[1.5deg] sm:mt-6',
+    icon: <img src="/img/vt-icon.webp" alt="" className="brut size-14 rounded-2xl !border-white" />,
+    name: 'Vault TCG',
+    kind: vaultOnPlay() ? 'Card scanner + market · iOS + Android' : 'Card scanner + market · iOS, Android Dec 25',
+    tags: ['React Native', 'Supabase', 'Stripe Connect', 'Gemini'],
+    shot: <img src="/img/vt-home.webp" alt="" className="brut absolute -bottom-28 left-1/2 w-[190px] -translate-x-1/2 rounded-[1.6rem] !border-white" />,
+    seeIt: 'bg-vault-mint text-ink',
   },
   {
     href: '#cosmic',
@@ -177,7 +189,7 @@ function Shelf() {
             ))}
           </div>
           {app.shot}
-          <span className="absolute right-4 bottom-5 rotate-6 rounded-lg bg-ink px-3 py-2 text-[13px] font-bold text-white">
+          <span className={`absolute right-4 bottom-5 rotate-6 rounded-lg px-3 py-2 text-[13px] font-bold ${'seeIt' in app ? app.seeIt : 'bg-ink text-white'}`}>
             See it ↓
           </span>
         </a>
@@ -249,11 +261,69 @@ function CorePlusCard() {
   )
 }
 
+function VaultCard() {
+  const onPlay = vaultOnPlay()
+  return (
+    <section id="vault" aria-labelledby="vault-title" className="wrap pt-20">
+      <div className="brut shadow-hard-lg relative flex flex-wrap-reverse gap-11 rounded-[2rem] bg-vault-950 p-6 text-white sm:p-11">
+        <Badge className="right-8 rotate-3 text-ink">APP #2 · LIVE</Badge>
+        <div className="relative aspect-[1/1.02] min-w-0 flex-[1_1_440px] self-center" aria-hidden="true">
+          <img src="/img/vt-prices.webp" alt="" loading="lazy" className="brut absolute top-10 left-0 w-[39%] -rotate-[5deg] rounded-3xl !border-white shadow-[6px_6px_0_var(--color-vault-lilac)]" />
+          <img src="/img/vt-home.webp" alt="" loading="lazy" className="brut absolute top-0 left-[31%] z-10 w-[39%] rotate-2 rounded-3xl !border-white shadow-[6px_6px_0_var(--color-vault-mint)]" />
+          <img src="/img/vt-decks.webp" alt="" loading="lazy" className="brut absolute top-14 right-0 w-[39%] rotate-6 rounded-3xl !border-white shadow-[6px_6px_0_var(--color-vault-lilac)]" />
+          <span className="brut absolute bottom-2 left-[4%] z-20 flex size-[124px] -rotate-[10deg] flex-col items-center justify-center rounded-full bg-vault-mint text-ink shadow-[6px_6px_0_#fff]">
+            <span className="display text-[38px] leading-none">{VAULT.daysToStore}</span>
+            <span className="px-3 text-center text-[11px] leading-tight font-bold">days from first commit to the App Store</span>
+          </span>
+          <span className="brut display absolute right-[6%] bottom-8 z-20 rotate-[7deg] rounded-2xl bg-sun px-3.5 py-2.5 text-xl text-ink shadow-[6px_6px_0_#fff]">
+            {VAULT.games} card games
+          </span>
+        </div>
+        <div className="min-w-0 flex-[1_1_380px]">
+          <div className="flex items-center gap-4">
+            <img src="/img/vt-icon.webp" alt="" className="brut size-[76px] rounded-[1.25rem] !border-white" />
+            <div>
+              <h2 id="vault-title" className="display text-5xl leading-[0.95] sm:text-6xl">
+                Vault TCG
+              </h2>
+              <p className="mt-1 text-[15px] font-bold text-vault-mint">Scan, price, collect and sell trading cards</p>
+            </div>
+          </div>
+          <p className="mt-5 text-lg leading-relaxed font-medium text-white/90">
+            Point the camera at a card, or a whole binder page, and get the exact print and what it's worth. Then build decks,
+            hunt your chase list, and buy and sell with other collectors. Card shops can run their counter on it too. I'm the
+            only engineer: app, server, payments and store listings.
+          </p>
+          <ul className="mt-6 flex flex-col gap-3">
+            <Feature what="Identify a card, or a whole binder page, from a photo" tech="Gemini + server proxy" tone="text-vault-mint" />
+            <Feature what="Prices for every finish, from TCGplayer and eBay" tech="Edge Functions" tone="text-vault-mint" />
+            <Feature what="A marketplace where collectors get paid" tech="Stripe Connect" tone="text-vault-mint" />
+            <Feature what="A checkout counter for local card shops" tech="Stripe + Postgres" tone="text-vault-mint" />
+            <Feature what="Pack openings that feel like the real thing" tech="React Native Skia" tone="text-vault-mint" />
+            <Feature what="Fixes reach phones the same day" tech="EAS Update" tone="text-vault-mint" />
+          </ul>
+          <div className="mt-7 flex flex-wrap items-center gap-3.5">
+            <a href={VAULT.appStore} className="btn !border-white bg-vault-mint text-ink shadow-[5px_5px_0_#fff]">App Store ↗</a>
+            {onPlay ? (
+              <a href={VAULT.googlePlay} className="btn-ghost">Google Play ↗</a>
+            ) : (
+              <span className="brut inline-flex rotate-2 items-center rounded-xl bg-white px-4 py-2.5 text-[15px] font-bold text-ink">
+                Android · on Google Play Dec 25
+              </span>
+            )}
+            <a href={VAULT.web} className="btn !border-white bg-transparent text-white">Website ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function CosmicCard() {
   return (
     <section id="cosmic" aria-labelledby="cosmic-title" className="wrap pt-20">
       <div className="brut shadow-hard-lg relative flex flex-wrap-reverse gap-11 rounded-[2rem] bg-lilac p-6 sm:p-11">
-        <Badge className="right-8 rotate-3">{COSMIC.appStore ? 'APP #2 · LIVE' : 'APP #2 · LIVE ON ANDROID'}</Badge>
+        <Badge className="right-8 rotate-3">{COSMIC.appStore ? 'APP #3 · LIVE' : 'APP #3 · LIVE ON ANDROID'}</Badge>
         <div className="flex min-w-0 flex-[1_1_440px] items-start justify-center gap-4" aria-hidden="true">
           <img src="/img/cc-store-match.webp" alt="" className="brut shadow-hard mt-8 w-[31%] -rotate-[4deg] rounded-[1.4rem]" />
           <img src="/img/cc-store-explore.webp" alt="" className="brut shadow-hard w-[33%] rounded-[1.4rem]" />
@@ -299,7 +369,7 @@ function CrossMyWordsCard() {
   return (
     <section id="crossmywords" aria-labelledby="crossmywords-title" className="wrap pt-20">
       <div className="brut shadow-hard-lg relative flex flex-wrap gap-11 rounded-[2rem] bg-sky p-6 sm:p-11">
-        <Badge className="left-8 -rotate-2">APP #3 · LIVE</Badge>
+        <Badge className="left-8 -rotate-2">APP #4 · LIVE</Badge>
         <div className="min-w-0 flex-[1_1_380px]">
           <div className="flex items-center gap-4">
             <img src="/img/cmw-icon.webp" alt="" className="brut size-[76px] rounded-[1.25rem]" />
@@ -341,7 +411,7 @@ function OnceALiarCard() {
   return (
     <section id="oncealiar" aria-labelledby="oncealiar-title" className="wrap pt-20">
       <div className="brut shadow-hard-lg relative flex flex-wrap-reverse items-center gap-11 rounded-[2rem] bg-white p-6 sm:p-11">
-        <Badge className="right-8 rotate-2">APP #4 · PLAY THE DEMO</Badge>
+        <Badge className="right-8 rotate-2">APP #5 · PLAY THE DEMO</Badge>
         <div className="min-w-0 flex-[1_1_460px]">
           <a href={ONCE_A_LIAR.demo} className="block">
             <img
@@ -392,7 +462,7 @@ function PopPopCard() {
   return (
     <section id="poppop" aria-labelledby="poppop-title" className="wrap pt-20">
       <div className="brut shadow-hard-lg relative flex flex-wrap gap-11 rounded-[2rem] bg-peach p-6 sm:p-11">
-        <Badge className="left-8 -rotate-2">APP #5 · LIVE</Badge>
+        <Badge className="left-8 -rotate-2">APP #6 · LIVE</Badge>
         <div className="min-w-0 flex-[1_1_380px]">
           <div className="flex items-center gap-4">
             <img src="/img/pp-icon.webp" alt="" className="brut size-[76px] rounded-[1.25rem]" />
@@ -529,7 +599,7 @@ function SayHi() {
         <div className="min-w-0 flex-[2_1_480px]">
           <p className="font-hand inline-block -rotate-2 text-3xl font-bold text-sun">psst, I'm open to work</p>
           <h2 id="hi-title" className="display mt-2.5 text-[clamp(3rem,6vw,5.5rem)] leading-[0.92]">
-            Want app #6
+            Want app #7
             <br />
             to be yours?
           </h2>

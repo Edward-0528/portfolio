@@ -27,6 +27,10 @@
   --color-core-mint: #7fe0b0;
 
   /* Cosmic Cuties brand: night purple with a star gold */
+  --color-vault-950: #0f1517;
+  --color-vault-mint: #4fe0b6;
+  --color-vault-lilac: #b79cff;
+
   --color-cosmic-950: #241640;
   --color-cosmic-800: #3d2a6b;
   --color-cosmic-gold: #ffd166;
@@ -76,7 +80,7 @@
   @apply transition duration-200 hover:rotate-0 hover:-translate-y-1.5;
 }
 @utility chip {
-  @apply inline-block rounded-full border-2 border-ink bg-white px-2.5 py-1 font-grotesk text-xs font-bold;
+  @apply inline-block rounded-full border-2 border-ink bg-white text-ink px-2.5 py-1 font-grotesk text-xs font-bold;
 }
 @utility btn {
   @apply inline-flex items-center gap-2 rounded-xl border-[3px] border-ink px-5 py-3 font-grotesk text-[15px] font-bold transition hover:-translate-x-0.5 hover:-translate-y-0.5;
