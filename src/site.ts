@@ -43,6 +43,8 @@ export const VAULT = {
   /** From the repo as of December 2026: first commit Nov 13, App Store review Nov 25. */
   commits: '220+',
   daysToStore: '12',
+  /** Node test runner cases across the Edge Functions. */
+  tests: '270+',
   games: '20+',
 }
 
@@ -62,8 +64,8 @@ export const POP_POP = {
   live: 'https://ladle.netlify.app',
 }
 
-/** Automated tests across Core+ (525) and Cosmic Cuties (1,250+). */
-export const TOTAL_TESTS = '1,775+'
+/** Automated tests across Core+ (525), Cosmic Cuties (1,250+) and Vault TCG (271). */
+export const TOTAL_TESTS = '2,000+'
 
 /** App Store reviews of Core+, summarized (titles are the reviewers' own). */
 export const REVIEWS = [

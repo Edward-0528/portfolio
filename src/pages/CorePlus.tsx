@@ -296,8 +296,8 @@ export function CorePlus() {
         </div>
 
         <div className="mt-14 flex flex-wrap items-center justify-between gap-4">
-          <Link to="/work/cosmic-cuties" className="btn-primary">
-            Next: Cosmic Cuties →
+          <Link to="/work/vault-tcg" className="btn-primary">
+            Next: Vault TCG →
           </Link>
           <Link to="/#process" className="text-sm underline underline-offset-4">
             How I build and ship

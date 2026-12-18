@@ -311,6 +311,7 @@ function VaultCard() {
                 Android · on Google Play Dec 25
               </span>
             )}
+            <Link to="/work/vault-tcg" className="btn-ghost">How I built it →</Link>
             <a href={VAULT.web} className="btn !border-white bg-transparent text-white">Website ↗</a>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { CorePlus } from './pages/CorePlus'
 import { CosmicCuties } from './pages/CosmicCuties'
 import { Home } from './pages/Home'
 import { NotFound } from './pages/NotFound'
+import { VaultTcg } from './pages/VaultTcg'
 
 // App store policy and support pages, carried over unchanged from the previous site. Their URLs are
 // registered with Apple, Google Play and AdMob, so they must keep working. Lazy-loaded so they
@@ -43,6 +44,7 @@ function Portfolio() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/work/core-plus" element={<CorePlus />} />
+        <Route path="/work/vault-tcg" element={<VaultTcg />} />
         <Route path="/work/cosmic-cuties" element={<CosmicCuties />} />
         {/* Short links used as the developer website on the Play and App Store listings. */}
         <Route path="/cc" element={<Navigate to="/work/cosmic-cuties" replace />} />
