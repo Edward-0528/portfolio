@@ -604,7 +604,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
 
     <section id="panel-shops" class="tabpanel" role="tabpanel" aria-labelledby="tab-shops" hidden>
       <div class="bar">
-        <p class="hint lead grow">Card shops using Store mode: their registers, team, locations and what they ring up. Cash and other payments are only recorded. For now Vault collects tap to pay on the Core+ Stripe account and pays each shop by hand (Vault owes); later each shop gets its own Stripe account. Either way Vault gets 10¢ a payment plus any register dues (2 registers included, $3 a month for each extra, taken from card sales, at most 10% of each).</p>
+        <p class="hint lead grow">Card shops using Store mode: their registers, team, locations and what they ring up. Cash and other payments are only recorded. Each shop takes tap to pay on its own Stripe account (shops from the Vault-collects days may still show what Vault owes them). Vault gets 10¢ + 1% a payment (10¢ alone before 17 Dec 2026) plus any register dues (2 registers included, $3 a month for each extra, taken from card sales, at most 10% of each).</p>
         <div class="end"><button type="button" class="btn" id="shops-refresh">Refresh</button></div>
       </div>
       <div id="shops-body"></div>
@@ -4460,7 +4460,7 @@ function renderShops() {
   box.append(h('div', { class: 'tiles' },
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Shops'), h('span', { class: 'tile-value' }, fmtInt(list.length)), h('span', { class: 'tile-sub' }, fmtInt(active.length) + ' sold something in 30 days')),
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Registers'), h('span', { class: 'tile-value' }, fmtInt(list.reduce((n, x) => n + num(x.seats), 0))), h('span', { class: 'tile-sub' }, fmtInt(list.reduce((n, x) => n + num(x.members), 0)) + ' people on teams · ' + fmtCents(sumDues(list, 'monthlyCents')) + ' a month in dues')),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault fees earned'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'vaultCents'))), h('span', { class: 'tile-sub' }, fmtCents(sumDues(list, 'feesCents')) + ' in 10¢ fees + ' + fmtCents(sumDues(list, 'collectedCents')) + ' dues' + (list.some((x) => x.dues && x.dues.live === false) ? ' · test mode' : ''))),
+    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault fees earned'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'vaultCents'))), h('span', { class: 'tile-sub' }, fmtCents(sumDues(list, 'feesCents')) + ' in tap fees + ' + fmtCents(sumDues(list, 'collectedCents')) + ' dues' + (list.some((x) => x.dues && x.dues.live === false) ? ' · test mode' : ''))),
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Dues owed'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'owedCents'))), h('span', { class: 'tile-sub' }, 'Waiting for card sales')),
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault owes shops'), h('span', { class: 'tile-value' }, fmtCents(list.reduce((n, x) => n + Math.max(0, num((payoutOf(x.id) || {}).owedCents)), 0))), h('span', { class: 'tile-sub' }, SH.pay.data && SH.pay.data.collects ? 'Card payments go to Core+; pay shops by hand' : 'Shops are paid by Stripe')),
     h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, 30 days'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.total30), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.sales30), 0), 'sale'))),
@@ -4505,7 +4505,7 @@ function shopDetail() {
     h('section', { class: 'panel' }, h('h2', null, 'Tap to pay, 30 days'), kv([
       ['Payments', fmtInt(t30.count) + ' · ' + fmtCents(t30.receivedCents) + (num(t30.refundedCents) ? ' · ' + fmtCents(t30.refundedCents) + ' refunded' : '')],
       ['Stripe’s card fees (the shop pays)', fmtCents(t30.stripeFeeCents)],
-      ['Vault fees earned', fmtCents(num(t30.feesCents) + num(t30.duesCents)) + ' (' + fmtCents(t30.feesCents) + ' in 10¢ fees + ' + fmtCents(t30.duesCents) + ' dues)'],
+      ['Vault fees earned', fmtCents(num(t30.feesCents) + num(t30.duesCents)) + ' (' + fmtCents(t30.feesCents) + ' in tap fees + ' + fmtCents(t30.duesCents) + ' dues)'],
       ['Vault fees, all time', fmtCents(du.vaultCents) + ' on ' + plural(du.taps, 'payment')],
     ]), num(t30.disputes) ? h('p', { class: 'hint' }, plural(t30.disputes, 'disputed payment') + ': the shop answers it in its Stripe Dashboard; Stripe covers what the shop can’t.') : null)));
   const pay = payoutPanel(d);
