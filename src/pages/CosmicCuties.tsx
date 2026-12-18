@@ -33,21 +33,17 @@ const SPEC_SECTIONS = [
 export function CosmicCuties() {
   return (
     <>
-      <header className="border-b-[3px] border-ink bg-cosmic-950 text-white">
+      <header className="bg-cosmic-950 text-white">
         <div className="wrap pt-12 pb-16 sm:pt-16">
-          <Link to="/#shelf" className="text-sm font-semibold text-white/70 hover:text-white">
-            ← All work
-          </Link>
+          <Link to="/#work" className="text-[15px] text-white/70 hover:text-white">All work</Link>
           <div className="mt-8 grid gap-12 lg:grid-cols-[1.3fr_1fr]">
             <div>
               <div className="flex items-center gap-4">
                 <img src="/img/cc-icon-2026.webp" alt="" className="size-16 rounded-2xl" />
-                <p className="eyebrow !text-cosmic-gold">
-                  Case study · {COSMIC.appStore ? 'Live on iOS and Android' : 'Live on Google Play, iOS in review'}
-                </p>
+                <p className="text-[16px] text-white/70">{COSMIC.appStore ? 'Live on iOS and Android' : 'Live on Google Play, iOS in review'}</p>
               </div>
               <h1 className="display mt-6 text-5xl leading-[1.05] sm:text-7xl">
-                Cosmic Cuties: a full game in <em className="text-cosmic-gold">three weeks</em>
+                Cosmic Cuties: a full game in three weeks
               </h1>
               <p className="mt-6 max-w-xl text-lg text-white/75">
                 A relaxing match-3 puzzle game with 500 levels, power-ups, live events and in-app purchases, built in
@@ -56,11 +52,11 @@ export function CosmicCuties() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href={COSMIC.googlePlay} className="btn bg-cosmic-gold text-cosmic-950 hover:bg-white">
-                  Google Play ↗
+                  Google Play
                 </a>
                 {COSMIC.appStore && (
                   <a href={COSMIC.appStore} className="btn border-white/40 text-white hover:bg-white/10">
-                    App Store ↗
+                    App Store
                   </a>
                 )}
               </div>
@@ -93,29 +89,25 @@ export function CosmicCuties() {
 
       <section className="wrap grid gap-12 py-16 lg:grid-cols-[1fr_1.4fr]">
         <div>
-          <p className="eyebrow">My role</p>
+          <h2 className="label">My role</h2>
           <p className="mt-3 text-lg">Everything: game design, engineering, art pipeline, monetization, release.</p>
-          <p className="eyebrow mt-8">Stack</p>
+          <h2 className="label mt-8">Stack</h2>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">
             Flutter and Dart with the Flame renderer, Supabase (PostgreSQL, remote config, analytics), RevenueCat, AdMob,
             GitHub Actions, Codemagic, and Python tooling on the Gemini image API.
           </p>
         </div>
         <div>
-          <p className="eyebrow">How it came to life</p>
+          <h2 className="label">How it came to life</h2>
           <p className="mt-4 text-[17px] leading-relaxed">
             On day one I had the board simulation, the renderer, the first screens, <strong>and a pipeline that put
             every push to main on TestFlight</strong>. From then on, every feature started as a spec with tests and exit
             criteria, and every merge went through static analysis and the full test suite in CI.
           </p>
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Feature specs">
-            {SPECS.map((s, i) => (
-              <li key={s} className="chip">
-                <span className="font-mono text-muted">S{i + 1}</span> {s}
-              </li>
-            ))}
-          </ul>
-          <p className="eyebrow mt-10">Since launch</p>
+          <p className="mt-6 text-[15px] leading-relaxed text-muted">
+            <span className="font-semibold text-ink">The 15 specs:</span> {SPECS.join(', ')}.
+          </p>
+          <h2 className="label mt-10">Since launch</h2>
           <p className="mt-4 text-[17px] leading-relaxed">
             Version {COSMIC.version} is live on both the App Store and Google Play, with a whole new look: a starry
             night sky, a porcelain board and all 24 cuties redrawn. The next update is already in testing: a rebuilt
@@ -126,7 +118,6 @@ export function CosmicCuties() {
       </section>
 
       <section aria-labelledby="cc-stories" className="wrap pb-8">
-        <p className="eyebrow">Challenges</p>
         <h2 id="cc-stories" className="display mt-3 text-4xl sm:text-5xl">
           Hard problems in a "simple" game
         </h2>
@@ -204,7 +195,6 @@ export function CosmicCuties() {
       <section className="bg-cosmic-950 text-white">
         <div className="wrap grid gap-12 py-16 lg:grid-cols-[1fr_1.3fr]">
           <div>
-            <p className="eyebrow !text-cosmic-gold">The process</p>
             <h2 className="display mt-3 text-4xl">How a spec keeps a project on track</h2>
             <p className="mt-4 text-white/75">
               Speed wasn't the hard part; scope was. Every feature
@@ -223,22 +213,22 @@ export function CosmicCuties() {
       </section>
 
       <section className="wrap py-16">
-        <div className="grid gap-6 sm:grid-cols-3">
-          <div className="brut shadow-hard rounded-2xl bg-white p-6">
+        <div className="grid max-w-3xl gap-6">
+          <div className="border-t border-line pt-6">
             <h3 className="font-semibold">Monetization</h3>
             <p className="mt-2 text-[15px] text-muted">
               Real store purchases through RevenueCat, a Cosmic Pass subscription, and rewarded ads that tell the player
               when a video isn't ready instead of failing silently.
             </p>
           </div>
-          <div className="brut shadow-hard rounded-2xl bg-white p-6">
+          <div className="border-t border-line pt-6">
             <h3 className="font-semibold">Art pipeline</h3>
             <p className="mt-2 text-[15px] text-muted">
               About 950 lines of Python that generate art, audio and icons with the Gemini image API, passing reference
               images so every new sheet matches the first one's style.
             </p>
           </div>
-          <div className="brut shadow-hard rounded-2xl bg-white p-6">
+          <div className="border-t border-line pt-6">
             <h3 className="font-semibold">Delivery</h3>
             <p className="mt-2 text-[15px] text-muted">
               GitHub Actions runs analysis and {COSMIC.tests} tests on every push and pull request. Codemagic signs and ships main
@@ -249,7 +239,7 @@ export function CosmicCuties() {
 
         <div className="mt-14 flex flex-wrap items-center justify-between gap-4">
           <Link to="/work/core-plus" className="btn-ghost">
-            ← Core+ case study
+            Core+ case study
           </Link>
           <Link to="/#contact" className="btn-primary">
             Get in touch

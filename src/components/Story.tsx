@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react'
 
 type Props = {
-  index: number
+  /** Kept for existing call sites; stories are no longer numbered on the page. */
+  index?: number
   title: string
   problem: ReactNode
   approach: ReactNode
   result: ReactNode
   media?: ReactNode
   tags?: string[]
-  /** Kept for existing call sites; the sticker style uses one look for every page. */
+  /** Kept for existing call sites. */
   tone?: string
 }
 
@@ -16,35 +17,22 @@ type Props = {
  * One engineering story: what went wrong, what I did, what changed.
  * Problem → approach → result is the order an interviewer asks for it.
  */
-export function Story({ index, title, problem, approach, result, media, tags = [] }: Props) {
+export function Story({ title, problem, approach, result, media, tags = [] }: Props) {
   return (
-    <article
-      className={`brut shadow-hard mt-10 grid gap-8 rounded-3xl bg-white p-6 sm:p-9 ${media ? 'md:grid-cols-[1fr_240px] md:gap-12' : ''}`}
-    >
-      <div>
-        <span className="brut inline-flex size-12 items-center justify-center rounded-full bg-pop display text-lg">
-          {index}
-        </span>
-        <h3 className="display mt-4 text-3xl leading-tight sm:text-4xl">{title}</h3>
-        <dl className="mt-6 grid gap-5 text-[15px] leading-relaxed sm:grid-cols-[120px_1fr]">
-          <dt className="eyebrow pt-1 !text-ink">The problem</dt>
-          <dd>{problem}</dd>
-          <dt className="eyebrow pt-1 !text-ink">What I did</dt>
-          <dd>{approach}</dd>
-          <dt className="eyebrow pt-1 !text-ink">Result</dt>
-          <dd className="brut rounded-xl bg-sun px-4 py-3 font-semibold">{result}</dd>
+    <article className={`grid gap-8 border-t border-line py-12 ${media ? 'md:grid-cols-[1fr_220px] md:gap-14' : ''}`}>
+      <div className="max-w-3xl">
+        <h3 className="display text-[1.75rem] leading-tight sm:text-[2rem]">{title}</h3>
+        <dl className="mt-6 grid gap-x-8 gap-y-4 text-[16px] leading-relaxed sm:grid-cols-[110px_1fr]">
+          <dt className="label">The problem</dt>
+          <dd className="text-ink/85">{problem}</dd>
+          <dt className="label">What I did</dt>
+          <dd className="text-ink/85">{approach}</dd>
+          <dt className="label">Result</dt>
+          <dd className="font-medium">{result}</dd>
         </dl>
-        {tags.length > 0 && (
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Skills used">
-            {tags.map((t) => (
-              <li key={t} className="chip">
-                {t}
-              </li>
-            ))}
-          </ul>
-        )}
+        {tags.length > 0 && <p className="mt-6 text-[14px] text-muted">{tags.join(' · ')}</p>}
       </div>
-      {media && <div className="mx-auto w-full max-w-[240px]">{media}</div>}
+      {media && <div className="mx-auto w-full max-w-[220px]">{media}</div>}
     </article>
   )
 }

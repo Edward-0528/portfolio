@@ -38,21 +38,17 @@ export function VaultTcg() {
   const onPlay = vaultOnPlay()
   return (
     <>
-      <header className="border-b-[3px] border-ink bg-vault-950 text-white">
+      <header className="bg-vault-950 text-white">
         <div className="wrap pt-12 pb-16 sm:pt-16">
-          <Link to="/#vault" className="text-sm font-semibold text-white/70 hover:text-white">
-            ← All work
-          </Link>
+          <Link to="/#work" className="text-[15px] text-white/70 hover:text-white">All work</Link>
           <div className="mt-8 grid gap-12 lg:grid-cols-[1.3fr_1fr]">
             <div>
               <div className="flex items-center gap-4">
                 <img src="/img/vt-icon.webp" alt="" className="size-16 rounded-2xl" />
-                <p className="eyebrow !text-vault-mint">
-                  Case study · {onPlay ? 'Live on iOS and Android' : 'Live on iOS, Android on Dec 25'}
-                </p>
+                <p className="text-[16px] text-white/70">{onPlay ? 'Live on iOS and Android' : 'Live on iOS, Android on Dec 25'}</p>
               </div>
               <h1 className="display mt-6 text-5xl leading-[1.05] sm:text-7xl">
-                Vault TCG: a card scanner that grew a <em className="text-vault-mint">marketplace</em>
+                Vault TCG: a card scanner that grew a marketplace
               </h1>
               <p className="mt-6 max-w-xl text-lg text-white/75">
                 It started as a way to scan a trading card and see what it's worth. Five weeks later it's a collection
@@ -61,15 +57,15 @@ export function VaultTcg() {
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <a href={VAULT.appStore} className="btn bg-vault-mint text-ink hover:bg-white">
-                  App Store ↗
+                  App Store
                 </a>
                 {onPlay && (
                   <a href={VAULT.googlePlay} className="btn border border-white/25 hover:bg-white/10">
-                    Google Play ↗
+                    Google Play
                   </a>
                 )}
                 <a href={VAULT.web} className="btn border border-white/25 hover:bg-white/10">
-                  Website ↗
+                  Website
                 </a>
               </div>
             </div>
@@ -98,9 +94,9 @@ export function VaultTcg() {
 
       <section className="wrap grid gap-12 py-16 lg:grid-cols-[1fr_1.4fr]">
         <div>
-          <p className="eyebrow">My role</p>
+          <h2 className="label">My role</h2>
           <p className="mt-3 text-lg">Solo founder and engineer: product, design, app, server, payments, store listings and support.</p>
-          <p className="eyebrow mt-8">Stack</p>
+          <h2 className="label mt-8">Stack</h2>
           <p className="mt-3 text-[15px] leading-relaxed text-muted">
             React Native 0.88 on Expo SDK 58 with Expo Router, TypeScript, React Native Skia and Reanimated. Supabase
             (PostgreSQL, Row-Level Security, Edge Functions, cron). Gemini for card recognition. Stripe Connect and Stripe
@@ -108,8 +104,8 @@ export function VaultTcg() {
           </p>
         </div>
         <div>
-          <p className="eyebrow">How it came to life</p>
-          <ol className="mt-5 border-l-[3px] border-ink">
+          <h2 className="label">How it came to life</h2>
+          <ol className="mt-5 border-l border-line">
             {TIMELINE.map((t) => (
               <li key={t.when} className="relative pb-6 pl-6 last:pb-0">
                 <span className="absolute top-1.5 -left-[5px] size-2.5 rounded-full bg-accent" aria-hidden="true" />
@@ -122,7 +118,6 @@ export function VaultTcg() {
       </section>
 
       <section aria-labelledby="stories" className="wrap pb-8">
-        <p className="eyebrow">Challenges</p>
         <h2 id="stories" className="display mt-3 text-4xl sm:text-5xl">
           What went wrong, and what I did about it
         </h2>
@@ -250,10 +245,9 @@ export function VaultTcg() {
         />
       </section>
 
-      <section className="border-y-[3px] border-ink bg-white">
+      <section className="border-y border-line bg-white">
         <div className="wrap py-16">
-          <p className="eyebrow">Inside the product</p>
-          <h2 className="display mt-3 text-4xl">From one scan to a whole collection</h2>
+          <h2 className="display text-4xl">From one scan to a whole collection</h2>
           <p className="mt-4 max-w-2xl text-muted">
             Scan a card or a binder page, see every finish's price, file it in binders that fill themselves, then build
             decks from what you own and buy what's missing.
@@ -268,17 +262,17 @@ export function VaultTcg() {
       </section>
 
       <section className="wrap py-16">
-        <p className="eyebrow">Engineering practices</p>
+        <h2 className="label">Engineering practices</h2>
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           {PRACTICES.map((p) => (
-            <div key={p.title} className="brut shadow-hard rounded-2xl bg-white p-6">
+            <div key={p.title} className="border-t border-line pt-6">
               <h3 className="text-lg font-semibold">{p.title}</h3>
               <p className="mt-2 text-[15px] leading-relaxed text-muted">{p.body}</p>
             </div>
           ))}
         </div>
 
-        <div className="mt-14 grid gap-8 brut shadow-hard-lg rounded-3xl bg-vault-950 p-8 text-white sm:p-10 lg:grid-cols-[1fr_1.4fr]">
+        <div className="mt-14 grid gap-8 rounded-[1.75rem] bg-vault-950 p-8 text-white sm:p-10 lg:grid-cols-[1fr_1.4fr]">
           <h2 className="display text-3xl sm:text-4xl">What I'd do differently</h2>
           <ul className="space-y-4 text-white/80">
             <li>
@@ -298,9 +292,9 @@ export function VaultTcg() {
 
         <div className="mt-14 flex flex-wrap items-center justify-between gap-4">
           <Link to="/work/cosmic-cuties" className="btn-primary">
-            Next: Cosmic Cuties →
+            Next: Cosmic Cuties
           </Link>
-          <Link to="/#process" className="text-sm underline underline-offset-4">
+          <Link to="/#approach" className="text-sm underline underline-offset-4">
             How I build and ship
           </Link>
         </div>

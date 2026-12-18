@@ -3,30 +3,20 @@
 @theme {
   /* Inter stays the base font so the app policy pages (outside the portfolio layout) look unchanged. */
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-grotesk: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Archivo Black', 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-hand: 'Caveat', ui-rounded, cursive;
+  /* The portfolio itself uses one family. */
+  --font-body: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-paper: #f6f4ef;
-  --color-ink: #111111;
-  --color-muted: #3f3c35;
-  --color-line: #111111;
+  --color-paper: #f7f7f4;
+  --color-ink: #16181a;
+  --color-muted: #5c6064;
+  --color-line: #e2e2dc;
   --color-accent: #1f6f50;
 
-  /* Sticker-shelf palette. `sun` and `pop` are overridden per theme by the palette switcher in Layout. */
-  --color-sun: #ffe14d;
-  --color-pop: #ff7ac6;
-  --color-mint: #bff0d4;
-  --color-lilac: #d9ccff;
-  --color-peach: #ffd3b8;
-  --color-sky: #bfe3ff;
-
-  /* Core+ brand: deep green with a mint highlight */
+  /* Each app's own colors, taken from its icon and screens. */
   --color-core-950: #0b1a14;
   --color-core-900: #10241b;
   --color-core-mint: #7fe0b0;
 
-  /* Cosmic Cuties brand: night purple with a star gold */
   --color-vault-950: #0f1517;
   --color-vault-mint: #4fe0b6;
   --color-vault-lilac: #b79cff;
@@ -34,84 +24,65 @@
   --color-cosmic-950: #241640;
   --color-cosmic-800: #3d2a6b;
   --color-cosmic-gold: #ffd166;
+
+  --color-cmw: #e4f1fb;
+  --color-cmw-ink: #12324a;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 6rem;
+    scroll-padding-top: 5rem;
   }
   body {
     @apply bg-paper text-ink font-sans antialiased;
   }
   ::selection {
-    @apply bg-ink text-sun;
+    @apply bg-ink text-white;
   }
   :focus-visible {
-    @apply outline-3 outline-offset-2 outline-ink;
+    @apply outline-2 outline-offset-2 outline-ink;
   }
 }
 
 /* Shared building blocks. @utility (not @layer components) so they can @apply each other in Tailwind v4. */
 @utility wrap {
-  @apply mx-auto w-full max-w-[1280px] px-5 sm:px-10;
+  @apply mx-auto w-full max-w-[1200px] px-5 sm:px-10;
 }
-@utility eyebrow {
-  @apply font-grotesk text-xs font-bold tracking-[0.14em] uppercase text-muted;
+/* A small heading at reading size, sentence case. */
+@utility label {
+  @apply font-body text-[15px] font-semibold text-ink;
 }
 @utility display {
-  @apply font-display font-normal tracking-tight;
+  @apply font-body font-semibold tracking-[-0.025em];
 }
-/* Thick outline + hard offset shadow: the sticker look. */
-@utility brut {
-  @apply border-[3px] border-ink;
-}
-@utility shadow-hard {
-  box-shadow: 6px 6px 0 var(--color-ink);
-}
-@utility shadow-hard-lg {
-  box-shadow: 10px 10px 0 var(--color-ink);
-}
-@utility shadow-hard-pop {
-  box-shadow: 5px 5px 0 var(--color-pop);
-}
-/* Straightens a tilted sticker on hover. */
-@utility wiggle {
-  @apply transition duration-200 hover:rotate-0 hover:-translate-y-1.5;
-}
-@utility chip {
-  @apply inline-block rounded-full border-2 border-ink bg-white text-ink px-2.5 py-1 font-grotesk text-xs font-bold;
+/* A hairline frame for screenshots and panels. */
+@utility frame {
+  @apply border border-black/10;
 }
 @utility btn {
-  @apply inline-flex items-center gap-2 rounded-xl border-[3px] border-ink px-5 py-3 font-grotesk text-[15px] font-bold transition hover:-translate-x-0.5 hover:-translate-y-0.5;
+  @apply inline-flex items-center gap-2 rounded-full px-5 py-2.5 font-body text-[15px] font-medium transition-colors;
 }
 @utility btn-primary {
-  @apply btn bg-ink text-white shadow-hard-pop;
+  @apply btn bg-ink text-white hover:bg-black;
 }
 @utility btn-ghost {
-  @apply btn bg-white text-ink shadow-hard;
+  @apply btn border border-black/15 bg-white text-ink hover:border-ink;
+}
+@utility btn-light {
+  @apply btn bg-white text-ink hover:bg-white/85;
+}
+@utility btn-outline-light {
+  @apply btn border border-white/30 text-white hover:bg-white/10;
 }
 
-/* The screenshot rail scrolls sideways on small screens instead of shrinking phones to stamps. */
+/* Screenshot rows scroll sideways on small screens instead of shrinking phones to stamps. */
 .rail {
   scrollbar-width: thin;
   scroll-snap-type: x mandatory;
 }
 .rail > * {
   scroll-snap-align: start;
-}
-
-/* Tech marquee: the content is duplicated in the markup so the loop is seamless. */
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-.marquee {
-  animation: marquee 40s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,22 +3,16 @@ type Props = {
   alt: string
   caption?: string
   className?: string
-  /** Store marketing images already include their own device frame. */
+  /** Kept for existing call sites; every screenshot now uses the same quiet frame. */
   framed?: boolean
 }
 
-/** A phone screenshot with a thick sticker outline and hard shadow. */
-export function Phone({ src, alt, caption, className = '', framed = true }: Props) {
+/** A phone screenshot in a thin frame with rounded corners. */
+export function Phone({ src, alt, caption, className = '' }: Props) {
   return (
     <figure className={`shrink-0 ${className}`}>
-      <img
-        src={src}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        className={`brut shadow-hard w-full bg-ink ${framed ? 'rounded-[1.75rem]' : 'rounded-2xl'}`}
-      />
-      {caption && <figcaption className="mt-3 text-center text-sm font-semibold">{caption}</figcaption>}
+      <img src={src} alt={alt} loading="lazy" decoding="async" className="frame w-full rounded-[1.4rem] bg-black/5" />
+      {caption && <figcaption className="mt-3 text-center text-[14px] text-muted">{caption}</figcaption>}
     </figure>
   )
 }
