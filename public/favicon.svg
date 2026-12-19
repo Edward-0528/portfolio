@@ -1,12 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- Sticker tile: hard black shadow, yellow face, thick outline, chunky E and a pink dot. Drawn with shapes, no fonts. -->
-  <rect x="8" y="8" width="53" height="53" rx="13" fill="#111"/>
-  <rect x="3" y="3" width="53" height="53" rx="13" fill="#ffe14d" stroke="#111" stroke-width="4"/>
-  <g fill="#111">
-    <rect x="15" y="14" width="10" height="31" rx="2"/>
-    <rect x="15" y="14" width="24" height="8.5" rx="2"/>
-    <rect x="15" y="25.25" width="19" height="8.5" rx="2"/>
-    <rect x="15" y="36.5" width="24" height="8.5" rx="2"/>
-  </g>
-  <circle cx="46" cy="44" r="4.5" fill="#ff7ac6" stroke="#111" stroke-width="2.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Plain E in the site's ink and paper colors. Edges sit on even units so they stay sharp at 16px. Flips on dark browser themes. -->
+  <style>
+    .tile { fill: #16181a }
+    .letter { fill: #f7f7f4 }
+    @media (prefers-color-scheme: dark) {
+      .tile { fill: #f7f7f4 }
+      .letter { fill: #16181a }
+    }
+  </style>
+  <rect class="tile" width="32" height="32" rx="7"/>
+  <path class="letter" d="M10 6h14v4H14v4h8v4h-8v4h10v4H10z"/>
 </svg>
