@@ -195,6 +195,8 @@ h3.move-title { margin: 0; font: 600 16px/1.3 var(--display); letter-spacing: 0;
 .queue li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); } .queue li:first-child { border-top: 0; }
 .q-n { font: 600 24px/1.2 var(--display); color: var(--faint); } .queue li.on .q-n { color: var(--text); }
 .btn.gap { margin-top: 14px; }
+.linkish { appearance: none; -webkit-appearance: none; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; } .linkish:hover { text-decoration: underline; }
+@media (pointer: coarse) { .linkish { min-height: 40px; } }
 .stands { margin: 0 0 16px; padding: 0 0 0 18px; display: grid; gap: 5px; max-width: 80ch; }
 .smalls { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px 26px; margin-bottom: 26px; }
 .small { margin: 0; min-width: 0; } .small figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
@@ -203,6 +205,11 @@ h3.move-title { margin: 0; font: 600 16px/1.3 var(--display); letter-spacing: 0;
 @media (max-width: 560px) { .hero-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hero-tab { padding: 12px 14px; } .ht-value { font-size: 23px; } .move { flex-direction: column; gap: 12px; } .move-act { flex-direction: row; flex-wrap: wrap; } .queue li { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; } .queue li .q-n { grid-column: 1 / -1; } .smalls { grid-template-columns: minmax(0, 1fr); } }
 .panel.note { border-color: var(--warn-line); background: var(--warn-soft); margin-bottom: 14px; }
 .panel.insight ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--soft); }
+.tiles.shop-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 18px; } @media (max-width: 900px) { .tiles.shop-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grain-head { align-items: center; flex-wrap: wrap; } .grain-head .seg button { white-space: nowrap; }
+#shop-detail { margin-top: 26px; scroll-margin-top: 80px; } .acts.gap { margin-top: 14px; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin: 18px 0; align-items: start; }
+.nudges { list-style: none; margin: 6px 0 0; padding: 0; } .nudges li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); } .nudges li:first-child { border-top: 0; } .nudges .sub { display: block; }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; margin: 14px 0; align-items: start; }
 .funnel ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 12px; }
 .f-row { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
@@ -604,7 +611,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
 
     <section id="panel-shops" class="tabpanel" role="tabpanel" aria-labelledby="tab-shops" hidden>
       <div class="bar">
-        <p class="hint lead grow">Card shops using Store mode: their registers, team, locations and what they ring up. Cash and other payments are only recorded. Each shop takes tap to pay on its own Stripe account (shops from the Vault-collects days may still show what Vault owes them). Vault gets 10¢ + 1% a payment (10¢ alone before 17 Dec 2026) plus any register dues (2 registers included, $3 a month for each extra, taken from card sales, at most 10% of each).</p>
+        <p class="hint lead grow">What Vault earns from card shops, and how each one is doing. Vault gets 10¢ + 1% of every card tap, $3 a month for each register past two, and the owner’s Vault Pro (after the store’s cut and tax, as RevenueCat estimates it; counted since December 20, 2026). Your own shop is never counted.</p>
         <div class="end"><button type="button" class="btn" id="shops-refresh">Refresh</button></div>
       </div>
       <div id="shops-body"></div>
@@ -1229,7 +1236,8 @@ const S = {
   // { kind: 'settings' } or { kind: 'add' }. q: the card list's filter.
   vault: { st: slot(), show: 'open', form: null, q: '' },
   // pick: the shop opened below the list; seats: the shop whose seats are being changed.
-  shops: { st: slot(), pick: null, one: slot(), seats: null, pay: slot() },
+  // rev: what Vault earns from shops (vault_admin_shop_revenue); grain and metric: what its graph shows.
+  shops: { st: slot(), pick: null, one: slot(), seats: null, pay: slot(), rev: slot(), grain: 'day', metric: 'total' },
 };
 const wide = window.matchMedia('(min-width: 1181px)');
 
@@ -1285,7 +1293,7 @@ function autoRefresh() {
   }
 }
 function resetData() {
-  for (const st of [S.overview, S.insights.st, S.insights.visitors, S.insights.person, S.money.st, S.tax.st, S.sellers.st, S.market.st, S.packs.st, S.vault.st, S.shops.st, S.shops.one]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
+  for (const st of [S.overview, S.insights.st, S.insights.visitors, S.insights.person, S.money.st, S.tax.st, S.sellers.st, S.market.st, S.packs.st, S.vault.st, S.shops.st, S.shops.one, S.shops.pay, S.shops.rev]) { st.seq++; st.data = null; st.loading = false; st.error = null; }
   S.sellers.open = null;
   S.market.buy = S.market.form = null;
   S.vault.form = null;
@@ -1307,7 +1315,7 @@ function resetData() {
 }
 
 /* ---- Overview ---- */
-const loadOverview = () => { loadNeeds(QUIET); if (S.tab === 'overview') loadGraphs(); return load(S.overview, () => rpc('vault_shop_overview', {}), renderOverview); };
+const loadOverview = () => { loadNeeds(QUIET); loadRevenue(); if (S.tab === 'overview') loadGraphs(); return load(S.overview, () => rpc('vault_shop_overview', {}), renderOverview); };
 
 function setLive(live) {
   S.live = live;
@@ -1361,6 +1369,7 @@ function renderOverview() {
         row(owed ? fmtCents(owed) : 0, 'Seller payouts', owed ? 'Commissions past the hold, ready to pay' : 'Nothing owed', 'Open Sellers', () => selectTab('sellers')))),
     h('div', { class: 'plan-side' },
       move ? h('section', { class: 'panel moves' }, h('h2', null, 'Best next move'), h('ol', null, moveRow(ins, move, 0)), h('button', { type: 'button', class: 'btn small', onclick: () => selectTab('insights') }, 'See all ideas')) : null,
+      revenuePanel(),
       h('section', { class: 'panel' }, h('h2', null, 'Money so far'), kv([
         ['Sales', fmtCents(sales.cents) + ' from ' + plural(sales.count, 'payment')],
         ['Refunded', fmtCents(pay.refunded_cents)], ['Lost to chargebacks', fmtCents(pay.lost_cents)],
@@ -3865,9 +3874,9 @@ function niceStep(max, whole) {
 }
 /* o: { label, days: [iso], series: [{ name, values, cls: 'now' | 'before', days }], fmt, axis, height, marks: [{ day, note }], whole, small } */
 function lineChart(o) {
-  const fmt = o.fmt || fmtInt, axis = o.axis || fmt, n = o.days.length, H = o.height || 300;
+  const fmt = o.fmt || fmtInt, axis = o.axis || fmt, n = o.days.length, H = o.height || 300, per = o.per || 'day', tick = o.tick || dayLabel, long = o.long || dayLong, named = o.named || tick;
   const tip = h('div', { class: 'lc-tip', hidden: true });
-  const plot = h('div', { class: 'lc-plot', tabIndex: 0, role: 'img', 'aria-label': o.label + ', one point per day, ' + dayLabel(o.days[0]) + ' to ' + dayLabel(o.days[n - 1]) + '. Use the left and right arrow keys to read each day.' });
+  const plot = h('div', { class: 'lc-plot', tabIndex: 0, role: 'img', 'aria-label': o.label + ', one point per ' + per + ', ' + tick(o.days[0]) + ' to ' + tick(o.days[n - 1]) + '. Use the left and right arrow keys to read each ' + per + '.' });
   let drawn = 0, at = -1, geo = null;
   const marksOn = (day) => (o.marks || []).filter((m) => m.day === day);
   function show(i) {
@@ -3879,8 +3888,8 @@ function lineChart(o) {
       dot.setAttribute('class', 'lc-dot ' + o.series[k].cls + (v == null ? '' : ' on'));
       if (v != null) { dot.setAttribute('cx', geo.x(i)); dot.setAttribute('cy', geo.y(num(v))); }
     });
-    clear(tip).append(h('div', { class: 'lc-day' }, dayLong(o.days[i])));
-    for (const s of o.series) tip.append(h('div', { class: 'lc-read' }, h('i', { class: 'key ' + s.cls }), h('b', null, s.values[i] == null ? 'No data' : fmt(s.values[i])), h('span', null, s.days && s.days[i] ? dayLabel(s.days[i]) : s.name)));
+    clear(tip).append(h('div', { class: 'lc-day' }, long(o.days[i])));
+    for (const s of o.series) tip.append(h('div', { class: 'lc-read' }, h('i', { class: 'key ' + s.cls }), h('b', null, s.values[i] == null ? 'No data' : fmt(s.values[i])), h('span', null, s.days && s.days[i] ? named(s.days[i]) : s.name)));
     for (const m of marksOn(o.days[i])) tip.append(h('div', { class: 'lc-note' }, m.note));
     tip.hidden = false;
     const w = tip.offsetWidth, left = geo.x(i) + 14 + w > geo.W ? geo.x(i) - w - 14 : geo.x(i) + 14;
@@ -3892,7 +3901,7 @@ function lineChart(o) {
     const vals = o.series.flatMap((s) => s.values.filter((v) => v != null).map(num));
     const step = niceStep(Math.max(...vals, o.floor || (o.whole ? 4 : 1)), o.whole), ticks = Math.max(Math.ceil(Math.max(...vals, o.floor || (o.whole ? 4 : 1)) / step), 1), top = step * ticks;
     const L = Math.max(...Array.from({ length: ticks + 1 }, (_, i) => axis(step * i).length)) * 7 + 12, R = 14, T = 14, B = 26, iw = W - L - R, ih = H - T - B;
-    const x = (i) => L + (n === 1 ? iw / 2 : (iw * i) / (n - 1)), y = (v) => T + ih - (v / top) * ih;
+    const x = (i) => L + (n === 1 ? iw / 2 : (iw * i) / (n - 1)), y = (v) => T + ih - (Math.max(v, 0) / top) * ih;   // a day of refunds sits on the line; its readout has the amount
     const svg = sv('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, 'aria-hidden': 'true' });
     for (let i = 0; i <= ticks; i++) {
       if (o.small && i % 2 && ticks > 2 && i !== ticks) continue;
@@ -3900,7 +3909,7 @@ function lineChart(o) {
     }
     const stride = Math.max(1, Math.ceil((n - 1) / Math.max(1, Math.floor(iw / 76)))), shown = [];
     for (let i = n - 1; i >= 0; i -= stride) shown.push(i);
-    for (const i of shown) svg.append(sv('text', { x: x(i), y: H - 6, class: 'lc-axis', 'text-anchor': i === n - 1 ? 'end' : x(i) < L + 20 ? 'start' : 'middle' }, dayLabel(o.days[i])));
+    for (const i of shown) svg.append(sv('text', { x: x(i), y: H - 6, class: 'lc-axis', 'text-anchor': i === n - 1 ? 'end' : x(i) < L + 20 ? 'start' : 'middle' }, tick(o.days[i])));
     o.days.forEach((day, i) => { if (marksOn(day).length) svg.append(sv('line', { x1: x(i), x2: x(i), y1: T, y2: T + ih, class: 'lc-mark' }), sv('path', { d: 'M' + (x(i) - 5) + ' ' + (T - 10) + 'h10l-5 8z', class: 'lc-flag' })); });
     const order = o.series.slice().reverse();
     for (const s of order) {
@@ -4369,7 +4378,7 @@ function renderVisitor(box) {
 const SH = S.shops;
 const POS_ROLE = { owner: 'Owner', manager: 'Manager', clerk: 'Clerk' };
 const POS_METHOD = { cash: 'Cash', card: 'Card', tap: 'Tap to pay', credit: 'Store credit', zelle: 'Zelle', venmo: 'Venmo', cashapp: 'Cash App', other: 'Other' };
-const loadShops = () => { loadPayouts(); return load(SH.st, () => rpc('vault_admin_pos_shops', {}), renderShops); };
+const loadShops = () => { loadPayouts(); loadRevenue(); return load(SH.st, () => rpc('vault_admin_pos_shops', {}), renderShops); };
 /** While Vault collects shops' card payments (shop_settings pos_collect "vault"): what Vault owes each shop (cents). */
 const loadPayouts = () => load(SH.pay, () => rpc('vault_admin_pos_payouts', {}), renderShops);
 const payoutOf = (id) => { const p = SH.pay.data; return p && Array.isArray(p.shops) ? (p.shops.find((x) => x.id === id) || {}).payout || null : null; };
@@ -4429,7 +4438,8 @@ function loadShop(id) {
 function pickShop(id) {
   SH.pick = SH.pick === id ? null : id;
   SH.one.data = null;
-  if (SH.pick) loadShop(SH.pick); else renderShops();
+  if (SH.pick) return loadShop(SH.pick);
+  renderShops();
 }
 async function saveSeats(sh, input, btn) {
   const n = parseInt(input.value, 10);
@@ -4449,41 +4459,181 @@ async function saveSeats(sh, input, btn) {
 }
 /** A total over the shops' `dues` (vault_tcg.pos_dues_json: cents, in the current Stripe mode). */
 const sumDues = (list, k) => list.reduce((n, x) => n + num(x.dues && x.dues[k]), 0);
+
+/* What Vault earns from shops: vault_admin_shop_revenue. Days, weeks and months are cut in this browser's time zone. */
+let revenueAt = 0;
+const showRevenue = () => { if (S.tab === 'overview') renderOverview(); else if (S.tab === 'shops') renderShops(); };
+const loadRevenue = () => {
+  // In the background it is asked for at most every two minutes, like the graphs.
+  if (QUIET && SH.rev.data && Date.now() - revenueAt < 120000) return Promise.resolve(false);
+  revenueAt = Date.now();
+  let tz = 'UTC';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_) { /* UTC then */ }
+  return load(SH.rev, () => rpc('vault_admin_shop_revenue', { p_tz: tz }), showRevenue);
+};
+const shiftDay = (iso, days) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+const shiftMonth = (iso, months) => { const d = new Date(iso.slice(0, 7) + '-01T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + months); return d.toISOString().slice(0, 10); };
+const weekOf = (iso) => shiftDay(iso, -((new Date(iso + 'T12:00:00Z').getUTCDay() + 6) % 7));   // Monday
+const monthLabel = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'short' });
+const monthLong = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+/* n: points drawn, with as many again before them for the paler line. */
+const GRAINS = {
+  day: { name: 'By day', n: 30, of: (d) => d, step: shiftDay, now: (r) => r.today, span: '30 days', tick: dayLabel, long: dayLong },
+  week: { name: 'By week', n: 12, of: weekOf, step: (d, k) => shiftDay(d, 7 * k), now: (r) => r.week, span: '12 weeks', tick: dayLabel, long: (d) => 'Week of ' + dayLabel(d) },
+  month: { name: 'By month', n: 12, of: (d) => d.slice(0, 7) + '-01', step: shiftMonth, now: (r) => r.month, span: '12 months', tick: monthLabel, long: monthLong },
+};
+const dollarsAxis = (v) => '$' + fmtInt(Math.round(v / 100));
+const REVENUE = {
+  total: { name: 'Vault earned', of: (x) => num(x.taps_cents) + num(x.dues_cents) + num(x.pro_cents) },
+  taps_cents: { name: 'Card tap fees' },
+  dues_cents: { name: 'Extra registers' },
+  pro_cents: { name: 'Vault Pro' },
+  card_cents: { name: 'Cards charged', note: 'What customers paid by card tap. The shops keep this, less their fees.' },
+  shops: { name: 'New shops', whole: true, rows: (r) => r.joined, of: (x) => num(x.shops) },
+};
+/** One number per day, week or month, oldest first: the last `n`, and the `n` before them. */
+function revenueSeries(r, key, grain) {
+  const g = GRAINS[grain], m = REVENUE[key], sums = {};
+  for (const x of (m.rows ? m.rows(r) : r.days) || []) { const k = g.of(x.day); sums[k] = (sums[k] || 0) + (m.of ? m.of(x) : num(x[key])); }
+  const keys = Array.from({ length: g.n * 2 }, (_, i) => g.step(g.now(r), i + 1 - g.n * 2));
+  const at = (list) => list.map((k) => sums[k] || 0);
+  return { days: keys.slice(g.n), values: at(keys.slice(g.n)), daysBefore: keys.slice(0, g.n), before: at(keys.slice(0, g.n)) };
+}
+const revenueIn = (r, grain, back) => { const q = revenueSeries(r, 'total', grain); return q.values[q.values.length - 1 - (back || 0)]; };
+const counted = (r) => (r.shops || []).filter((x) => x.counted);
+
+/** Today's small panel. */
+function revenuePanel() {
+  const r = SH.rev.data;
+  if (!r) return SH.rev.error ? h('section', { class: 'panel' }, h('h2', null, 'From shops'), errorBox(SH.rev.error, loadRevenue)) : null;
+  const n = counted(r).length;
+  return h('section', { class: 'panel' }, h('h2', null, 'Vault earned from shops'), n ? kv([
+    ['Today', fmtCents(revenueIn(r, 'day'))], ['This week', fmtCents(revenueIn(r, 'week'))], ['This month', h('span', { class: 'strong' }, fmtCents(revenueIn(r, 'month')))], ['Shops', fmtInt(n)],
+  ]) : h('p', { class: 'muted' }, 'No shops besides yours yet.'),
+    h('button', { type: 'button', class: 'btn small gap', onclick: () => selectTab('shops') }, 'Open Shops'));
+}
+function revenueTiles(r) {
+  const one = (label, value, sub) => h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, label), h('span', { class: 'tile-value' }, fmtCents(value)), h('span', { class: 'tile-sub' }, sub));
+  return h('div', { class: 'tiles shop-tiles', role: 'group', 'aria-label': 'What Vault earned from shops' },
+    one('Earned today', revenueIn(r, 'day'), fmtCents(revenueIn(r, 'day', 1)) + ' yesterday'),
+    one('This week', revenueIn(r, 'week'), fmtCents(revenueIn(r, 'week', 1)) + ' last week'),
+    one('This month', revenueIn(r, 'month'), fmtCents(revenueIn(r, 'month', 1)) + ' last month'),
+    one('All time', num(r.all_cents), 'From ' + plural(counted(r).length, 'shop')));
+}
+function revenueHero(r) {
+  const g = GRAINS[SH.grain], G = REVENUE[SH.metric] ? SH.metric : 'total', m = REVENUE[G], q = revenueSeries(r, G, SH.grain), fmt = m.whole ? fmtInt : fmtCents;
+  const total = (a) => a.reduce((n, v) => n + v, 0), hasBefore = q.before.some((v) => v);
+  const series = [{ name: 'This period', cls: 'now', values: q.values, days: q.days }];
+  if (hasBefore) series.push({ name: 'Period before', cls: 'before', values: q.before, days: q.daysBefore });
+  return h('div', null,
+    h('div', { class: 'head grain-head' }, h('h2', { class: 'big' }, { day: 'Day by day', week: 'Week by week', month: 'Month by month' }[SH.grain]),
+      h('div', { class: 'seg', role: 'group', 'aria-label': 'What one point on the graph covers' }, Object.keys(GRAINS).map((k) => h('button', { type: 'button', 'data-grain': k, 'aria-pressed': k === SH.grain ? 'true' : 'false', onclick: () => { SH.grain = k; renderShops(); const b = document.querySelector('[data-grain="' + k + '"]'); if (b) b.focus(); } }, GRAINS[k].name)))),
+    h('section', { class: 'hero', 'aria-label': 'What Vault earns from shops' },
+      h('div', { class: 'hero-tabs', role: 'group', 'aria-label': 'What the graph shows' }, Object.keys(REVENUE).map((key) => {
+        const s = revenueSeries(r, key, SH.grain), cur = total(s.values), prev = total(s.before);
+        return h('button', { type: 'button', class: 'hero-tab', 'data-metric': key, 'aria-pressed': key === G ? 'true' : 'false', onclick: () => { SH.metric = key; renderShops(); const b = document.querySelector('[data-metric="' + key + '"]'); if (b) b.focus(); } },
+          h('span', { class: 'ht-name' }, REVENUE[key].name), h('span', { class: 'ht-value' }, REVENUE[key].whole ? fmtInt(cur) : fmtCents(cur)),
+          h('span', { class: 'ht-delta ' + deltaClass(cur, prev) }, deltaShort(cur, prev)));
+      })),
+      h('div', { class: 'hero-plot' },
+        lineChart({ label: m.name, days: q.days, series, fmt, axis: m.whole ? fmtInt : dollarsAxis, whole: !!m.whole, floor: m.whole ? 4 : 400, height: window.innerWidth < 600 ? 220 : 300, per: SH.grain, tick: g.tick, named: SH.grain === 'month' ? monthLong : null, long: (d) => g.long(d) + (d === g.now(r) ? ', so far' : '') }),
+        legend([['now', 'Last ' + g.span], hasBefore ? ['before', 'The ' + g.span + ' before'] : null].filter(Boolean)),
+        m.note ? h('p', { class: 'hint' }, m.note) : null)));
+}
+/** How many shops got to each step of starting. Cash sales need no card payments, so the steps don't have to shrink in order. */
+function progressPanel(r) {
+  const all = counted(r), n = all.length, row = (label, test) => {
+    const k = all.filter(test).length;
+    return h('li', null, h('div', { class: 'f-row' }, h('span', null, label), h('span', { class: 'strong' }, fmtInt(k)), h('span', { class: 'sub' }, 'of ' + plural(n, 'shop'))),
+      h('div', { class: 'f-bar' }, sv('svg', { viewBox: '0 0 100 8', preserveAspectRatio: 'none', width: '100%', height: '8', 'aria-hidden': 'true' }, sv('rect', { x: 0, y: 0, width: Math.round((k / n) * 100), height: 8, rx: 4 }))));
+  };
+  return h('section', { class: 'panel funnel' }, h('h2', null, 'How far shops got'), h('ol', null,
+    row('Made a first sale', (x) => x.first_sale_at), row('Finished card payment setup', (x) => x.card_ready), row('Took a first card tap', (x) => x.first_tap_at), row('Vault Pro on now', (x) => x.has_pro)));
+}
+const agoDays = (iso) => Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+/** Why a shop might need a hand, or null. x: its row in the list; e: its row in the revenue report. */
+function shopNudge(x, e) {
+  if (!e || !e.counted) return null;
+  if (!x.lastSaleAt) return agoDays(x.createdAt) >= 3 ? 'Opened ' + agoDays(x.createdAt) + ' days ago, no sale yet' : null;
+  if (!e.has_pro) return 'Vault Pro ended' + (e.pro_until ? ' ' + fmtDate(e.pro_until) : '');
+  if (agoDays(x.lastSaleAt) >= 14) return 'No sale in ' + agoDays(x.lastSaleAt) + ' days';
+  if (e.card_started && !e.card_ready) return 'Started card payment setup but didn’t finish';
+  return null;
+}
+function nudgePanel(list, by) {
+  const rows = list.map((x) => ({ x, why: shopNudge(x, by[x.id]) })).filter((q) => q.why);
+  return h('section', { class: 'panel' }, h('h2', null, 'Could use a hand'), rows.length
+    ? h('ul', { class: 'nudges' }, rows.slice(0, 5).map(({ x, why }) => h('li', null, h('span', null, h('span', { class: 'strong' }, x.name || 'Unnamed shop'), h('span', { class: 'sub' }, why)), h('button', { type: 'button', class: 'btn small', 'aria-label': 'Open ' + (x.name || 'this shop'), onclick: async () => { if (SH.pick !== x.id) await pickShop(x.id); const el = $('shop-detail'); if (el) el.scrollIntoView({ block: 'start' }); } }, 'Open'))))
+    : h('p', { class: 'muted' }, 'Every shop is selling.'), rows.length > 5 ? h('p', { class: 'hint' }, 'And ' + (rows.length - 5) + ' more, in the list below.') : null);
+}
+function registersPanel(list, r, by) {
+  const mine = r ? list.filter((x) => by[x.id] && by[x.id].counted) : list, selling = mine.filter((x) => num(x.sales30) > 0);
+  const earned = selling.reduce((n, x) => n + num((by[x.id] || {}).days30_cents), 0), owes = list.reduce((n, x) => n + Math.max(0, num((payoutOf(x.id) || {}).owedCents)), 0);
+  return h('section', { class: 'panel' }, h('h2', null, 'Last 30 days'), kv([
+    ['Shops that sold something', fmtInt(selling.length) + ' of ' + fmtInt(mine.length)],
+    r ? ['Earned per selling shop', selling.length ? fmtCents(Math.round(earned / selling.length)) : 'No sales yet'] : null,
+    ['Rung up, every way to pay', fmtDollars(mine.reduce((n, x) => n + num(x.total30), 0))],
+    ['Registers', fmtInt(mine.reduce((n, x) => n + num(x.seats), 0)) + ', ' + fmtCents(sumDues(mine, 'monthlyCents')) + ' a month in extras'],
+    ['Register fees still owed', fmtCents(sumDues(mine, 'owedCents'))],
+    (SH.pay.data && SH.pay.data.collects) || owes ? ['Vault owes shops', fmtCents(owes)] : null]));
+}
+function shopStatus(x, e) {
+  if (!x.lastSaleAt) return 'No sale yet';
+  if (agoDays(x.lastSaleAt) >= 14) return 'Quiet';
+  return e && e.last_tap_at && agoDays(e.last_tap_at) < 30 ? 'Selling, taking cards' : 'Selling, no card taps';
+}
+/** The picked shop's own earnings. */
+function shopEarned(d) {
+  const e = ((SH.rev.data || {}).shops || []).find((x) => x.id === d.id);
+  if (!e) return null;
+  return h('div', { class: 'two' },
+    h('section', { class: 'panel' }, h('h2', null, 'Vault earned from this shop'), kv([
+      ['Today', fmtCents(e.today_cents)], ['This week', fmtCents(e.week_cents)], ['This month', h('span', { class: 'strong' }, fmtCents(e.month_cents))], ['Last month', fmtCents(e.last_month_cents)], ['All time', h('span', { class: 'strong' }, fmtCents(e.all_cents))]]),
+      e.mine ? h('p', { class: 'hint' }, 'This is your own shop, so it isn’t in the totals.')
+        : h('div', { class: 'acts gap' }, e.counted ? null : h('span', { class: 'muted' }, 'Left out of the totals.'), h('button', { type: 'button', class: 'btn small', onclick: (ev) => countShop(d, !e.counted, ev.currentTarget) }, e.counted ? 'Don’t count this shop' : 'Count this shop'))),
+    h('section', { class: 'panel' }, h('h2', null, 'Where it came from, all time'), kv([
+      ['Card tap fees', fmtCents(e.taps_cents)], ['Extra registers', fmtCents(e.dues_cents)], ['Vault Pro', fmtCents(e.pro_cents)],
+      ['Owner’s Vault Pro', e.has_pro ? (e.pro_until ? 'On until ' + fmtDate(e.pro_until) : 'On') : e.pro_until ? 'Ended ' + fmtDate(e.pro_until) : 'None'],
+      ['Card payments', e.card_ready ? 'Ready' : e.card_started ? 'Setup not finished' : 'Not set up']])));
+}
+async function countShop(d, on, btn) {
+  const name = d.name || 'this shop';
+  if (!on && !(await confirmBox({ title: 'Leave ' + name + ' out?', body: 'For test shops. Its earnings leave the totals, and its owner’s account leaves Insights and sales too. The shop itself keeps working, and you can count it again any time.', ok: 'Don’t count it' }))) return;
+  await during(btn, async () => {
+    try { await rpc('vault_admin_shop_count', { p_shop: d.id, p_count: on }); toast(on ? 'Counted again.' : 'Left out of the totals.'); await loadRevenue(); }
+    catch (e) { if (!(e && e.handled)) toast((e && e.message) || 'That didn’t work.', true); }
+  });
+}
 function renderShops() {
-  const st = SH.st, d = st.data, box = clear($('shops-body'));
-  busy('shops', st.loading || SH.one.loading);
+  const st = SH.st, d = st.data, r = SH.rev.data, box = clear($('shops-body'));
+  busy('shops', st.loading || SH.one.loading || SH.rev.loading);
   if (st.error) box.append(errorBox(st.error, loadShops));
-  if (!d) { if (st.loading) box.append(loadingBox('Loading shops')); return; }
-  const list = Array.isArray(d) ? d : [];
-  if (!list.length) { box.append(emptyBox('No shops yet. A shop starts when someone saves Store settings or rings up a sale.')); return; }
-  const active = list.filter((x) => num(x.sales30) > 0);
-  box.append(h('div', { class: 'tiles' },
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Shops'), h('span', { class: 'tile-value' }, fmtInt(list.length)), h('span', { class: 'tile-sub' }, fmtInt(active.length) + ' sold something in 30 days')),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Registers'), h('span', { class: 'tile-value' }, fmtInt(list.reduce((n, x) => n + num(x.seats), 0))), h('span', { class: 'tile-sub' }, fmtInt(list.reduce((n, x) => n + num(x.members), 0)) + ' people on teams · ' + fmtCents(sumDues(list, 'monthlyCents')) + ' a month in dues')),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault fees earned'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'vaultCents'))), h('span', { class: 'tile-sub' }, fmtCents(sumDues(list, 'feesCents')) + ' in tap fees + ' + fmtCents(sumDues(list, 'collectedCents')) + ' dues' + (list.some((x) => x.dues && x.dues.live === false) ? ' · test mode' : ''))),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Dues owed'), h('span', { class: 'tile-value' }, fmtCents(sumDues(list, 'owedCents'))), h('span', { class: 'tile-sub' }, 'Waiting for card sales')),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Vault owes shops'), h('span', { class: 'tile-value' }, fmtCents(list.reduce((n, x) => n + Math.max(0, num((payoutOf(x.id) || {}).owedCents)), 0))), h('span', { class: 'tile-sub' }, SH.pay.data && SH.pay.data.collects ? 'Card payments go to Core+; pay shops by hand' : 'Shops are paid by Stripe')),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, 30 days'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.total30), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.sales30), 0), 'sale'))),
-    h('div', { class: 'tile' }, h('span', { class: 'tile-label' }, 'Rung up, all time'), h('span', { class: 'tile-value' }, fmtDollars(list.reduce((n, x) => n + num(x.totalAll), 0))), h('span', { class: 'tile-sub' }, plural(list.reduce((n, x) => n + num(x.salesAll), 0), 'sale')))));
-  box.append(h('div', { class: 'head' }, h('h2', null, 'Shops'), h('span', { class: 'sub' }, 'Click a shop to see its team, locations and drawers.')));
+  if (SH.rev.error) box.append(errorBox(SH.rev.error, loadRevenue));
+  if (!d || (!r && SH.rev.loading)) { if (st.loading || SH.rev.loading) box.append(loadingBox('Loading shops')); return; }
+  const by = {};
+  for (const e of (r && r.shops) || []) by[e.id] = e;
+  const rank = (x) => { const e = by[x.id] || {}; return [e.counted ? 1 : 0, num(e.month_cents), num(e.all_cents), Date.parse(x.createdAt) || 0]; };
+  const list = (Array.isArray(d) ? d.slice() : []).sort((a, b) => { const p = rank(a), q = rank(b); for (let i = 0; i < p.length; i++) if (p[i] !== q[i]) return q[i] - p[i]; return 0; });
+  if (r) {
+    box.append(revenueTiles(r), revenueHero(r));
+    box.append(h('div', { class: 'three' }, counted(r).length ? [progressPanel(r), nudgePanel(list, by)] : h('section', { class: 'panel' }, h('h2', null, 'No shops besides yours yet'), h('p', { class: 'muted' }, 'When an owner opens a shop on the website or in the app, what it earns for Vault shows here the same day.')), registersPanel(list, r, by)));
+  }
+  if (!list.length) return;
+  box.append(h('div', { class: 'head' }, h('h2', null, 'Shops'), h('span', { class: 'sub' }, 'Click a shop to see what it earned, its team, locations and drawers.')));
   box.append(table([
-    { label: 'Shop', main: true, cell: (x) => h('span', null, h('span', { class: 'strong' }, x.name || 'Unnamed shop'), num(x.openDrawers) ? tag(plural(x.openDrawers, 'drawer') + ' open', 'new') : null, h('span', { class: 'sub' }, x.owner + ' · since ' + fmtDate(x.createdAt))) },
+    { label: 'Shop', main: true, cell: (x) => { const e = by[x.id]; return h('span', null, h('button', { type: 'button', class: 'linkish strong', 'aria-expanded': SH.pick === x.id ? 'true' : 'false', onclick: (ev) => { ev.stopPropagation(); pickShop(x.id); } }, x.name || 'Unnamed shop'), e && e.mine ? tag('Yours', 'test') : e && !e.counted ? tag('Not counted', 'test') : null, e && e.counted && !e.has_pro ? tag('Pro ended', 'bad') : null, num(x.openDrawers) ? tag(plural(x.openDrawers, 'drawer') + ' open', 'new') : null, h('span', { class: 'sub' }, x.owner + ', since ' + fmtDate(x.createdAt))); } },
+    { label: 'Status', cell: (x) => shopStatus(x, by[x.id]) },
+    { label: 'Vault earned this month', num: true, cell: (x) => (by[x.id] ? fmtCents(by[x.id].month_cents) : '') },
+    { label: 'All time', num: true, cell: (x) => (by[x.id] ? fmtCents(by[x.id].all_cents) : '') },
+    { label: 'Card taps, 30 days', num: true, cell: (x) => (by[x.id] ? fmtCents(by[x.id].card30_cents) : '') },
+    { label: 'Rung up, 30 days', num: true, cell: (x) => fmtDollars(x.total30) },
     { label: 'Registers', num: true, cell: (x) => SH.seats === x.id
-      ? (() => { const inp = h('input', { type: 'number', min: 1, max: 100, value: String(x.seats), 'aria-label': 'Seats for ' + (x.name || 'this shop') }); inp.style.width = '80px';
+      ? (() => { const inp = h('input', { type: 'number', min: 1, max: 100, value: String(x.seats), 'aria-label': 'Registers for ' + (x.name || 'this shop') }); inp.style.width = '80px';
           return h('span', { class: 'acts', onclick: (ev) => ev.stopPropagation() }, inp, h('button', { type: 'button', class: 'btn small primary', onclick: (ev) => saveSeats(x, inp, ev.currentTarget) }, 'Save'), h('button', { type: 'button', class: 'btn small quiet', onclick: () => { SH.seats = null; renderShops(); } }, 'Cancel')); })()
       : h('span', null, fmtInt(num(x.members) + num(x.invites)) + ' of ' + fmtInt(x.seats), ' ', h('button', { type: 'button', class: 'btn small quiet', onclick: (ev) => { ev.stopPropagation(); SH.seats = x.id; renderShops(); } }, 'Change')) },
-    { label: 'Team', num: true, cell: (x) => fmtInt(x.members) },
-    { label: 'Locations', num: true, cell: (x) => fmtInt(x.locations) },
-    { label: 'Dues a month', num: true, cell: (x) => (x.dues && num(x.dues.monthlyCents) ? fmtCents(x.dues.monthlyCents) : 'None') },
-    { label: 'Dues owed', num: true, cell: (x) => (x.dues ? fmtCents(x.dues.owedCents) : '') },
-    { label: 'Vault fees', num: true, cell: (x) => (x.dues ? fmtCents(x.dues.vaultCents) : '') },
-    { label: 'Vault owes', num: true, cell: (x) => { const p = payoutOf(x.id); return p ? fmtCents(p.owedCents) : ''; } },
-    { label: 'Sales, 30 days', num: true, cell: (x) => fmtInt(x.sales30) },
-    { label: 'Rung up, 30 days', num: true, cell: (x) => fmtDollars(x.total30) },
-    { label: 'All time', num: true, cell: (x) => fmtDollars(x.totalAll) },
     { label: 'Last sale', cell: (x) => (x.lastSaleAt ? age(x.lastSaleAt) + ' ago' : 'None yet') },
   ], list, { caption: 'Shops', rowClass: (x) => 'click' + (SH.pick === x.id ? ' sel' : ''), onRow: (tr, x) => tr.addEventListener('click', () => { if (SH.seats !== x.id) pickShop(x.id); }) }));
-  if (SH.pick) box.append(shopDetail());
+  if (SH.pick) box.append(h('div', { id: 'shop-detail' }, shopDetail()));
 }
 function shopDetail() {
   const st = SH.one, d = st.data;
@@ -4494,6 +4644,7 @@ function shopDetail() {
   const fee = d.fee || {};
   const wrap = h('div');
   wrap.append(h('div', { class: 'head' }, h('div', null, h('h1', null, d.name || 'Unnamed shop'), h('p', { class: 'sub' }, 'Owner ' + d.owner + ' · ' + plural(d.seats, 'register') + ' · card fee ' + ({ shop: 'paid by the shop', customer: 'paid by customers', over: 'paid by customers from ' + fmtDollars(fee.at), under: 'paid by customers under ' + fmtDollars(fee.at) + ', the shop above', cash: 'cash price, ' + (fee.cash ?? 3) + '% off without a card' }[fee.mode] || 'not set') + (fee.pct != null ? ' (' + fee.pct + '% + ' + fmtDollars(fee.fixed) + ')' : '')))));
+  wrap.append(shopEarned(d));
   const du = d.dues || null, t30 = d.taps30 || {};
   if (du) wrap.append(h('div', { class: 'two' },
     h('section', { class: 'panel' }, h('h2', null, 'Registers and dues' + (du.live === false ? ' (test mode)' : '')), kv([
@@ -5574,23 +5725,54 @@ function makeDemo() {
     return { ok: true, order: o.code, status: o.status, refunded_cents: o.refunded_cents };
   };
 
-  // Store mode shops for the Shops tab.
+  // Store mode shops for the Shops tab. ?early=1: only the owner's own shop, as before the first customer.
+  const posEarly = new URLSearchParams(location.search).has('early');
   const posShops = [
-    { id: 'pos-1', name: 'Hideout Cards', owner: '@mintcondition', seats: 5, members: 3, invites: 1, locations: 2, sales30: 412, total30: 18432.55, salesAll: 3120, totalAll: 141230.4, lastSaleAt: at(0, 2), openDrawers: 1, createdAt: at(80) },
-    { id: 'pos-2', name: 'Pallet Town Games', owner: 'jo…@example.com', seats: 2, members: 1, invites: 0, locations: 1, sales30: 38, total30: 1290.1, salesAll: 61, totalAll: 2204.75, lastSaleAt: at(3, 5), openDrawers: 0, createdAt: at(21) },
-    { id: 'pos-3', name: '', owner: '@slabking', seats: 2, members: 1, invites: 0, locations: 1, sales30: 0, total30: 0, salesAll: 0, totalAll: 0, lastSaleAt: null, openDrawers: 0, createdAt: at(2) },
-  ];
+    { id: 'pos-1', name: 'Hideout Cards', owner: '@mintcondition', seats: 5, members: 3, invites: 1, locations: 2, sales30: 412, total30: 18432.55, salesAll: 1120, totalAll: 47230.4, lastSaleAt: at(0, 2), openDrawers: 1, createdAt: at(80), rate: 830, pro: 424 },
+    { id: 'pos-2', name: 'Pallet Town Games', owner: 'jo…@example.com', seats: 2, members: 1, invites: 0, locations: 1, sales30: 38, total30: 1290.1, salesAll: 61, totalAll: 2204.75, lastSaleAt: at(3, 5), openDrawers: 0, createdAt: at(41), rate: 90, pro: 424 },
+    { id: 'pos-5', name: 'Sleeve & Sorcery', owner: '@sorcerer', seats: 3, members: 2, invites: 0, locations: 1, sales30: 120, total30: 5210.25, salesAll: 120, totalAll: 5210.25, lastSaleAt: at(17, 1), openDrawers: 0, createdAt: at(26), rate: 260, pro: 3368, ended: true },
+    { id: 'pos-3', name: '', owner: '@slabking', seats: 2, members: 1, invites: 0, locations: 1, sales30: 0, total30: 0, salesAll: 0, totalAll: 0, lastSaleAt: null, openDrawers: 0, createdAt: at(6), rate: 0, pro: 0 },
+    { id: 'pos-4', name: 'Vault counter', owner: '@vault', seats: 2, members: 1, invites: 0, locations: 1, sales30: 1, total30: 0.6, salesAll: 1, totalAll: 0.6, lastSaleAt: at(4), openDrawers: 0, createdAt: at(5), rate: 0, pro: 0, mine: true },
+  ].filter((x) => !posEarly || x.mine);
+  const posOut = new Set();
+  // Every day a shop earned something: { day, taps_cents, dues_cents, pro_cents, card_cents, taps }.
+  const posRows = (x) => {
+    const age = Math.round((Date.now() - Date.parse(x.createdAt)) / 86400000), last = x.lastSaleAt ? Math.round((Date.now() - Date.parse(x.lastSaleAt)) / 86400000) : 999, out = [];
+    for (let ago = age; ago >= 0; ago--) {
+      const wave = 0.45 + (((age - ago) * 7919) % 13) / 12, dow = new Date(Date.now() - ago * 86400000).getDay(), taps = x.rate && ago >= last ? Math.round((x.rate / 100) * wave * (dow === 5 || dow === 6 ? 1.7 : 1) * (0.6 + (0.6 * (age - ago)) / age)) : 0, card = taps * 3850;
+      const row = { day: dayOf(at(ago)), taps, card_cents: card, taps_cents: taps * 10 + Math.round(card / 100), dues_cents: taps && (age - ago) % 30 === 3 ? Math.max(0, x.seats - 2) * 300 : 0, pro_cents: x.pro && age - ago >= 7 && (age - ago - 7) % (x.pro > 1000 ? 365 : 30) === 0 ? x.pro : 0 };
+      if (row.taps || row.pro_cents) out.push(row);
+    }
+    if (x.mine) out.push({ day: dayOf(at(4)), taps: 1, card_cents: 60, taps_cents: 11, dues_cents: 0, pro_cents: 0 });
+    return out;
+  };
+  api.vault_admin_shop_revenue = () => {
+    const today = dayOf(at(0)), week = weekOf(today), month = today.slice(0, 7) + '-01', lastMonth = shiftMonth(month, -1), days = {}, joined = {};
+    const shops = posShops.map((x) => {
+      const rows = posRows(x), isCounted = !x.mine && !posOut.has(x.id), sum = (test, k) => rows.filter(test).reduce((n, q) => n + (k ? q[k] : q.taps_cents + q.dues_cents + q.pro_cents), 0), any = () => true;
+      if (isCounted) {
+        joined[dayOf(x.createdAt)] = (joined[dayOf(x.createdAt)] || 0) + 1;
+        for (const q of rows) { const t = days[q.day] || (days[q.day] = { day: q.day, taps: 0, card_cents: 0, taps_cents: 0, dues_cents: 0, pro_cents: 0 }); for (const k of Object.keys(t)) if (k !== 'day') t[k] += q[k]; }
+      }
+      const tapped = rows.filter((q) => q.taps), since30 = shiftDay(today, -29);
+      return { id: x.id, counted: isCounted, mine: !!x.mine, pro_until: x.ended ? at(9) : at(-20), has_pro: !x.ended, card_ready: !!x.rate || !!x.mine, card_started: true,
+        first_sale_at: x.lastSaleAt ? x.createdAt : null, first_tap_at: tapped.length ? tapped[0].day + 'T18:00:00Z' : null, last_tap_at: tapped.length ? tapped[tapped.length - 1].day + 'T18:00:00Z' : null,
+        today_cents: sum((q) => q.day === today), week_cents: sum((q) => q.day >= week), month_cents: sum((q) => q.day >= month), last_month_cents: sum((q) => q.day >= lastMonth && q.day < month), days30_cents: sum((q) => q.day >= since30), all_cents: sum(any),
+        taps_cents: sum(any, 'taps_cents'), dues_cents: sum(any, 'dues_cents'), pro_cents: sum(any, 'pro_cents'), card30_cents: sum((q) => q.day >= since30, 'card_cents') };
+    });
+    return { tz: 'UTC', today, week, month, since: shiftMonth(month, -23), all_cents: shops.filter((x) => x.counted).reduce((n, x) => n + x.all_cents, 0), days: Object.values(days).sort((a, b) => (a.day < b.day ? -1 : 1)), joined: Object.keys(joined).sort().map((day) => ({ day, shops: joined[day] })), shops };
+  };
+  api.vault_admin_shop_count = ({ p_shop, p_count }) => { if (p_count) posOut.delete(p_shop); else posOut.add(p_shop); return { ok: true }; };
   // Register dues as vault_tcg.pos_dues_json gives them (cents).
   const posDues = (x) => {
-    const extra = Math.max(0, Math.min(x.seats, 10) - 2), taps = x.sales30 ? Math.round(x.sales30 * 0.4) : 0, accrued = extra * 300 * 3;
-    const collected = taps ? accrued - (x.id === 'pos-1' ? 300 : 0) : 0;
-    return { live: true, extra, monthlyCents: extra * 300, accruedCents: accrued, collectedCents: collected, collectedMonthCents: Math.min(collected, extra * 300), owedCents: Math.max(0, accrued - collected), creditCents: 0, feesCents: taps * 10 * 3, vaultCents: taps * 10 * 3 + collected, taps: taps * 3, months: [] };
+    const extra = Math.max(0, Math.min(x.seats, 10) - 2), rows = posRows(x), sum = (k) => rows.reduce((n, q) => n + q[k], 0), collected = sum('dues_cents'), owed = x.id === 'pos-1' ? 300 : 0;
+    return { live: true, extra, monthlyCents: extra * 300, accruedCents: collected + owed, collectedCents: collected, collectedMonthCents: Math.min(collected, extra * 300), owedCents: owed, creditCents: 0, feesCents: sum('taps_cents'), vaultCents: sum('taps_cents') + collected, taps: sum('taps'), months: [] };
   };
   api.vault_admin_pos_shops = () => posShops.map((x) => ({ ...x, dues: posDues(x) }));
   const posPayouts = {};
   const posPayout = (x) => { const list = posPayouts[x.id] || (posPayouts[x.id] = []); const taps = Math.round(x.sales30 / 3); const received = Math.round(x.total30 * 48); const fees = Math.round(received * 0.027) + taps * 15; const paid = list.reduce((n, p) => n + p.cents, 0);
-    return { live: false, collects: true, taps, receivedCents: received, feesCents: fees, earnedCents: received - fees, heldCents: taps ? 1030 : 0, paidCents: paid, owedCents: received - fees - paid, lastPaidAt: list.length ? list[0].paidAt : null, payouts: list }; };
-  api.vault_admin_pos_payouts = () => ({ live: false, collects: true, shops: posShops.map((x) => ({ id: x.id, name: x.name, owner: x.owner, payout: posPayout(x) })) });
+    return { live: false, collects: false, taps: 0, receivedCents: received, feesCents: fees, earnedCents: received - fees, heldCents: taps ? 1030 : 0, paidCents: paid, owedCents: 0, lastPaidAt: list.length ? list[0].paidAt : null, payouts: list }; };
+  api.vault_admin_pos_payouts = () => ({ live: true, collects: false, shops: posShops.map((x) => ({ id: x.id, name: x.name, owner: x.owner, payout: posPayout(x) })) });
   api.vault_admin_pos_payout_add = ({ p_shop, p_cents, p_method, p_reference, p_note }) => { const x = posShops.find((y) => y.id === p_shop); if (!x) throw new AppError('No such shop'); posPayout(x); posPayouts[p_shop].unshift({ id: 'po-' + Date.now(), cents: p_cents, method: p_method, reference: p_reference, note: p_note, paidAt: new Date().toISOString() }); return posPayout(x); };
   api.vault_admin_pos_payout_remove = ({ p_id }) => { for (const k of Object.keys(posPayouts)) posPayouts[k] = posPayouts[k].filter((p) => p.id !== p_id); return {}; };
   api.vault_admin_pos_seats = ({ p_shop, p_seats }) => { const x = posShops.find((y) => y.id === p_shop); if (!x) throw new AppError('No such shop'); x.seats = Math.max(1, Math.min(100, p_seats)); return { ok: true }; };
@@ -5604,7 +5786,7 @@ function makeDemo() {
       staff: x.id === 'pos-1' ? [{ label: '@mintcondition', role: 'owner', location: 'Main', addedAt: at(80), sales30: 190 }, { label: '@kayla', role: 'manager', location: 'Main', addedAt: at(40), sales30: 160 }, { label: '@dev_on_weekends', role: 'clerk', location: 'Show booth', addedAt: at(12), sales30: 62 }] : [{ label: x.owner, role: 'owner', location: 'Main', addedAt: x.createdAt, sales30: x.sales30 }],
       locations: x.id === 'pos-1' ? [{ name: 'Main', address: '18245 Imperial Hwy', taxRate: null, archived: false, sales30: 350, total30: 15800.2 }, { name: 'Show booth', address: 'OC Fair', taxRate: 7.75, archived: false, sales30: 62, total30: 2632.35 }] : [{ name: 'Main', address: null, taxRate: null, archived: false, sales30: x.sales30, total30: x.total30 }],
       days, methods: x.sales30 ? [{ method: 'tap', amount: r2(x.total30 * 0.48) }, { method: 'cash', amount: r2(x.total30 * 0.4) }, { method: 'venmo', amount: r2(x.total30 * 0.12) }] : [], voids30: x.sales30 ? 4 : 0, drawers,
-      dues: du, taps30: { count: taps, receivedCents: Math.round(x.total30 * 48), refundedCents: taps ? 4500 : 0, stripeFeeCents: Math.round(x.total30 * 48 * 0.027 + taps * 5), feesCents: taps * 10, duesCents: Math.min(du.collectedCents, du.monthlyCents), disputes: taps ? 1 : 0 } };
+      dues: du, taps30: { count: taps, receivedCents: Math.round(x.total30 * 48), refundedCents: taps ? 4500 : 0, stripeFeeCents: Math.round(x.total30 * 48 * 0.027 + taps * 5), feesCents: taps * 10 + Math.round(x.total30 * 0.48), duesCents: Math.min(du.collectedCents, du.monthlyCents), disputes: taps ? 1 : 0 } };
   };
   // The order search and the Needs you counts, across the three kinds of order above.
   const findRow = (kind, o) => ({ kind, code: o.code, status: o.status, at: o.paid_at || o.at, order: o });
