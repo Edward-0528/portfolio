@@ -142,7 +142,7 @@ function draw(r) {
 
   const paid = $('paid');
   for (const p of r.payments || []) {
-    paid.append(sumRow('Paid by ' + (METHOD[p.method] || 'Other'), money(p.amount)));
+    paid.append(sumRow('Paid by ' + (p.klarna ? 'Klarna' : p.via === 'phone' ? 'Card (on your phone)' : METHOD[p.method] || 'Other'), money(p.amount)));
     if (p.method === 'cash' && Number(p.tendered) > Number(p.amount)) {
       paid.append(sumRow('Cash given', money(p.tendered)), sumRow('Change', money(p.change)));
     }
