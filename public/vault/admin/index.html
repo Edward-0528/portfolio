@@ -9,7 +9,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#12151B">
 <title>Vault shop admin</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="../favicon.png">
 <style>
 @font-face { font-family: "Space Grotesk"; src: url("space-grotesk-600.ttf") format("truetype"); font-weight: 600; font-display: swap; }
 :root {
@@ -109,7 +109,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; m
 .mfa-qr { display: block; margin: 0 auto 12px; background: #fff; border-radius: 8px; padding: 8px; }
 .mfa-secret { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; margin: 4px 0 14px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.mark { width: 32px; height: 32px; flex: none; border-radius: 9px; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 16px; }
+.mark { width: 32px; height: 32px; flex: none; border-radius: 9px; background: #F9F9F4 url(/img/vt-icon.webp) center / cover; }
 .brand-text { min-width: 0; line-height: 1.25; }
 .brand-name { display: block; color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -450,7 +450,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
 <section id="view-signin" class="auth" hidden>
   <form id="signin-form" class="auth-card" novalidate>
     <div class="brand">
-      <span class="mark" aria-hidden="true">V</span>
+      <span class="mark" aria-hidden="true"></span>
       <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Shop admin</span></span>
     </div>
     <h1>Sign in</h1>
@@ -471,7 +471,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
 <section id="view-mfa" class="auth" hidden>
   <form id="mfa-form" class="auth-card" novalidate>
     <div class="brand">
-      <span class="mark" aria-hidden="true">V</span>
+      <span class="mark" aria-hidden="true"></span>
       <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Shop admin</span></span>
     </div>
     <h1 id="mfa-title">Enter your sign-in code</h1>
@@ -495,7 +495,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
 <section id="view-denied" class="auth" hidden>
   <div class="auth-card">
     <div class="brand">
-      <span class="mark" aria-hidden="true">V</span>
+      <span class="mark" aria-hidden="true"></span>
       <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Shop admin</span></span>
     </div>
     <h1>This account can't open the shop.</h1>
@@ -509,7 +509,7 @@ dialog h2 { font-size: 17px; margin-bottom: 8px; }
     <div id="demo-banner" class="demo-banner" role="status" hidden>Demo data. Nothing here is real and nothing is saved.</div>
     <header class="top-in">
       <div class="brand">
-        <span class="mark" aria-hidden="true">V</span>
+        <span class="mark" aria-hidden="true"></span>
         <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub" id="who"></span><span class="brand-sub" id="synced"></span></span>
       </div>
       <span id="mode-pill" class="pill" hidden><span id="mode-pill-text"></span><span class="wide-only" id="mode-pill-more"></span></span>

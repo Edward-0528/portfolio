@@ -9,7 +9,7 @@
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#12151B">
 <title>Vault seller dashboard</title>
-<link rel="icon" href="data:,">
+<link rel="icon" type="image/png" href="../favicon.png">
 <style>
 :root {
   color-scheme: dark;
@@ -90,7 +90,7 @@ input[type="checkbox"] { width: 18px; height: 18px; min-height: 0; padding: 0; m
 .auth-card .btn { width: 100%; margin-top: 4px; }
 .auth-card p.muted { margin-bottom: 14px; overflow-wrap: anywhere; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.mark { width: 32px; height: 32px; flex: none; border-radius: 9px; background: var(--accent); color: var(--bg); display: grid; place-items: center; font-weight: 800; font-size: 16px; }
+.mark { width: 32px; height: 32px; flex: none; border-radius: 9px; background: #F9F9F4 url(/img/vt-icon.webp) center / cover; }
 .brand-text { min-width: 0; line-height: 1.25; }
 .brand-name { display: block; color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-sub { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -333,7 +333,7 @@ main { max-width: 1100px; }
 <section id="view-signin" class="auth" hidden>
   <form id="signin-form" class="auth-card" novalidate>
     <div class="brand">
-      <span class="mark" aria-hidden="true">V</span>
+      <span class="mark" aria-hidden="true"></span>
       <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Seller dashboard</span></span>
     </div>
     <h1>Sign in</h1>
@@ -355,7 +355,7 @@ main { max-width: 1100px; }
 <section id="view-denied" class="auth" hidden>
   <div class="auth-card">
     <div class="brand">
-      <span class="mark" aria-hidden="true">V</span>
+      <span class="mark" aria-hidden="true"></span>
       <span class="brand-text"><span class="brand-name">Vault: TCG Scanner</span><span class="brand-sub">Seller dashboard</span></span>
     </div>
     <h1>This account isn't a seller yet.</h1>
@@ -370,7 +370,7 @@ main { max-width: 1100px; }
     <div id="demo-banner" class="demo-banner" role="status" hidden>Demo data. Nothing here is real.</div>
     <header class="top-in">
       <div class="brand">
-        <span class="mark" aria-hidden="true">V</span>
+        <span class="mark" aria-hidden="true"></span>
         <span class="brand-text"><span class="brand-name" id="seller-name">Seller dashboard</span><span class="brand-sub" id="who"></span></span>
       </div>
       <button type="button" class="btn small" id="refresh">Refresh</button>
