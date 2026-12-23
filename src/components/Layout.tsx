@@ -52,7 +52,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <span>© {YEAR} {PERSON.name}</span>
           <span>
             App policies: <Link to="/coreplus" className="underline underline-offset-2 hover:text-ink">Core+</Link>,{' '}
-            <a href="/vault/" className="underline underline-offset-2 hover:text-ink">Vault TCG</a>,{' '}
+            <a href="https://myvaulttcg.com/support/" className="underline underline-offset-2 hover:text-ink">Vault TCG</a>,{' '}
             <Link to="/cmw/policy" className="underline underline-offset-2 hover:text-ink">Cross My Words</Link>,{' '}
             <Link to="/wordtrace/policy" className="underline underline-offset-2 hover:text-ink">WordTrace</Link>
           </span>

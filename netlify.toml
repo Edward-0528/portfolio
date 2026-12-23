@@ -5,6 +5,68 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# Vault's pages moved to myvaulttcg.com. The app, the store listings, receipts and shared binders already out there still
+# use these addresses, so keep them forwarding. The part after ? and # carries over.
+[[redirects]]
+  from = "/vault/privacy.html"
+  to = "https://myvaulttcg.com/privacy/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/terms.html"
+  to = "https://myvaulttcg.com/terms/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/delete-account.html"
+  to = "https://myvaulttcg.com/delete-account/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/marketplace.html"
+  to = "https://myvaulttcg.com/marketplace/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/admin/*"
+  to = "https://myvaulttcg.com/admin/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/seller/*"
+  to = "https://myvaulttcg.com/seller/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/shop/*"
+  to = "https://myvaulttcg.com/shop/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/s/*"
+  to = "https://myvaulttcg.com/s/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/r/*"
+  to = "https://myvaulttcg.com/r/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vault/*"
+  to = "https://myvaulttcg.com/support/"
+  status = 301
+  force = true
+
 # Single-page app: every route (including the app policy and support pages) is served by index.html.
 [[redirects]]
   from = "/*"
@@ -17,32 +79,6 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-
-# Vault shop admin (/vault/admin/): the page holds no secrets and every figure needs the owner's sign-in, but it is
-# never cached, never indexed, cannot be framed and can only talk to the Vault database.
-[[headers]]
-  for = "/vault/admin/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    X-Robots-Tag = "noindex, nofollow"
-    Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; font-src 'self'; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
-# Shop dashboard (/vault/shop/) and seller dashboard (/vault/seller/): same rules as the admin page. Each CSP matches
-# the page's own meta CSP and adds frame-ancestors, which a meta tag can't set. The shop page loads the font from
-# /vault/admin/, hence font-src 'self'; the seller page loads no font.
-[[headers]]
-  for = "/vault/shop/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    X-Robots-Tag = "noindex, nofollow"
-    Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; font-src 'self'; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-
-[[headers]]
-  for = "/vault/seller/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    X-Robots-Tag = "noindex, nofollow"
-    Content-Security-Policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https: data:; connect-src https://fsuixjjgtyvcwdkbpgta.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 # Image names aren't content-hashed, so cache for a day rather than forever: a replaced
 # screenshot shows up for returning visitors without renaming the file.
