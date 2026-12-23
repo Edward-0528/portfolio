@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Phone } from '../components/Phone'
 import { Stat } from '../components/Stat'
 import { Story } from '../components/Story'
-import { VAULT, vaultOnPlay } from '../site'
+import { VAULT } from '../site'
 
 const TIMELINE = [
   { when: 'Nov 13, 2026', what: 'First commit. Card search, scanning with Gemini, a deck builder, proxy printing and over-the-air updates all landed the same day.' },
@@ -12,7 +12,7 @@ const TIMELINE = [
   { when: 'Dec 7–8', what: '1.4.0: a pack opening drawn in Skia, Vault\'s own card shelf, seller ratings, payouts, and share links for binders.' },
   { when: 'Dec 14', what: 'A security audit of the whole app, with the serious findings fixed the same day. Store mode for card shops: stock, reports and a cash drawer.' },
   { when: 'Dec 16–17', what: '1.4.0 live on the App Store. Store mode opened to every shop by an over-the-air update, and graded prices moved to eBay.' },
-  { when: 'Dec 25', what: 'Google Play launch, after the 14-day closed test Google requires.' },
+  { when: 'Dec 23', what: 'Applied to open on Google Play, after the 14-day closed test Google requires.' },
 ]
 
 const PRACTICES = [
@@ -35,7 +35,7 @@ const PRACTICES = [
 ]
 
 export function VaultTcg() {
-  const onPlay = vaultOnPlay()
+  const onPlay = VAULT.onGooglePlay
   return (
     <>
       <header className="bg-vault-950 text-white">
@@ -45,7 +45,7 @@ export function VaultTcg() {
             <div>
               <div className="flex items-center gap-4">
                 <img src="/img/vt-icon.webp" alt="" className="size-16 rounded-2xl" />
-                <p className="text-[16px] text-white/70">{onPlay ? 'Live on iOS and Android' : 'Live on iOS, Android on Dec 25'}</p>
+                <p className="text-[16px] text-white/70">{onPlay ? 'Live on iOS and Android' : 'Live on iOS, coming soon to Android'}</p>
               </div>
               <h1 className="display mt-6 text-5xl leading-[1.05] sm:text-7xl">
                 Vault TCG: a card scanner that grew a marketplace

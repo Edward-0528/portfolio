@@ -37,8 +37,8 @@ export const COSMIC = {
 export const VAULT = {
   appStore: 'https://apps.apple.com/us/app/vault-tcg-scanner/id6834598080',
   googlePlay: 'https://play.google.com/store/apps/details?id=com.edward.vault',
-  /** Google Play launch day. Before it, the site shows "coming" instead of a Play link that 404s. */
-  googlePlayLaunch: '2026-12-25T00:00:00-08:00',
+  /** Turn on once Google has approved Vault and its Play page is public. Until then the site says "coming soon". */
+  onGooglePlay: false,
   web: 'https://getvaulttcg.netlify.app',
   /** From the repo as of December 2026: first commit Nov 13, App Store review Nov 25. */
   commits: '220+',
@@ -47,9 +47,6 @@ export const VAULT = {
   tests: '270+',
   games: '20+',
 }
-
-/** True once Vault's Google Play listing is live, so the Play button turns on by itself. */
-export const vaultOnPlay = () => Date.now() >= Date.parse(VAULT.googlePlayLaunch)
 
 export const CROSS_MY_WORDS = {
   appStore: 'https://apps.apple.com/us/app/cross-my-words/id6766165878',

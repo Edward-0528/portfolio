@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { CORE_PLUS, COSMIC, CROSS_MY_WORDS, ONCE_A_LIAR, PERSON, POP_POP, REVIEWS, STACK, TOTAL_TESTS, VAULT, vaultOnPlay } from '../site'
+import { CORE_PLUS, COSMIC, CROSS_MY_WORDS, ONCE_A_LIAR, PERSON, POP_POP, REVIEWS, STACK, TOTAL_TESTS, VAULT } from '../site'
 
 export function Home() {
   return (
@@ -87,7 +87,7 @@ function Intro() {
 
 const INDEX = [
   { id: 'coreplus', icon: '/img/cp-icon-2026.webp', name: 'Core+', what: 'Pilates and home workouts', where: 'iOS and Android', since: '2025' },
-  { id: 'vault', icon: '/img/vt-icon.webp', name: 'Vault TCG', what: 'Trading card scanner and marketplace', where: 'iOS, Android from Dec 25', since: '2026' },
+  { id: 'vault', icon: '/img/vt-icon.webp', name: 'Vault TCG', what: 'Trading card scanner and marketplace', where: VAULT.onGooglePlay ? 'iOS and Android' : 'iOS, Android coming soon', since: '2026' },
   { id: 'cosmic', icon: '/img/cc-icon-2026.webp', name: 'Cosmic Cuties', what: 'Match-3 puzzle game', where: 'iOS and Android', since: '2026' },
   { id: 'crossmywords', icon: '/img/cmw-icon.webp', name: 'Cross My Words', what: 'Word search that teaches words', where: 'iOS and Android', since: '2026' },
   { id: 'oncealiar', icon: '/img/oal-icon.webp', name: 'Once a Liar', what: 'Party game for 3 to 12 players', where: 'Browser', since: '2025' },
@@ -157,7 +157,7 @@ function CorePlusSection() {
 }
 
 function VaultSection() {
-  const onPlay = vaultOnPlay()
+  const onPlay = VAULT.onGooglePlay
   return (
     <section aria-labelledby="vault" className="wrap py-20 sm:py-28">
       <AppTitle icon="/img/vt-icon.webp" name="Vault TCG" what="Trading card scanner and marketplace" id="vault" />
@@ -187,7 +187,7 @@ function VaultSection() {
             ]}
           />
           <p className="mt-6 text-[15px] text-muted">
-            {VAULT.games} card games · {VAULT.tests} server tests · {onPlay ? 'iOS and Android' : 'on Google Play from December 25'}
+            {VAULT.games} card games · {VAULT.tests} server tests · {onPlay ? 'iOS and Android' : 'iOS, coming soon to Google Play'}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/work/vault-tcg" className="btn-primary">Read the case study</Link>
